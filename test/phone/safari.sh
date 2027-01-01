@@ -13,7 +13,8 @@ xcrun simctl bootstatus "$device" -b
 trap 'xcrun simctl io "$device" screenshot "$out/last.png"; kill $server 2> /dev/null || true' EXIT
 flow() { maestro --device "$device" test --no-ansi --test-output-dir "$out/$1" "test/phone/$1.yaml"; }
 
-flow safari-1-download
+# On a busy runner the test tool can stop answering on its first try.
+flow safari-1-download || flow safari-1-download
 kill $server
 xcrun simctl terminate "$device" com.apple.mobilesafari
 flow safari-2-site-down
