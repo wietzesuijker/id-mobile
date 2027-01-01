@@ -57,7 +57,7 @@ test('a pack whose photos were deleted on iNaturalist can be finished', async ({
   await page.goBack();
   inat.observations = inat.observations.map((o) => ({ ...o, photos: [] }));
   await page.getByRole('button', { name: 'Finish the download' }).click();
-  await expect(page.getByText(/^All done, /)).toBeVisible();
+  await expect(page.getByText('All done', { exact: true })).toBeVisible();
 
   await page.getByTestId('pack-Anything').click();
   await page.getByRole('button', { name: 'Look through them again' }).click();
@@ -68,7 +68,7 @@ test('a pack whose photos were deleted on iNaturalist can be finished', async ({
   await page.getByTestId('drop').click();
   await expect(page.getByTestId('decision-pending')).toHaveCount(0);
   await page.goto('./');
-  await expect(page.getByText(/^All done, /)).toBeVisible();
+  await expect(page.getByText('All done', { exact: true })).toBeVisible();
   await page.screenshot({ path: 'test-results/empty-home.png' });
   await page.getByTestId('pack-Anything').click();
   await expect(page.getByText('Nothing left here')).toBeVisible();
@@ -116,7 +116,7 @@ test('a species photo that cannot be had leaves the pack ready, and can be asked
   await context.unroute(/photos\/505\/medium/);
   await page.getByText('Get the missing species photos').click();
   await expect(page.getByText('Get the missing species photos')).toHaveCount(0);
-  await expect(page.getByText('saved on this phone')).toBeVisible();
+  await expect(page.getByText('4 to name', { exact: true })).toBeVisible();
 });
 
 /** Signs in as someone else from here on, and notes which token each name is posted with. */

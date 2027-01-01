@@ -148,10 +148,16 @@ export async function startPack(p: Page) {
   await p.getByTestId('close-pack').click();
 }
 
+/** Waits on Home until the feed has its records and nothing more is on its way. */
+export async function downloaded(p: Page, count = 4) {
+  await expect(p.getByText(`${count} to name`, { exact: true }).first()).toBeVisible({ timeout: SETTLED_MS });
+  await expect(p.getByRole('button', { name: 'Delete Anything' }).first()).toBeEnabled({ timeout: SETTLED_MS });
+}
+
 /** Leaves the app on Home, with one feed of four records complete on the phone. */
 export async function downloadPack(p: Page) {
   await startPack(p);
-  await expect(p.getByText(/, saved on this phone$/).first()).toBeVisible({ timeout: SETTLED_MS });
+  await downloaded(p);
   // The round stays mounted below the screens that came after it.
   await p.goto('./');
 }
@@ -180,8 +186,10 @@ export async function nameIt(p: Page, typed: string) {
   await p.getByTestId('result-0').click();
 }
 
-export async function signIn(p: Page) {
+/** Names wait for a press of Send after this, unless `asIGo`, which is how the app comes. */
+export async function signIn(p: Page, asIGo = false) {
   await p.goto('./settings');
+  if (!asIGo) await p.getByRole('radio', { name: 'Only when I press send' }).click();
   const popup = p.waitForEvent('popup');
   await p.getByTestId('sign-in').click();
   await popup;

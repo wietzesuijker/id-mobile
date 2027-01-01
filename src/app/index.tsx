@@ -1,7 +1,7 @@
 import { Redirect, useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useLive, useSentNames } from '../ui/app-state';
+import { useApp, useLive, useSentNames, useWaits } from '../ui/app-state';
 import { Feed } from '../ui/Feed';
 import { GROUP_KEYS, GroupTile } from '../ui/Groups';
 import { Hero } from '../ui/Hero';
@@ -12,7 +12,7 @@ import { useGround, usePictures } from '../ui/questions';
 import { Stand } from '../ui/Stand';
 import { space } from '../ui/theme';
 import { Wall } from '../ui/Wall';
-import { plural } from '../ui/words';
+import { goesAlone, plural } from '../ui/words';
 
 /** Opens on the next photo that waits, with what happened to earlier names above it. */
 export default function Home() {
@@ -20,21 +20,26 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   const home = useLive(loadHome);
   const names = useSentNames();
+  const waits = useWaits();
+  const { online } = useApp();
   const picture = usePictures();
   const hero = home?.hero;
   const photo = hero && (hero.kind === 'name' ? hero.observation : hero.question.observation).photos[0];
   const source = photo && picture?.(photo, 'large');
   const ground = useGround(photo ?? undefined, source ?? undefined);
 
-  if (!home || !names || !picture) return null;
+  if (!home || !names || !waits || !picture) return null;
   if (home.fresh) return <Redirect href="/round" />;
 
   const settled = names.filter((n) => n.finished).length;
   const differ = names.filter((n) => n.unseen && n.result?.kind === 'disagreed').length;
+  const asking = home.ready.filter(waits).length;
+  const going = home.ready.length - asking;
   const news = [
     differ > 0 && `Someone disagrees on ${plural(differ, 'record')}. Look again`,
     home.held > 0 && `${plural(home.held, 'name needs', 'names need')} another look`,
-    home.ready > 0 && `${plural(home.ready, 'name')} ready to send`,
+    asking > 0 && `${plural(asking, 'name')} ready to send`,
+    going > 0 && goesAlone(going, online),
     settled > 0 && `${plural(settled, 'record')} became research grade after your name`,
   ].filter((line) => line !== false);
   const met = home.species.filter((s) => home.matched.has(s.taxon.id)).length;
@@ -57,7 +62,7 @@ export default function Home() {
           <View style={styles.section}>
             <T as="heading">Your names</T>
             {news.map((line) => <T key={line}>{line}</T>)}
-            <Button label={home.held > 0 ? 'Look again' : home.ready > 0 ? 'Check and send' : 'See what happened'} icon={ArrowRight} kind="tonal" onPress={() => router.push('/outbox')} testID="outbox" />
+            <Button label={home.held > 0 ? 'Look again' : asking > 0 ? 'Check and send' : 'See what happened'} icon={ArrowRight} kind="tonal" onPress={() => router.push('/outbox')} testID="outbox" />
           </View>
         ) : null}
         {home.feeds.map((feed) => <Feed key={feed.pack.id} {...feed} />)}

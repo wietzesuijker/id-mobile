@@ -5,7 +5,7 @@ import { FlatList, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CLIENT_ID } from '../api/session';
 import { SENT_SHOWN, type DecisionRecord, type SentName, type Store } from '../db/store';
-import { useApp, useLive, useSentNames } from '../ui/app-state';
+import { useApp, useLive, useSentNames, useWaits } from '../ui/app-state';
 import { Send } from '../ui/icons';
 import { Entry, Tile, useWall } from '../ui/Journal';
 import { placeAndDate } from '../ui/ObservationView';
@@ -13,7 +13,7 @@ import { Button, Empty, T } from '../ui/primitives';
 import { usePictures } from '../ui/questions';
 import { plainName } from '../ui/TaxonName';
 import { space } from '../ui/theme';
-import { day, describe, HELD, heard, lostAnswer, plural, STOPPED } from '../ui/words';
+import { day, describe, goesAlone, HELD, heard, lostAnswer, plural, STOPPED } from '../ui/words';
 
 const decisions = (store: Store) => store.decisions();
 
@@ -23,19 +23,22 @@ const GRADED = 'Became research grade after your name';
 export default function YourNames() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { store, login, online, sending, send, lastSend } = useApp();
+  const { store, login, online, sending, pressed, send, lastSend } = useApp();
   const wall = useWall();
   const all = useLive(decisions);
   const names = useSentNames();
+  const waits = useWaits();
   const picture = usePictures();
   const news = names?.some((n) => n.unseen) ?? false;
   useFocusEffect(useCallback(() => {
     if (news) void store.resultsSeen().catch(() => {});
   }, [news, store]));
-  if (!all || !names || !picture) return null;
+  if (!all || !names || !waits || !picture) return null;
 
   const held = all.filter((d) => d.state === 'held');
   const ready = all.filter((d) => d.state === 'pending' || d.state === 'sending');
+  const asking = ready.filter(waits);
+  const going = ready.filter((d) => !waits(d));
   const passed = all.filter((d) => d.state === 'sent' && d.decision.kind === 'pass');
   // A name that is being changed shows once, as the new one.
   const changing = new Set([...held, ...ready].map((d) => d.observation.uuid));
@@ -60,6 +63,9 @@ export default function YourNames() {
     />
   );
 
+  const unsent = (d: DecisionRecord) => decided(d, lostAnswer(d, sending)?.title
+    ?? (d.state === 'sending' ? 'Sending' : d.observation.place || d.observation.observer));
+
   const rows: ReactElement[] = [
     ...held.map((d) => (
       <Entry
@@ -69,9 +75,10 @@ export default function YourNames() {
         <T>{d.decision.kind === 'pass' ? 'You gave it no name.' : `You said ${describe(d.decision)}.`} It is not sent yet.</T>
       </Entry>
     )),
-    ...(ready.length ? [<Title key="ready">Ready to send</Title>] : []),
-    ...wall('ready', ready.map((d) => decided(d, lostAnswer(d, sending)?.title
-      ?? (d.state === 'sending' ? 'Sending' : d.observation.place || d.observation.observer)))),
+    ...(asking.length ? [<Title key="ready">Ready to send</Title>] : []),
+    ...wall('ready', asking.map(unsent)),
+    ...(going.length ? [<Title key="going">On the way</Title>] : []),
+    ...wall('going', going.map(unsent)),
     ...sent.flatMap((n) => {
       const since = n.result;
       if (since?.kind !== 'disagreed' && since?.kind !== 'finer') return [];
@@ -104,30 +111,30 @@ export default function YourNames() {
       ? [<T key="older" as="small" tone="quiet" style={styles.title}>Only your latest {SENT_SHOWN} sent names are kept here.</T>] : []),
   ];
 
-  const outcome = lastSend && !sending
+  const outcome = lastSend && !pressed
     ? [
         lastSend.sent > 0 ? `${lastSend.sent} sent.` : null,
         lastSend.held > 0 ? `${plural(lastSend.held, 'name')} held back for you to check.` : null,
         lastSend.unsure > 0
-          ? `${plural(lastSend.unsure, 'name')} not sent yet, because an earlier one may still arrive. Send again in a few minutes.` : null,
+          ? `${plural(lastSend.unsure, 'name')} not sent yet, because an earlier one may still arrive. ${asking.length ? 'Send again in a few minutes.' : 'The app tries again by itself.'}` : null,
         lastSend.stopped ? STOPPED[lastSend.stopped] : null,
       ].filter(Boolean).join(' ')
     : '';
-  const waiting = ready.length;
-  const yours = waiting === 1 ? 'Your name stays' : `Your ${waiting} names stay`;
+  const yours = asking.length === 1 ? 'Your name stays' : `Your ${asking.length} names stay`;
   const bar = [
     outcome ? <T key="outcome" accessibilityLiveRegion="polite" testID="outcome">{outcome}</T> : null,
-    waiting > 0 ? (
+    going.length > 0 ? <T key="going" testID="going">{goesAlone(going.length, online)}.</T> : null,
+    asking.length > 0 ? (
       !CLIENT_ID ? (
         <T key="next" testID="waiting">{yours} on this phone. This version of the app cannot send yet. Update it when a new one comes out, then send.</T>
       ) : !online ? (
         <T key="next" testID="waiting">You are offline. {yours} on this phone. Come back here to send when you are connected.</T>
       ) : login ? (
-        <Button key="next" icon={Send} testID="send" busy={sending} onPress={() => void send()} label={`Send ${waiting} as ${login}`} />
+        <Button key="next" icon={Send} testID="send" busy={pressed} onPress={() => void send()} label={`Send ${ready.length} as ${login}`} />
       ) : (
         <View key="next" style={styles.next}>
           <T testID="waiting">{yours} on this phone until you send. That takes an iNaturalist account.</T>
-          <Button label={`Sign in to send ${waiting}`} testID="sign-in-to-send" onPress={() => router.push('/settings')} />
+          <Button label={`Sign in to send ${asking.length}`} testID="sign-in-to-send" onPress={() => router.push('/settings')} />
         </View>
       )
     ) : sent.length > 0 && CLIENT_ID && !login ? (
@@ -145,7 +152,7 @@ export default function YourNames() {
         ListEmptyComponent={
           <View style={styles.title}>
             <Empty title="Nothing here yet" action={<Button label="Find photos to name" onPress={() => router.dismissTo('/')} />}>
-              Names you give wait here until you send them. After that you see here what others say about them.
+              Names you give show up here, with what others say about them once they are sent.
             </Empty>
           </View>
         }

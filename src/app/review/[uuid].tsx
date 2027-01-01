@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 import { StyleSheet, useColorScheme, View } from 'react-native';
 import { needsDisagreementAnswer } from '../../core/reconcile';
 import type { Store } from '../../db/store';
-import { useApp, useLive } from '../../ui/app-state';
+import { useApp, useLive, useWaits } from '../../ui/app-state';
 import { Given, ObservationView } from '../../ui/ObservationView';
 import { Page } from '../../ui/Page';
 import { Actions, Button, Empty, T } from '../../ui/primitives';
@@ -26,10 +26,11 @@ export default function Review() {
     return { record, observation, sent: names.find((n) => n.uuid === uuid), stored };
   }, [uuid]);
   const data = useLive(load);
+  const waits = useWaits();
   const picture = usePictures();
   const photo = data?.observation?.photos[0];
   const ground = useGround(photo, photo && picture?.(photo, 'large'));
-  if (!data || !picture) return null;
+  if (!data || !waits || !picture) return null;
   const { record, observation, sent, stored } = data;
   const since = !record || record.state === 'sent' ? sent?.result : null;
   const heardFrom = since && 'other' in since ? since : null;
@@ -57,7 +58,7 @@ export default function Review() {
   const title = reason ? HELD[reason].title
     : heardFrom && sent ? heard(sent.taxon, heardFrom)
     : lost ? lost.title
-    : state === 'pending' ? 'Ready to send' : state === 'sending' ? 'On its way to iNaturalist' : 'Sent to iNaturalist';
+    : state === 'pending' ? (waits(record!) ? 'Ready to send' : 'Goes to iNaturalist by itself') : state === 'sending' ? 'On its way to iNaturalist' : 'Sent to iNaturalist';
   const theme = themeOf(ground, night);
 
   return (

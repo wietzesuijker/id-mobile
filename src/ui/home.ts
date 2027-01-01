@@ -2,7 +2,7 @@ import { photoUrl } from '../core/photo';
 import type { Question } from '../core/question';
 import type { Observation, Photo, Taxon } from '../core/types';
 import type { Pack } from '../db/packs';
-import type { Store, WantedPhoto } from '../db/store';
+import type { DecisionRecord, Store, WantedPhoto } from '../db/store';
 import { openPhoto } from '../platform/photos';
 import { starterQuestions } from '../starter';
 import { FEW } from '../sync/ahead';
@@ -23,8 +23,9 @@ export type HomeState = {
   species: Species[];
   speciesNear: boolean;
   matched: ReadonlySet<number>;
-  /** Names given that are still on this phone: ready to send, or held for another look. */
-  ready: number;
+  /** Names given that are still on this phone. */
+  ready: DecisionRecord[];
+  /** How many of them wait for another look instead. */
   held: number;
   sent: number;
   /** Nothing was ever done here, so the app opens on the first round instead. */
@@ -64,8 +65,8 @@ async function speciesAround(store: Store, hero: Hero | null): Promise<Species[]
 }
 
 export async function loadHome(store: Store): Promise<HomeState> {
-  const [packs, tally, practised, welcomed] = await Promise.all([
-    store.packs(), store.decisionTally(), store.practiceSpecies(), store.setting('welcomed'),
+  const [packs, ready, tally, practised, welcomed] = await Promise.all([
+    store.packs(), store.pending(), store.decisionTally(), store.practiceSpecies(), store.setting('welcomed'),
   ]);
   const hero = await heroOf(store, packs);
   const [near, feeds] = await Promise.all([
@@ -74,7 +75,6 @@ export async function loadHome(store: Store): Promise<HomeState> {
       pack, photos: await store.packPhotos(pack.id, STRIP), lacks: await store.missingPhotos(pack.id, FEW),
     }))),
   ]);
-  const ready = tally.pending ?? 0;
   const held = tally.held ?? 0;
   const sent = (tally.sent ?? 0) + (tally.sending ?? 0);
   return {
@@ -82,7 +82,7 @@ export async function loadHome(store: Store): Promise<HomeState> {
     species: near ?? starterSpecies, speciesNear: near !== null,
     feeds,
     matched: new Set(practised.map((p) => p.taxon.id)),
-    fresh: welcomed === null && packs.length + practised.length + ready + held + sent === 0,
+    fresh: welcomed === null && packs.length + practised.length + ready.length + held + sent === 0,
   };
 }
 

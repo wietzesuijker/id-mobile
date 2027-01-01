@@ -37,7 +37,7 @@ for (const [setting, use] of Object.entries(SETTINGS))
       await page.getByTestId('next').click();
       await expect(page.getByTestId('round-end')).toBeVisible();
       await check(page, '3-round-end', setting);
-      await signIn(page);
+      await signIn(page, true);
       await check(page, '4-settings', setting);
       await page.goto('./new');
       await check(page, '5-groups', setting);
@@ -71,8 +71,8 @@ for (const [setting, use] of Object.entries(SETTINGS))
         uuid: 'c', created_at: '2026-08-03T10:00:00Z', body: 'Photo 2 shows the face', user: { login: 'bo' },
       });
       await page.goto('./outbox');
-      await page.getByTestId('send').click();
-      await expect(page.getByTestId('outcome')).toBeVisible();
+      await expect(page.getByTestId('decision-held')).toBeVisible();
+      await expect(page.getByTestId('sent-waiting')).toBeVisible();
       await check(page, 'f-names', setting);
       await page.getByTestId('decision-held').click();
       await page.getByTestId('record').click();

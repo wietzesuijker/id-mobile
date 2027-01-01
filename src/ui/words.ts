@@ -125,6 +125,10 @@ export const whenItGoes = ({ waits, online, undoable }: { waits: boolean; online
     : !online ? 'Not sent yet. It goes when you are back online.'
       : undoable ? 'Not sent yet. It goes once you name the next one or leave.' : 'Not sent yet. It goes by itself.';
 
+/** What to say of names that need no press. */
+export const goesAlone = (n: number, online: boolean) =>
+  `${n} ${n === 1 ? 'name goes to iNaturalist by itself' : 'names go to iNaturalist by themselves'}${online ? '' : ' when you are back online'}`;
+
 /** What to say when the answer from iNaturalist was lost. `sending` is whether a send is running now. */
 export const lostAnswer = ({ state, cutOff, decidedAt }: DecisionRecord, sending: boolean) => {
   if (state === 'sending') return sending ? null : MAYBE_SENT;

@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { common, decide, downloadPack, fillStorage, german, ground, hoverfly, named, nameIt, observation, openPack, save, saved, SETTLED_MS, signIn, startPack, test } from './inaturalist';
+import { common, decide, downloaded, downloadPack, fillStorage, german, ground, hoverfly, named, nameIt, observation, openPack, save, saved, SETTLED_MS, signIn, startPack, test } from './inaturalist';
 
 test('names a whole feed with no connection, then sends it', async ({ page, context, inat }) => {
   await signIn(page);
@@ -54,7 +54,7 @@ test('an error answer is not kept as a photo', async ({ page, context }) => {
 
   down = false;
   await page.getByRole('button', { name: 'Finish the download' }).click();
-  await expect(page.getByText(/, saved on this phone$/)).toBeVisible();
+  await downloaded(page);
 });
 
 test('a name that was sent can be changed and sent again', async ({ page, inat }) => {

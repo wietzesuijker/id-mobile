@@ -8,14 +8,27 @@ import type { Store } from '../db/store';
 import { useApp, useLive } from '../ui/app-state';
 import { REPO, report } from '../ui/Failed';
 import { Page } from '../ui/Page';
-import { Actions, Button, T } from '../ui/primitives';
+import { Actions, Button, Chip, T } from '../ui/primitives';
 import { space } from '../ui/theme';
 import { megabytes } from '../ui/words';
 
-const facts = async (store: Store) => ({ bytes: await store.photoBytes(), groups: (await store.packs()).length });
+const facts = async (store: Store) => ({
+  bytes: await store.photoBytes(), groups: (await store.packs()).length,
+  sending: (await store.setting('sending')) ?? 'auto', ahead: (await store.setting('ahead')) ?? 'auto',
+});
+
+const SENDING = [
+  { value: 'auto', label: 'As I go', text: 'Each name goes to iNaturalist when you move on to the next photo. Without signal it goes later.' },
+  { value: 'asked', label: 'Only when I press send', text: 'Names wait in Your names until you press send there.' },
+];
+const AHEAD = [
+  { value: 'auto', label: 'Automatic', text: 'Everything on a good connection, a few on mobile data or a slow one.' },
+  { value: 'all', label: 'Everything', text: 'On mobile data too.' },
+  { value: 'few', label: 'Only a few', text: 'The next five records. A trip still saves everything.' },
+];
 
 export default function SettingsScreen() {
-  const { login, sending, filling, signIn, signOut, clear } = useApp();
+  const { store, login, pressed, filling, signIn, signOut, clear, release } = useApp();
   const data = useLive(facts);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -33,6 +46,8 @@ export default function SettingsScreen() {
     }
   };
   const downloading = filling.size > 0;
+  const save = (key: string, value: string) => void store.saveSetting(key, value).then(() => release(), () => {});
+  if (!data) return null;
 
   return (
     <Page>
@@ -47,7 +62,9 @@ export default function SettingsScreen() {
         ) : CLIENT_ID ? (
           <>
             <T>You need an account to send names. Everything else works without one.</T>
-            <Button label="Sign in with iNaturalist" busy={busy || sending} testID="sign-in" onPress={() => void start()} />
+            {data.sending === 'asked' ? null
+              : <T>Once you sign in, each new name is sent as you go. You can change that under Connection.</T>}
+            <Button label="Sign in with iNaturalist" busy={busy || pressed} testID="sign-in" onPress={() => void start()} />
           </>
         ) : (
           <T>This version of the app cannot sign in yet, so your names stay on this phone. Everything else works.</T>
@@ -55,9 +72,14 @@ export default function SettingsScreen() {
         {problem ? <T tone="warn" accessibilityLiveRegion="polite">{problem}</T> : null}
       </Part>
       <Part>
+        <T as="title">Connection</T>
+        {CLIENT_ID ? <Choice title="Send my names" options={SENDING} chosen={data.sending} onChoose={(v) => save('sending', v)} /> : null}
+        <Choice title="Save photos ahead" options={AHEAD} chosen={data.ahead} onChoose={(v) => save('ahead', v)} />
+      </Part>
+      <Part>
         <T as="title">Storage</T>
-        <T>Photos take {megabytes(data?.bytes ?? 0)} on this phone.</T>
-        {!data?.groups ? null : asking ? (
+        <T>Photos take {megabytes(data.bytes)} on this phone.</T>
+        {!data.groups ? null : asking ? (
           <>
             <T accessibilityLiveRegion="polite">
               Remove every group and its photos from this phone? Names you have not sent stay, with their photos. So do your answers in practice and what others said about the names you sent.
@@ -73,7 +95,7 @@ export default function SettingsScreen() {
         ) : (
           <Button kind="tonal" label="Remove every group and its photos" testID="clear" disabled={downloading} onPress={() => setAsking(true)} />
         )}
-        {downloading && data?.groups ? <T as="small" tone="quiet">You can do this once the download is finished.</T> : null}
+        {downloading && data.groups ? <T as="small" tone="quiet">You can do this once the download is finished.</T> : null}
       </Part>
       <Part>
         <T as="title">About</T>
@@ -90,6 +112,22 @@ export default function SettingsScreen() {
 
 const Part = (props: ViewProps) => <View style={styles.part} {...props} />;
 
+function Choice({ title, options, chosen, onChoose }: {
+  title: string; options: typeof SENDING; chosen: string; onChoose: (value: string) => void;
+}) {
+  return (
+    <View style={styles.choice}>
+      <T as="heading">{title}</T>
+      <View style={styles.wrap} accessibilityRole="radiogroup" accessibilityLabel={title}>
+        {options.map((o) => <Chip key={o.value} label={o.label} selected={o.value === chosen} onPress={() => onChoose(o.value)} />)}
+      </View>
+      <T as="small" tone="quiet" accessibilityLiveRegion="polite">{options.find((o) => o.value === chosen)?.text}</T>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  choice: { gap: space.s, paddingBottom: space.m },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   part: { gap: space.m, paddingBottom: space.xl },
 });
