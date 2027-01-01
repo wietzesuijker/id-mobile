@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
-import { downloadPack, hoverfly, named, nameIt, openPack, signIn, test } from './inaturalist';
+import { damage, downloadPack, hoverfly, named, nameIt, openPack, signIn, test } from './inaturalist';
 
 /** Every screen, in the settings people really use. Each is checked for accessibility and sideways overflow. */
 const SETTINGS = {
@@ -72,5 +72,10 @@ for (const [setting, use] of Object.entries(SETTINGS))
       await check(page, 'd-hidden', setting);
       await nameIt(page, 'vulgaris');
       await check(page, 'e-reveal', setting);
+      await damage(page);
+      await page.goto('./');
+      await page.getByTestId('pack-Everything').first().click();
+      await expect(page.getByText('This screen stopped working')).toBeVisible();
+      await check(page, 'f-failed', setting);
     });
   });

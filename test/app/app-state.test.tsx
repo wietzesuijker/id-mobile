@@ -1,9 +1,12 @@
-import { act, renderHook } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
+import { Try } from 'expo-router/build/views/Try';
+import { Text } from 'react-native';
 import type { ReactNode } from 'react';
 import { signOut } from '../../src/api/session';
 import type { Store } from '../../src/db/store';
 import { sendUnderWay, type SyncResult } from '../../src/sync/sync';
-import { AppProvider, useApp } from '../../src/ui/app-state';
+import { AppProvider, useApp, useLive } from '../../src/ui/app-state';
+import { ScreenFailed } from '../../src/ui/Failed';
 
 jest.mock('expo-network', () => ({ NetworkStateType: { WIFI: 'WIFI', ETHERNET: 'ETHERNET' }, useNetworkState: () => ({ isConnected: true }) }));
 jest.mock('../../src/platform/photos', () => ({ photoFiles: {} }));
@@ -11,7 +14,7 @@ jest.mock('../../src/api/session', () => ({ signOut: jest.fn(async () => {}) }))
 jest.mock('../../src/sync/sync');
 
 const wrapper = ({ children }: { children: ReactNode }) =>
-  <AppProvider store={{} as Store} initialLogin="ann">{children}</AppProvider>;
+  <AppProvider store={{ subscribe: () => () => {} } as unknown as Store} initialLogin="ann">{children}</AppProvider>;
 
 /** The app's screens as Android rebuilds them while a send is running. */
 const rebuilt = async () => {
@@ -40,4 +43,16 @@ test('nothing is being sent when the app opens', async () => {
   jest.mocked(sendUnderWay).mockReturnValue(null);
   const { result } = await renderHook(useApp, { wrapper });
   expect(result.current).toMatchObject({ sending: false, lastSend: null });
+});
+
+test('a screen whose data cannot be read says so, and can try again', async () => {
+  jest.mocked(sendUnderWay).mockReturnValue(null);
+  const quiet = jest.spyOn(console, 'error').mockImplementation(() => {});
+  const read = jest.fn().mockRejectedValueOnce(new Error('disk I/O error')).mockResolvedValue('4 records');
+  const Screen = () => <Text>{useLive(read) as string}</Text>;
+  await render(<Try catch={ScreenFailed}><Screen /></Try>, { wrapper });
+  expect(screen.getByText('This screen stopped working')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByTestId('reload'));
+  expect(await screen.findByText('4 records')).toBeOnTheScreen();
+  quiet.mockRestore();
 });

@@ -5,11 +5,11 @@ import { ApiError } from '../api/client';
 import { CLIENT_ID } from '../api/session';
 import type { Store } from '../db/store';
 import { useApp, useLive } from '../ui/app-state';
+import { REPO, report } from '../ui/Failed';
 import { Page } from '../ui/Page';
 import { Button, Card, T } from '../ui/primitives';
 import { megabytes, plural } from '../ui/words';
 
-const REPO = 'https://github.com/wietzesuijker/id-mobile';
 const facts = async (store: Store) => ({ bytes: await store.photoBytes(), tally: await store.blindTally() });
 
 export default function SettingsScreen() {
@@ -69,6 +69,7 @@ export default function SettingsScreen() {
         <T>
           ID Mobile {Constants.expoConfig?.version} is an independent app. It is not made or endorsed by iNaturalist. Names and photos belong to the people credited on them.
         </T>
+        <Button kind="tonal" label="Report a problem" onPress={() => report()} />
         <Button kind="tonal" label="Privacy" onPress={() => void openBrowserAsync(`${REPO}/blob/main/PRIVACY.md`)} />
         <Button kind="tonal" label="Source code and licences" onPress={() => void openBrowserAsync(REPO)} />
       </Card>

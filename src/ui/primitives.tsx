@@ -133,10 +133,14 @@ export function Actions(props: ViewProps) {
   return useLayout().stack ? <View style={styles.stack} {...props} /> : <Row {...props} />;
 }
 
-export function Empty({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
+export function Empty({ title, children, action, alert }: {
+  title: string; children: ReactNode; action?: ReactNode; alert?: boolean;
+}) {
   return (
     <View style={styles.empty}>
-      <T as="title">{title}</T>
+      <View {...(alert ? { accessibilityRole: 'alert', accessibilityLiveRegion: 'assertive' } : null)}>
+        <T as="title">{title}</T>
+      </View>
       <T tone="quiet">{children}</T>
       {action}
     </View>

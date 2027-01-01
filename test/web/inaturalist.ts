@@ -1,3 +1,4 @@
+import initSqlJs from 'sql.js';
 import type { BrowserContext, Page, Route } from '@playwright/test';
 import { expect, test as base } from '@playwright/test';
 
@@ -161,3 +162,33 @@ export const fillStorage = () => {
   IDBObjectStore.prototype.put = function () { throw new DOMException('Full', 'QuotaExceededError'); };
   Object.assign(window, { makeRoom: () => { IDBObjectStore.prototype.put = put; } });
 };
+
+/** The database as the browser keeps it. Open a page without the app first, or the next write may come in between. */
+export async function saved(page: Page) {
+  const bytes = await page.evaluate(() => new Promise<number[]>((resolve) => {
+    const opening = indexedDB.open('id-mobile', 1);
+    opening.onsuccess = () => {
+      const read = opening.result.transaction('files').objectStore('files').get('db');
+      read.onsuccess = () => { opening.result.close(); resolve(Array.from(read.result as Uint8Array)); };
+    };
+  }));
+  return new (await initSqlJs()).Database(Uint8Array.from(bytes));
+}
+
+export const save = (page: Page, db: Awaited<ReturnType<typeof saved>>) =>
+  page.evaluate((b) => new Promise<void>((resolve) => {
+    const opening = indexedDB.open('id-mobile', 1);
+    opening.onsuccess = () => {
+      const tx = opening.result.transaction('files', 'readwrite');
+      tx.objectStore('files').put(Uint8Array.from(b), 'db');
+      tx.oncomplete = () => { opening.result.close(); resolve(); };
+    };
+  }), Array.from(db.export()));
+
+/** Breaks every record without a name, so that the pack screen cannot draw it. Leaves the app. */
+export async function damage(page: Page) {
+  await page.goto('./manifest.json');
+  const db = await saved(page);
+  db.exec("UPDATE observation SET json = json_remove(json, '$.photos') WHERE uuid NOT IN (SELECT observation_uuid FROM decision)");
+  await save(page, db);
+}

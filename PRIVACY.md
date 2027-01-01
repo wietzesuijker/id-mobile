@@ -16,6 +16,7 @@ Android backups are turned off for the app. Uninstalling it, or clearing the sit
 
 - Requests to iNaturalist and its photo hosts, when you download a pack, search online or sign in. iNaturalist sees your IP address and what you asked for, as it does when you use its website.
 - Your names, comments and "reviewed" marks, only when you press Send. Names and comments are public on iNaturalist, under your account. You can edit or withdraw them there.
+- The app's version, the version of your system or browser, and the error, if there was one, only when you choose to report a problem. That opens a page on GitHub with them filled in. They become public when you submit it.
 
 iNaturalist handles this under [its own privacy policy](https://www.inaturalist.org/pages/privacy).
 
