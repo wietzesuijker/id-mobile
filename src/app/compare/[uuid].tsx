@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,15 +6,21 @@ import type { Store } from '../../db/store';
 import { useLive } from '../../ui/app-state';
 import { placeAndDate } from '../../ui/ObservationView';
 import { PhotoPager } from '../../ui/PhotoPager';
-import { Empty, T } from '../../ui/primitives';
+import { Button, Empty, T } from '../../ui/primitives';
+import { useGround, usePictures } from '../../ui/questions';
+import { SheetHeader } from '../../ui/SheetHeader';
+import { Stand } from '../../ui/Stand';
+import { take } from '../../ui/taken';
 import { plainName, TaxonName } from '../../ui/TaxonName';
-import { space } from '../../ui/theme';
+import { space, useLayout } from '../../ui/theme';
 
 /** The organism to name next to a photo of one species, opened from the name search, which stays as it was. */
 export default function Compare() {
-  const { uuid, taxon: id } = useLocalSearchParams<{ uuid: string; taxon: string }>();
+  const { uuid, taxon: id, pack } = useLocalSearchParams<{ uuid: string; taxon: string; pack?: string }>();
+  const router = useRouter();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const { stack } = useLayout();
   const load = useCallback(async (s: Store) => {
     const [observation, references, stored] = await Promise.all([
       s.observation(uuid), s.references([Number(id)]), s.photoUris(),
@@ -22,29 +28,51 @@ export default function Compare() {
     return { observation, reference: references.get(Number(id)), stored };
   }, [uuid, id]);
   const data = useLive(load);
+  const picture = usePictures();
+  const mine = data?.observation?.photos[0];
+  const theirs = data?.reference?.photo;
+  const ground = useGround(mine, mine && picture?.(mine, 'large'));
+  const other = useGround(theirs, theirs && picture?.(theirs, 'medium'));
   if (!data?.observation) return null;
-  if (!data.reference) return <Empty title="No photo to compare with">It is no longer on this phone. Go back to choose the name without it.</Empty>;
+  if (!data.reference)
+    return (
+      <View style={styles.gone}>
+        <Empty title="No photo to compare with">It is no longer on this phone. Go back to choose the name without it.</Empty>
+      </View>
+    );
   const { observation, reference: { taxon, photo, uri }, stored } = data;
+  const chosen = () => {
+    take(uuid, taxon);
+    router.dismissTo({ pathname: '/name/[uuid]', params: { uuid, ...(pack && { pack }) } });
+  };
   return (
-    <View style={[styles.both, width > height && styles.beside, { paddingBottom: Math.max(insets.bottom, space.s) }]}>
-      <View style={styles.one}>
-        <PhotoPager photos={observation.photos} stored={stored} subject="organism to name" />
-        <View style={styles.words}>
-          <T as="strong">The one to name</T>
-          <T as="small" tone="quiet" numberOfLines={1}>{placeAndDate(observation)}</T>
+    <Stand colour={ground} screen style={styles.fill}>
+      <SheetHeader title="Compare" />
+      <View style={[styles.fill, width > height && styles.beside]}>
+        <View style={styles.fill}>
+          <PhotoPager
+            photos={observation.photos} stored={stored} subject="organism to name"
+            // As many lines as under the other photo, so that both photos come out the same size.
+            words={<><T as="strong">The one to name</T>{stack ? null : <T as="small" numberOfLines={1}>{placeAndDate(observation)}</T>}</>}
+          />
         </View>
+        <Stand colour={other} style={styles.fill}>
+          <PhotoPager
+            photos={[photo]} stored={new Map([[photo.id, uri]])} subject={plainName(taxon)}
+            words={<TaxonName taxon={taxon} />}
+          />
+        </Stand>
       </View>
-      <View style={styles.one}>
-        <PhotoPager photos={[photo]} stored={new Map([[photo.id, uri]])} subject={plainName(taxon)} />
-        <View style={styles.words}><TaxonName taxon={taxon} /></View>
-      </View>
-    </View>
+      <Stand colour={other} style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.m) }]}>
+        <Button label={`Name it ${plainName(taxon)}`} testID="take" onPress={chosen} />
+      </Stand>
+    </Stand>
   );
 }
 
 const styles = StyleSheet.create({
-  both: { flex: 1, gap: space.s },
+  fill: { flex: 1 },
   beside: { flexDirection: 'row' },
-  one: { flex: 1 },
-  words: { paddingHorizontal: space.l, paddingVertical: space.s, gap: space.xs },
+  gone: { paddingHorizontal: space.l },
+  bar: { paddingHorizontal: space.l, paddingTop: space.s },
 });

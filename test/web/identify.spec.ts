@@ -244,10 +244,11 @@ test('compares a species with the photo while offline, then names it', async ({ 
   await page.getByRole('button', { name: 'Compare with Common Yellowjacket' }).click();
   for (const file of ['10/large', '505/medium'])
     await expect.poll(() => page.locator(`img[src*="/${file}."]:visible`).evaluateAll((all) => all.map((i) => (i as HTMLImageElement).naturalWidth))).toEqual([800]);
-  await expect(page.getByText('(c) ann, some rights reserved')).toBeVisible();
+  await expect(page.getByText('© ann, some rights reserved')).toBeVisible();
   await page.goBack();
   await expect(page.getByTestId('name-search')).toHaveValue('common');
-  await page.getByText('Common Yellowjacket', { exact: true }).click();
+  await page.getByRole('button', { name: 'Compare with Common Yellowjacket' }).click();
+  await page.getByTestId('take').click();
   await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
   expect(inat.identified).toEqual([]);
 });

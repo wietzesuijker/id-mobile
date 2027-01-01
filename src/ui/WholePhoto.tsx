@@ -16,7 +16,7 @@ export function WholePhoto({ picture, label, share, onPress }: {
       accessibilityRole={onPress ? 'button' : 'image'} accessibilityLabel={label} disabled={!onPress} onPress={onPress}
       testID="photo"
     >
-      <View style={{ width: '100%', aspectRatio: ratio, maxHeight: height * share, backgroundColor: theme.tint }}>
+      <View aria-hidden style={{ width: '100%', aspectRatio: ratio, maxHeight: height * share, backgroundColor: theme.tint }}>
         <Image
           source={picture} style={{ flex: 1 }} contentFit="contain" cachePolicy="memory" accessible={false}
           onLoad={(e) => setRatio(e.source.width / e.source.height)}
