@@ -1,0 +1,13 @@
+appId: com.apple.mobilesafari
+name: Download a pack in Safari
+---
+- openLink: http://localhost:4174/id-mobile/
+- extendedWaitUntil: { visible: Identify anywhere, timeout: 120000 }
+- takeScreenshot: safari-1-first
+- tapOn: Download your first pack
+- scrollUntilVisible: { element: "20" }
+- tapOn: "20"
+- takeScreenshot: safari-2-new
+- tapOn: Download 20.*
+- extendedWaitUntil: { visible: .*Ready offline, timeout: 240000 }
+- takeScreenshot: safari-3-ready
