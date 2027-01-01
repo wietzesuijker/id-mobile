@@ -25,8 +25,9 @@ flow safari-1-download || { echo "::warning::The Safari download needed a second
 kill $server
 xcrun simctl terminate "$device" com.apple.mobilesafari
 flow safari-2-site-down || {
-  # The tool can also die halfway. Then no step has failed, or its own error ended it, and the page was not at fault.
-  grep -q 'Exception in thread "main"' "$out/safari-2-site-down.txt" \
+  # The tool can also die halfway, or the simulator can take too long to open Safari (error 60).
+  # Then no step has failed, or the tool's own error ended it, and the page was not at fault.
+  grep -qE 'Exception in thread "main"|NSPOSIXErrorDomain, code=60' "$out/safari-2-site-down.txt" \
     || ! grep -rqsE '"status" ?: ?"FAILED"' "$out/safari-2-site-down" || exit 1
   echo "::warning::The test tool died with the site down, and runs again"
   flow safari-2-site-down
