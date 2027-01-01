@@ -8,6 +8,8 @@ import type { Decision, Observation } from '../core/types';
 
 const BASE = 'https://api.inaturalist.org/v2';
 const TIMEOUT_MS = 20_000;
+/** Counting the species of all iNaturalist takes 5 to 20 seconds when the answer is not in its cache. */
+const COUNT_TIMEOUT_MS = 60_000;
 /** iNaturalist asks clients to stay near 60 requests a minute. */
 const MIN_GAP_MS = 1_000;
 /** Observations are otherwise served from caches for five minutes, which hides names given since. */
@@ -30,9 +32,11 @@ const kindOf = (status: number): ApiErrorKind =>
   status === 401 ? 'auth' : status === 408 || status === 429 || status >= 500 ? 'busy' : 'rejected';
 
 /** One request, with every way it can go wrong turned into an ApiError. */
-export async function request(url: string, init: RequestInit, doFetch: typeof fetch = fetch): Promise<unknown> {
+export async function request(
+  url: string, init: RequestInit, doFetch: typeof fetch = fetch, timeout = TIMEOUT_MS,
+): Promise<unknown> {
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => abort.abort(), timeout);
   try {
     const res = await doFetch(url, { ...init, cache: 'no-store', headers: { ...AGENT, ...init.headers }, signal: abort.signal });
     const text = await res.text();
@@ -63,7 +67,9 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
     return mine;
   };
 
-  async function call(method: 'GET' | 'POST', path: string, body?: unknown, onRequest?: () => void): Promise<unknown> {
+  async function call(
+    method: 'GET' | 'POST', path: string, body?: unknown, onRequest?: () => void, timeout?: number,
+  ): Promise<unknown> {
     await takeSlot();
     const jwt = await token?.();
     onRequest?.();
@@ -75,14 +81,14 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
         ...(jwt ? { Authorization: jwt } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
-    }, doFetch);
+    }, doFetch, timeout);
   }
 
   async function get<T extends z.ZodType>(
-    schema: T, path: string, params: Record<string, string>,
+    schema: T, path: string, params: Record<string, string>, timeout?: number,
   ): Promise<z.output<T>> {
     const query = new URLSearchParams(params).toString();
-    const parsed = schema.safeParse(await call('GET', `${path}?${query}`));
+    const parsed = schema.safeParse(await call('GET', `${path}?${query}`, undefined, undefined, timeout));
     if (!parsed.success) throw new ApiError('unreadable', parsed.error.message);
     return parsed.data;
   }
@@ -104,7 +110,7 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
     async checklist(filter: PackFilter) {
       const page = await get(checklistPage, '/observations/species_counts', {
         ...checklistParams(filter), per_page: '500', fields: FIELDS.checklist,
-      });
+      }, COUNT_TIMEOUT_MS);
       return page.results;
     },
     async taxa(ids: number[]) {
