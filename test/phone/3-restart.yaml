@@ -1,4 +1,4 @@
-appId: io.github.wietzesuijker.idmobile
+appId: io.github.wietzesuijker.namelywild
 name: Both decisions survive the app being killed
 ---
 - launchApp: { stopApp: true }

@@ -16,4 +16,4 @@ Downloading and naming need no account. Sending needs an iNaturalist account.
 
 No ads and no analytics. The source code is open, under the MIT licence.
 
-ID Mobile is an independent app. It is not made or endorsed by iNaturalist.
+Namely Wild is an independent app. It is not made or endorsed by iNaturalist.

@@ -419,7 +419,7 @@ test('a second tab is refused instead of overwriting the first', async ({ page, 
   await downloadPack(page);
   const second = await context.newPage();
   await second.goto('./');
-  await expect(second.getByText('ID Mobile is open in another tab.')).toBeVisible();
+  await expect(second.getByText('Namely Wild is open in another tab.')).toBeVisible();
   await page.close();
   await second.reload();
   await expect(second.getByTestId('pack-Anything')).toBeVisible();

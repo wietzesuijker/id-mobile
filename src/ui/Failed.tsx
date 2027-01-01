@@ -6,12 +6,12 @@ import type { ReactNode } from 'react';
 import { Button, Empty } from './primitives';
 import { space, useTheme } from './theme';
 
-export const REPO = 'https://github.com/wietzesuijker/id-mobile';
+export const REPO = 'https://github.com/wietzesuijker/namely-wild';
 
 /** Opens a new issue with the version filled in. Nothing is public until the person submits it. */
 export function report(error?: Error) {
   const system = Platform.OS === 'web' ? navigator.userAgent : `${Platform.OS} ${Platform.Version}`;
-  const about = `ID Mobile ${Constants.expoConfig?.version}, ${system}`;
+  const about = `Namely Wild ${Constants.expoConfig?.version}, ${system}`;
   // A SyntaxError quotes the stored text that could not be read.
   const why = error instanceof SyntaxError ? '' : Array.from(error?.message ?? '').slice(0, 300).join('');
   const body = `What were you doing?\n\n\n\n${about}${error ? `\n${error.name}: ${why}` : ''}`;

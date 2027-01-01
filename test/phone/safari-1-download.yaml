@@ -1,7 +1,7 @@
 appId: com.apple.mobilesafari
 name: Download a pack in Safari
 ---
-- openLink: http://localhost:4174/id-mobile/
+- openLink: http://localhost:4174/namely-wild/
 # Safari covers the page with a tip the first time it opens.
 - extendedWaitUntil: { visible: Identify anywhere|View Bookmarks.*, timeout: 120000 }
 - waitForAnimationToEnd

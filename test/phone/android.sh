@@ -2,7 +2,7 @@
 # Runs the release build on the connected Android device: download, lose the connection, decide, die, come back.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-app=io.github.wietzesuijker.idmobile
+app=io.github.wietzesuijker.namelywild
 out=phone-results
 export MAESTRO_CLI_NO_ANALYTICS=1
 mkdir -p "$out"

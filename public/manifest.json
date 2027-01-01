@@ -1,9 +1,9 @@
 {
-  "name": "ID Mobile",
-  "short_name": "ID Mobile",
+  "name": "Namely Wild",
+  "short_name": "Namely Wild",
   "description": "Learn to name wildlife, and name iNaturalist records that wait for a second person.",
-  "start_url": "/id-mobile/",
-  "scope": "/id-mobile/",
+  "start_url": "/namely-wild/",
+  "scope": "/namely-wild/",
   "display": "standalone",
   "background_color": "#ff9bb8",
   "theme_color": "#ff9bb8",

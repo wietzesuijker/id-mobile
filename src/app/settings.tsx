@@ -78,7 +78,7 @@ export default function SettingsScreen() {
       <Part>
         <T as="title">About</T>
         <T>
-          ID Mobile {Constants.expoConfig?.version} is an independent app. It is not made or endorsed by iNaturalist. Names and photos belong to the people credited on them.
+          Namely Wild {Constants.expoConfig?.version} is an independent app. It is not made or endorsed by iNaturalist. Names and photos belong to the people credited on them.
         </T>
         <Button kind="tonal" label="Privacy" onPress={() => void openBrowserAsync(`${REPO}/blob/main/PRIVACY.md`)} />
         <Button kind="tonal" label="Source code and licences" onPress={() => void openBrowserAsync(REPO)} />

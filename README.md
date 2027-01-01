@@ -1,8 +1,8 @@
-# ID Mobile
+# Namely Wild
 
 Identify iNaturalist observations with no connection. Download a pack on wifi, name what you see on the train or at the field station, and send the names when you are back online.
 
-**[Open the web version](https://wietzesuijker.github.io/id-mobile/)** or **[download the Android app](https://github.com/wietzesuijker/id-mobile/releases)**. On an iPhone, open the web version in Safari and add it to the home screen.
+**[Open the web version](https://wietzesuijker.github.io/namely-wild/)** or **[download the Android app](https://github.com/wietzesuijker/namely-wild/releases)**. On an iPhone, open the web version in Safari and add it to the home screen.
 
 <p>
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1-pack.jpg" width="24%" alt="A moth photo filling the screen, the name on record below it, and the buttons Pass, Name it and Agree">
@@ -68,15 +68,15 @@ npm run test:web   # the whole flow in a browser, offline included, with accessi
 Register an application at [inaturalist.org/oauth/applications/new](https://www.inaturalist.org/oauth/applications/new) with these redirect URIs:
 
 ```
-io.github.wietzesuijker.idmobile://oauth
-https://wietzesuijker.github.io/id-mobile/oauth
+io.github.wietzesuijker.namelywild://oauth
+https://wietzesuijker.github.io/namely-wild/oauth
 ```
 
 Then set `EXPO_PUBLIC_INAT_CLIENT_ID` when you build. The app uses PKCE, so there is no client secret. For releases, set the repository variable `INAT_CLIENT_ID`.
 
 ### Releasing
 
-Change `version` in `package.json`, then push a tag such as `v0.1.0`. The release workflow builds a signed APK and app bundle and attaches them to a GitHub release. It needs the secrets `ANDROID_KEYSTORE` (base64) and `ANDROID_KEYSTORE_PASSWORD`, with the key alias `id-mobile`.
+Change `version` in `package.json`, then push a tag such as `v0.1.0`. The release workflow builds a signed APK and app bundle and attaches them to a GitHub release. It needs the secrets `ANDROID_KEYSTORE` (base64) and `ANDROID_KEYSTORE_PASSWORD`, with the key alias `namely-wild`.
 
 The same tag also goes to the stores once their accounts are set up. These steps are skipped until then, and have not run yet.
 
@@ -89,4 +89,4 @@ The same tag also goes to the stores once their accounts are set up. These steps
 
 No analytics and no servers of its own. See [PRIVACY.md](PRIVACY.md).
 
-The code is under the [MIT licence](LICENSE). Observations, names and photos belong to the people credited on them, under the licences they chose. ID Mobile is an independent project and is not made or endorsed by iNaturalist.
+The code is under the [MIT licence](LICENSE). Observations, names and photos belong to the people credited on them, under the licences they chose. Namely Wild is an independent project and is not made or endorsed by iNaturalist.

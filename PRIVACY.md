@@ -1,6 +1,6 @@
 # Privacy
 
-ID Mobile collects nothing about you. It has no analytics, no advertising, no crash reporting, no accounts of its own and no server of its own.
+Namely Wild collects nothing about you. It has no analytics, no advertising, no crash reporting, no accounts of its own and no server of its own.
 
 ## What stays on your device
 
@@ -32,6 +32,6 @@ Signing out removes the sign-in from the device. To withdraw the app's access as
 
 ## Questions
 
-Open an [issue](https://github.com/wietzesuijker/id-mobile/issues). Issues are public, so leave out anything private.
+Open an [issue](https://github.com/wietzesuijker/namely-wild/issues). Issues are public, so leave out anything private.
 
-Changes to this page are visible in its [history](https://github.com/wietzesuijker/id-mobile/commits/main/PRIVACY.md).
+Changes to this page are visible in its [history](https://github.com/wietzesuijker/namely-wild/commits/main/PRIVACY.md).

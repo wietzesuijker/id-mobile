@@ -101,7 +101,7 @@ export default function Layout() {
             contentStyle: { backgroundColor: theme.page },
           }}
         >
-          <Stack.Screen name="index" options={{ title: 'ID Mobile', headerShown: false }} />
+          <Stack.Screen name="index" options={{ title: 'Namely Wild', headerShown: false }} />
           <Stack.Screen name="round" options={{ headerShown: false }} />
           <Stack.Screen name="new" options={{ title: '' }} />
           <Stack.Screen name="pack/[id]" options={{ title: '' }} />

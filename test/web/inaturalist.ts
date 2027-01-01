@@ -71,7 +71,7 @@ export class INaturalist {
     const url = new URL(route.request().url());
     if (url.pathname === '/oauth/authorize') {
       const back = new URL(url.searchParams.get('redirect_uri')!);
-      if (back.href !== 'http://localhost:4174/id-mobile/oauth') return route.fulfill({ status: 400, body: 'Unknown redirect URI' });
+      if (back.href !== 'http://localhost:4174/namely-wild/oauth') return route.fulfill({ status: 400, body: 'Unknown redirect URI' });
       back.searchParams.set('code', 'a-code');
       back.searchParams.set('state', url.searchParams.get('state')!);
       // Playwright cannot fake a 302 in WebKit.
@@ -198,7 +198,7 @@ export const fillStorage = () => {
 /** The database as the browser keeps it. Open a page without the app first, or the next write may come in between. */
 export async function saved(page: Page) {
   const bytes = await page.evaluate(() => new Promise<number[]>((resolve) => {
-    const opening = indexedDB.open('id-mobile', 1);
+    const opening = indexedDB.open('namely-wild', 1);
     opening.onsuccess = () => {
       const read = opening.result.transaction('files').objectStore('files').get('db');
       read.onsuccess = () => { opening.result.close(); resolve(Array.from(read.result as Uint8Array)); };
@@ -209,7 +209,7 @@ export async function saved(page: Page) {
 
 export const save = (page: Page, db: Awaited<ReturnType<typeof saved>>) =>
   page.evaluate((b) => new Promise<void>((resolve) => {
-    const opening = indexedDB.open('id-mobile', 1);
+    const opening = indexedDB.open('namely-wild', 1);
     opening.onsuccess = () => {
       const tx = opening.result.transaction('files', 'readwrite');
       tx.objectStore('files').put(Uint8Array.from(b), 'db');

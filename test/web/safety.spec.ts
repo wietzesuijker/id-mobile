@@ -261,9 +261,9 @@ test('a pack with a record that cannot be drawn says so, and the names given sta
   const popup = await opening;
   await popup.waitForURL('https://github.com/**');
   const issue = new URL(popup.url());
-  expect(issue.pathname).toBe('/wietzesuijker/id-mobile/issues/new');
-  expect(issue.searchParams.get('body')).toMatch(/ID Mobile \d+\.\d+\.\d+, Mozilla.+\nTypeError: /);
-  await page.getByRole('link', { name: 'ID Mobile, back' }).click();
+  expect(issue.pathname).toBe('/wietzesuijker/namely-wild/issues/new');
+  expect(issue.searchParams.get('body')).toMatch(/Namely Wild \d+\.\d+\.\d+, Mozilla.+\nTypeError: /);
+  await page.getByRole('link', { name: 'Namely Wild, back' }).click();
   await page.getByTestId('outbox').click();
   await expect(page.getByTestId('decision-pending')).toHaveCount(1);
 });

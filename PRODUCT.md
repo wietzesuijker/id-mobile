@@ -1,4 +1,4 @@
-# ID Mobile
+# Namely Wild
 
 ## Platform
 Android, iOS and web, from one React Native codebase. Android comes first.

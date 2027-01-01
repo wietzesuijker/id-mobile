@@ -91,7 +91,7 @@ jobs:
       - name: Build for the simulator
         run: |
           set -o pipefail
-          xcodebuild -workspace ios/*.xcworkspace -scheme IDMobile -configuration Release \
+          xcodebuild -workspace ios/*.xcworkspace -scheme NamelyWild -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
             ARCHS=arm64 CODE_SIGNING_ALLOWED=NO | tail -n 200
       - name: Install Maestro

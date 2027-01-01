@@ -1,4 +1,4 @@
-appId: io.github.wietzesuijker.idmobile
+appId: io.github.wietzesuijker.namelywild
 name: Download a pack
 ---
 - launchApp: { clearState: true }

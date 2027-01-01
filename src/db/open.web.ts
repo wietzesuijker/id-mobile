@@ -21,17 +21,17 @@ const TAB_WAIT_MS = 2_000;
 // Move to OPFS if the web app becomes more than a way to try it.
 export async function openAppDb() {
   if (!navigator.locks || !('timeout' in AbortSignal))
-    throw new Error('ID Mobile needs a newer browser to keep your names safe.');
+    throw new Error('Namely Wild needs a newer browser to keep your names safe.');
   await new Promise<void>((resolve, reject) => {
-    navigator.locks.request('id-mobile', { signal: AbortSignal.timeout(TAB_WAIT_MS) }, () => {
+    navigator.locks.request('namely-wild', { signal: AbortSignal.timeout(TAB_WAIT_MS) }, () => {
       resolve();
       return new Promise(() => {}); // held until the tab closes
     }).catch((e: unknown) => reject(
       e instanceof DOMException && ['TimeoutError', 'AbortError'].includes(e.name)
-        ? new Error('ID Mobile is open in another tab. Close that one, then try again.') : e,
+        ? new Error('Namely Wild is open in another tab. Close that one, then try again.') : e,
     ));
   });
-  const opening = indexedDB.open('id-mobile', 1);
+  const opening = indexedDB.open('namely-wild', 1);
   opening.onupgradeneeded = () => opening.result.createObjectStore('files');
   const idb = await request(opening);
 

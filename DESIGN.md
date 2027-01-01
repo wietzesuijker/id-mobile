@@ -1,5 +1,5 @@
 ---
-name: ID Mobile
+name: Namely Wild
 description: Names as paper slips under a photo on a dark mount, with one cobalt accent.
 colors:
   accent: "#2342B8"
@@ -122,13 +122,13 @@ components:
     padding: "4px 8px"
 ---
 
-# Design system: ID Mobile
+# Design system: Namely Wild
 
 ## Overview
 
 **Creative North Star: "The determination slip"**
 
-In a collection, each person who names a specimen adds a small paper slip under it. ID Mobile works the same way. The photo is the specimen, on a dark mount. The names people gave are slips of paper below it, with the name on record on top and the edges of the others showing.
+In a collection, each person who names a specimen adds a small paper slip under it. Namely Wild works the same way. The photo is the specimen, on a dark mount. The names people gave are slips of paper below it, with the name on record on top and the edges of the others showing.
 
 The look is plain and quiet so the photo carries the screen. Surfaces are flat. One cobalt accent marks what you can do. Amber appears only when something needs another look. Type is set in one family made for legibility, because people read this outdoors, in motion and at large text sizes.
 

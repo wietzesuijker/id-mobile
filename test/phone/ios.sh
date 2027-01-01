@@ -2,7 +2,7 @@
 # Runs the release build on an iOS simulator. A simulator shares the Mac's connection, so this does not go offline.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-app=io.github.wietzesuijker.idmobile
+app=io.github.wietzesuijker.namelywild
 out=phone-results
 # The first start on a fresh simulator takes minutes.
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=600000 MAESTRO_CLI_NO_ANALYTICS=1

@@ -17,7 +17,7 @@ let cached: { access: string; jwt: string; at: number } | null = null;
 
 export const redirectUri = () =>
   makeRedirectUri({
-    scheme: 'io.github.wietzesuijker.idmobile',
+    scheme: 'io.github.wietzesuijker.namelywild',
     // Expo leaves the folder the site is served from out of web addresses.
     path: Platform.OS === 'web' ? `${process.env.EXPO_BASE_URL ?? ''}/oauth` : 'oauth',
   });
