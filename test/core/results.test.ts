@@ -100,6 +100,40 @@ test('only a result that changed is new, until the person has seen it', async ()
   expect(await look()).toEqual([2]);
 });
 
+test('a record that became research grade after the name is news once, whoever named it first', async () => {
+  const { store, api, change } = await sent(4);
+  const finished = async () => {
+    now += 2 * HOUR;
+    await readResults(store, api, 'ann');
+    return (await store.sentNames()).filter((n) => n.finished).map((n) => n.id).sort();
+  };
+  const named = (o: Observation, t: Taxon): Observation => ({ ...o, taxon: t, grade: 'research' });
+  expect(await finished()).toEqual([]);
+  change(1, (o) => named({ ...o, identifications: [identification('bob', germanica, { createdAt: '2026-12-01T00:00:00Z' }), ...o.identifications] }, germanica));
+  change(2, (o) => named(answered(answered(o, 'bob', vulgaris), 'cleo', vulgaris, 4), vulgaris));
+  change(3, (o) => named({ ...o, identifications: [] }, germanica));
+  expect(await finished()).toEqual([1]);
+  expect((await store.sentNames()).filter((n) => n.unseen).map((n) => [n.id, n.result?.kind])).toEqual([[2, 'disagreed'], [1, 'waiting'], [3, 'withdrawn']]);
+  await store.resultsSeen();
+  expect(await finished()).toEqual([1]);
+  expect(await store.unseenResults()).toBe(0);
+  change(1, (o) => ({ ...o, grade: 'needs_id' }));
+  expect(await finished()).toEqual([]);
+});
+
+test('a record that was research grade before the name is not counted as finished by it', async () => {
+  const store = createStore(await openDb(connection()));
+  const before: Observation = { ...observation(1), grade: 'research', taxon: germanica };
+  await store.addPack(pack, [before]);
+  await store.decide(before, identify(germanica));
+  const mine = identification('ann', germanica, { uuid: 'mine' });
+  await store.markSent(before.uuid, mine, true);
+  now += 2 * HOUR;
+  const live = { ...before, identifications: [...before.identifications, mine] };
+  await readResults(store, { observations: async () => new Map([[1, live]]) } as unknown as Api, 'ann');
+  expect(await store.sentNames()).toMatchObject([{ id: 1, finished: false, unseen: false }]);
+});
+
 test('a record that is gone or cannot be read keeps its last result, and no decision changes', async () => {
   const { store, api, records, change, results, asked } = await sent(3);
   for (const id of [1, 2]) change(id, (o) => answered(o, 'bob', germanica));
@@ -203,7 +237,10 @@ test.each(MIGRATIONS.slice(1).map((_, i) => i + 1))('names sent with version %i 
       ('obs-2', '{"kind":"pass"}', '{}', 'sent', 6, 8),
       ('obs-3', '${json(identify(germanica))}', '{}', 'pending', 6, NULL);
   `);
+  // The table came with version 7.
+  if (version >= 7) sqlite.exec(`INSERT INTO sent_name (observation_uuid, observation_id, taxon, photo, sent_at)
+    VALUES ('obs-1', 1, '${json(germanica)}', '${json(observation(1).photos[0])}', 7)`);
   const store = createStore(await openDb(connection(sqlite)));
-  expect(await store.sentNames()).toMatchObject([{ id: 1, taxon: germanica, photo: { id: 10 }, sentAt: 7, readAt: null, result: null, unseen: false }]);
+  expect(await store.sentNames()).toMatchObject([{ id: 1, taxon: germanica, photo: { id: 10 }, sentAt: 7, readAt: null, result: null, finished: false, unseen: false }]);
   expect(await store.decisionTally()).toEqual({ pending: 1, sent: 2 });
 });

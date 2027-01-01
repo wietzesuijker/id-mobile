@@ -1,5 +1,5 @@
 import { isAncestor, sameLineage } from './reconcile';
-import type { Identification, Observation } from './types';
+import type { Identification, Observation, Taxon } from './types';
 
 /** `other` is the newest name that made it so, by someone else. */
 export type Since =
@@ -7,6 +7,10 @@ export type Since =
   | { kind: 'waiting'; mine: Identification }
   /** Their name is no longer on the record, for example because they withdrew it on the website. */
   | { kind: 'withdrawn' };
+
+/** The record is research grade as this name or a finer one. */
+export const finishedAs = ({ grade, taxon }: Observation, name: Taxon): boolean =>
+  grade === 'research' && taxon !== null && (taxon.id === name.id || isAncestor(name, taxon));
 
 const at = (i: Identification) => Date.parse(i.createdAt);
 const newest = (all: Identification[]) => all.reduce<Identification | undefined>((a, b) => (a && at(a) >= at(b) ? a : b), undefined);

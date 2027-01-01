@@ -40,7 +40,9 @@ export type SentName = {
   record: Observation | null;
   /** What became of it when the record was last read. Null until then. */
   result: Since | null;
-  /** The result changed since the person last looked. */
+  /** The record was not research grade before this name, and now it is, as this name or a finer one. */
+  finished: boolean;
+  /** The result changed, or the record was finished, since the person last looked. */
   unseen: boolean;
 };
 
@@ -278,8 +280,8 @@ export function createStore(db: Db, now: () => number = Date.now) {
           [JSON.stringify(named.identifications), JSON.stringify(named.taxon), uuid],
         ] satisfies Statement] : []),
         // `cut_off` knows whose name it was when an earlier one turned out to have landed.
-        [`INSERT OR REPLACE INTO sent_name (observation_uuid, observation_id, taxon, login, photo, sent_at, read_at)
-          SELECT o.uuid, o.id, d.json -> '$.taxon', coalesce(?, d.sender, nullif(c.login, '')), o.json -> '$.photos[0]', d.sent_at, d.sent_at
+        [`INSERT OR REPLACE INTO sent_name (observation_uuid, observation_id, taxon, login, photo, sent_at, read_at, grade_before)
+          SELECT o.uuid, o.id, d.json -> '$.taxon', coalesce(?, d.sender, nullif(c.login, '')), o.json -> '$.photos[0]', d.sent_at, d.sent_at, o.json ->> '$.grade'
           FROM decision d JOIN observation o ON o.uuid = d.observation_uuid LEFT JOIN cut_off c ON c.observation_uuid = o.uuid
           WHERE o.uuid = ? AND d.json ->> 'kind' = 'identify'`, [mine?.login ?? null, uuid]],
         [`DELETE FROM sent_name WHERE observation_uuid NOT IN
@@ -292,20 +294,26 @@ export function createStore(db: Db, now: () => number = Date.now) {
       const rows = await db.all<{
         observation_uuid: string; observation_id: number; taxon: string; login: string | null; photo: string | null;
         sent_at: number; read_at: number | null; record: string | null; result: string | null; unseen: number;
+        grade_before: Observation['grade'] | null; research: number | null;
       }>(`SELECT s.*, o.json AS record FROM sent_name s LEFT JOIN observation o ON o.uuid = s.observation_uuid
           ORDER BY s.sent_at DESC`);
       return rows.map((r): SentName => ({
         uuid: r.observation_uuid, id: r.observation_id, taxon: JSON.parse(r.taxon), login: r.login,
         photo: r.photo && JSON.parse(r.photo), sentAt: r.sent_at, readAt: r.read_at,
-        record: r.record && JSON.parse(r.record), result: r.result && JSON.parse(r.result), unseen: r.unseen === 1,
+        record: r.record && JSON.parse(r.record), result: r.result && JSON.parse(r.result),
+        finished: r.research === 1 && r.grade_before !== null && r.grade_before !== 'research', unseen: r.unseen === 1,
       })).sort((a, b) => rank(a) - rank(b));
     },
-    /** Notes that these names were read. Without a `result` the last one stays. One sent again meanwhile is left alone. */
-    saveResults: (read: { name: SentName; result: Since | null; changed: boolean }[]) =>
-      write(...read.map(({ name, result, changed }): Statement => [
-        `UPDATE sent_name SET read_at = ?, result = coalesce(?, result), unseen = unseen OR ?
+    /**
+     * Notes that these names were read, and whether the record is now research grade as the name or a finer one.
+     * Without a `result` the last reading stays. One sent again meanwhile is left alone.
+     */
+    saveResults: (read: { name: SentName; result: Since | null; research: boolean | null; changed: boolean }[]) =>
+      write(...read.map(({ name, result, research, changed }): Statement => [
+        `UPDATE sent_name SET read_at = ?, result = coalesce(?, result), research = coalesce(?, research),
+           unseen = unseen OR ? OR (? AND NOT coalesce(research, 0) AND grade_before <> 'research')
          WHERE observation_uuid = ? AND sent_at = ?`,
-        [now(), result && JSON.stringify(result), changed ? 1 : 0, name.uuid, name.sentAt],
+        [now(), result && JSON.stringify(result), research === null ? null : +research, changed ? 1 : 0, +(research ?? false), name.uuid, name.sentAt],
       ])),
     async unseenResults(): Promise<number> {
       const [row] = await db.all<{ n: number }>('SELECT count(*) AS n FROM sent_name WHERE unseen');

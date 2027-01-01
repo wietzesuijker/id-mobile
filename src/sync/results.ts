@@ -1,5 +1,5 @@
 import type { Api } from '../api/client';
-import { since, type Since } from '../core/since';
+import { finishedAs, since, type Since } from '../core/since';
 import type { Store } from '../db/store';
 
 const BATCH = 20;
@@ -26,8 +26,10 @@ async function run(store: Store, api: Api, me: string) {
     const live = await api.observations(batch.map((n) => n.id));
     await store.saveResults(batch.map((name) => {
       const record = live.get(name.id);
-      const result = record && record !== 'unreadable' ? since(record, name.login ?? me) : null;
-      return { name, result, changed: result !== null && gist(result) !== gist(name.result) };
+      if (!record || record === 'unreadable') return { name, result: null, research: null, changed: false };
+      const result = since(record, name.login ?? me);
+      const research = result.kind !== 'withdrawn' && finishedAs(record, name.taxon);
+      return { name, result, research, changed: gist(result) !== gist(name.result) };
     }));
   }
 }

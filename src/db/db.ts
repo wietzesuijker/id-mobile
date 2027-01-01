@@ -153,6 +153,11 @@ export const MIGRATIONS = [
     FROM decision d JOIN observation o ON o.uuid = d.observation_uuid
     WHERE d.state = 'sent' AND d.json ->> 'kind' = 'identify' ORDER BY d.sent_at DESC LIMIT 100;
   `,
+  // Whether a name finished its record. Names sent before this leave the grade unknown, and then nothing is claimed for them.
+  `
+  ALTER TABLE sent_name ADD COLUMN grade_before TEXT;
+  ALTER TABLE sent_name ADD COLUMN research INTEGER;
+  `,
 ];
 
 /** One connection, one operation at a time, so no read ever lands inside another caller's transaction. */
