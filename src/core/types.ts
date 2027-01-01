@@ -28,6 +28,8 @@ export type Identification = {
   taxon: Taxon;
   current: boolean;
   disagreement: boolean;
+  /** Chosen from the names that iNaturalist's image model offered. Missing from records stored by early builds. */
+  suggested?: boolean;
   createdAt: string;
   body: string | null;
 };
@@ -50,6 +52,8 @@ export type Observation = {
   identifications: Identification[];
   /** The public position, which is blurred when `obscured`. Missing from records stored by early builds. */
   location?: Position | null;
+  /** The record's own licence, such as "cc-by-nc", or null when all rights are reserved. Missing from early builds. */
+  licence?: string | null;
   /** Missing from packs downloaded by early builds. */
   comments?: Comment[];
 };

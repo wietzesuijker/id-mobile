@@ -104,6 +104,17 @@ test('an identification whose name was deleted is left out', async () => {
   expect((await api.observations([1])).get(1)).toMatchObject({ identifications: [] });
 });
 
+test('a record says whether its names came from a suggestion, and under which licence it is', async () => {
+  const by = (vision?: boolean) => ({
+    uuid: 'x', current: true, created_at: '', user: { login: 'bo' }, taxon: { id: 1, name: 'Aves', rank: 'class', rank_level: 50 }, vision,
+  });
+  const read = async (extra: object) => (await answering(200, { total_results: 1, results: [raw(1, extra)] }).api.observations([1])).get(1);
+  expect(await read({ license_code: 'cc-by-nc', identifications: [by(true), by(false), by()] })).toMatchObject({
+    licence: 'cc-by-nc', identifications: [{ suggested: true }, { suggested: false }, { suggested: false }],
+  });
+  expect(await read({ license_code: null })).toMatchObject({ licence: null });
+});
+
 test('comments come with a record, and one that cannot be read does not cost the record', async () => {
   const comment = { uuid: 'c', created_at: '2026-08-02T10:00:00Z', body: 'See photo 2', user: { login: 'bo' } };
   const read = async (comments: unknown) =>

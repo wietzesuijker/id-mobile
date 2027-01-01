@@ -55,6 +55,7 @@ export const observation = z
     place_guess: z.string().nullish(),
     obscured: z.boolean().nullish(),
     description: z.string().nullish(),
+    license_code: z.string().nullish(),
     quality_grade: z.enum(['casual', 'needs_id', 'research']),
     prefers_community_taxon: z.boolean().nullish(),
     user: z.object({ login: z.string(), prefers_community_taxa: z.boolean().nullish() }),
@@ -68,6 +69,7 @@ export const observation = z
           uuid: z.string(),
           current: z.boolean(),
           disagreement: z.boolean().nullish(),
+          vision: z.boolean().nullish(),
           created_at: z.string(),
           body: z.string().nullish(),
           user: z.object({ login: z.string() }),
@@ -89,6 +91,7 @@ export const observation = z
       place: o.place_guess ?? null,
       obscured: o.obscured ?? false,
       notes: o.description || null,
+      licence: o.license_code ?? null,
       observer: o.user.login,
       grade: o.quality_grade,
       taxon: (optedOut ? (o.community_taxon ?? o.taxon) : o.taxon) ?? null,
@@ -100,6 +103,7 @@ export const observation = z
         taxon: i.taxon,
         current: i.current,
         disagreement: i.disagreement ?? false,
+        suggested: i.vision ?? false,
         createdAt: i.created_at,
         body: i.body || null,
       }] : []),
@@ -149,9 +153,9 @@ export const FIELDS = {
   place: '(place:(id:!t,display_name:!t))',
   me: '(id:!t,login:!t)',
   observation:
-    `(id:!t,uuid:!t,observed_on:!t,place_guess:!t,obscured:!t,location:!t,description:!t,quality_grade:!t,` +
+    `(id:!t,uuid:!t,observed_on:!t,place_guess:!t,obscured:!t,location:!t,description:!t,license_code:!t,quality_grade:!t,` +
     `prefers_community_taxon:!t,user:(login:!t,prefers_community_taxa:!t),taxon:${TAXON},` +
     `community_taxon:${TAXON},photos:(id:!t,url:!t,attribution:!t),identifications:(uuid:!t,` +
-    `current:!t,disagreement:!t,created_at:!t,body:!t,user:(login:!t),taxon:${TAXON}),` +
+    `current:!t,disagreement:!t,vision:!t,created_at:!t,body:!t,user:(login:!t),taxon:${TAXON}),` +
     `comments:(uuid:!t,hidden:!t,created_at:!t,body:!t,user:(login:!t)))`,
 };
