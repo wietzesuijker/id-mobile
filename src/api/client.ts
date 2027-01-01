@@ -1,10 +1,12 @@
 import type { z } from 'zod';
 import {
-  checklistPage, FIELDS, identified, mePage, observation, observationsPage, packPage, placesPage, taxaPage,
+  checklistPage, countPage, FIELDS, identified, mePage, observation, observationsPage, packPage, placesPage, taxaPage,
 } from './parse';
-import { checklistParams, observationParams, type PackFilter } from '../core/filter';
+import {
+  checklistParams, observationParams, waitingParams, type Held, type PackFilter, type PackKind,
+} from '../core/filter';
 import { AGENT } from '../platform/agent';
-import type { Decision, Observation } from '../core/types';
+import type { Decision, Observation, Position } from '../core/types';
 
 const BASE = 'https://api.inaturalist.org/v2';
 const TIMEOUT_MS = 20_000;
@@ -94,9 +96,10 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
   }
 
   return {
-    async pack(filter: PackFilter, size: number, signedIn: boolean) {
+    /** The next records of a feed, after the ones it holds. */
+    async pack(filter: PackFilter, size: number, signedIn: boolean, kind: PackKind = 'identify', held: Held | null = null) {
       const page = await get(packPage, '/observations', {
-        ...FRESH, ...observationParams(filter, signedIn), per_page: String(size), fields: FIELDS.observation,
+        ...FRESH, ...observationParams(filter, signedIn, kind, held), per_page: String(size), fields: FIELDS.observation,
       });
       return page.results;
     },
@@ -112,6 +115,18 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
         ...checklistParams(filter), per_page: '500', fields: FIELDS.checklist,
       }, COUNT_TIMEOUT_MS);
       return page.results;
+    },
+    /** The species recorded most often around a position, within a taxon if one is given. */
+    async nearby(at: Position, taxonId: number | null, radiusKm: number) {
+      const page = await get(checklistPage, '/observations/species_counts', {
+        lat: String(at.lat), lng: String(at.lng), radius: String(radiusKm),
+        ...(taxonId === null ? {} : { taxon_id: String(taxonId) }), per_page: '50', fields: FIELDS.checklist,
+      });
+      return page.results;
+    },
+    /** How many records need a name in a scope. Served from iNaturalist's caches, so it can be minutes old. */
+    async waiting(filter: PackFilter): Promise<number> {
+      return (await get(countPage, '/observations', { ...waitingParams(filter), per_page: '0' })).total_results;
     },
     async taxa(ids: number[]) {
       const page = await get(taxaPage, '/taxa', {

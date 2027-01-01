@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ChecklistEntry, Comment, Observation, Photo, Taxon } from '../core/types';
+import type { ChecklistEntry, Comment, Observation, Photo, Position, Taxon } from '../core/types';
 
 const rawTaxon = z.object({
   id: z.number(),
@@ -41,6 +41,12 @@ const comment = z
   .transform((c): Comment => ({ uuid: c.uuid, login: c.user.login, createdAt: c.created_at, body: c.body }))
   .nullable().catch(null);
 
+/** iNaturalist writes a position as "lat,lng". */
+const position = z.string().nullish().catch(null).transform((s): Position | null => {
+  const found = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(s ?? '');
+  return found ? { lat: Number(found[1]), lng: Number(found[2]) } : null;
+});
+
 export const observation = z
   .object({
     id: z.number(),
@@ -55,6 +61,7 @@ export const observation = z
     taxon: taxon.nullish(),
     community_taxon: taxon.nullish(),
     photos: z.array(photo).nullish(),
+    location: position,
     identifications: z
       .array(
         z.object({
@@ -86,6 +93,7 @@ export const observation = z
       grade: o.quality_grade,
       taxon: (optedOut ? (o.community_taxon ?? o.taxon) : o.taxon) ?? null,
       photos: o.photos ?? [],
+      location: o.location,
       identifications: (o.identifications ?? []).flatMap((i) => i.taxon ? [{
         uuid: i.uuid,
         login: i.user.login,
@@ -130,6 +138,7 @@ export const identified = z.object({ results: z.array(z.object({
   uuid: z.guid().optional().catch(undefined),
   taxon: z.object({ id: z.number() }).optional().catch(undefined),
 })).min(1) });
+export const countPage = z.object({ total_results: z.number() });
 export const mePage = results(z.object({ id: z.number(), login: z.string() }));
 
 const TAXON_FIELDS = 'id:!t,name:!t,rank:!t,rank_level:!t,preferred_common_name:!t,ancestor_ids:!t';
@@ -140,7 +149,7 @@ export const FIELDS = {
   place: '(place:(id:!t,display_name:!t))',
   me: '(id:!t,login:!t)',
   observation:
-    `(id:!t,uuid:!t,observed_on:!t,place_guess:!t,obscured:!t,description:!t,quality_grade:!t,` +
+    `(id:!t,uuid:!t,observed_on:!t,place_guess:!t,obscured:!t,location:!t,description:!t,quality_grade:!t,` +
     `prefers_community_taxon:!t,user:(login:!t,prefers_community_taxa:!t),taxon:${TAXON},` +
     `community_taxon:${TAXON},photos:(id:!t,url:!t,attribution:!t),identifications:(uuid:!t,` +
     `current:!t,disagreement:!t,created_at:!t,body:!t,user:(login:!t),taxon:${TAXON}),` +
