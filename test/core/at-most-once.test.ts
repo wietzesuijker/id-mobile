@@ -36,6 +36,7 @@ function server(start: Observation) {
         throw new ApiError('offline', 'timeout');
       }
       land(decision, by);
+      return decision.kind === 'pass' ? null : `posted-${posts.length}`;
     },
   } as unknown as Api;
   return {
@@ -258,6 +259,8 @@ test('a name withdrawn on the website is not taken for the one just cut off', as
   await store.decide(mine, identify(germanica));
   s.put(mine);
   s.withdraw();
+  expect(await send()).toMatchObject({ held: 1 });
+  await store.decide((await record()).observation, identify(germanica));
   s.state.cutOff = true;
   expect(await send()).toMatchObject({ stopped: 'offline' });
   s.state.cutOff = false;

@@ -23,6 +23,23 @@ export const snapshot = (obs: Observation): Seen => ({
   photos: obs.photos.map((p) => p.id),
 });
 
+const finest = (a: Taxon, b: Taxon) => (isAncestor(a, b) ? b : a);
+
+/** A record once `mine` is on it. iNaturalist sets earlier names by the same person aside, and a finer name refines the record. */
+export function withName(obs: Observation, mine: Identification): Observation {
+  const others = obs.identifications.filter((i) => i.uuid !== mine.uuid);
+  const theirs = others.filter((i) => i.current && i.login !== mine.login).map((i) => i.taxon);
+  const was = obs.taxon;
+  const restedOnEarlierName = others.some((i) => i.current && i.login === mine.login && i.taxon.id === was?.id)
+    && !theirs.some((t) => t.id === was?.id || (was && isAncestor(was, t)));
+  return {
+    ...obs,
+    taxon: was && !restedOnEarlierName ? finest(was, mine.taxon)
+      : theirs.filter((t) => sameLineage(t, mine.taxon)).reduce(finest, mine.taxon),
+    identifications: [...others.map((i) => (i.login === mine.login ? { ...i, current: false } : i)), mine],
+  };
+}
+
 /**
  * Three-way check of an offline decision: what the identifier saw, what they decided, what is there now.
  *
@@ -45,7 +62,8 @@ export function reconcile(
   const current = live.identifications.filter((i) => i.current);
 
   const mine = current.find((i) => i.login === me);
-  const isNew = (i: Identification) => !seen.identifications.includes(i.uuid);
+  const isNew = (i: Identification) => !seen.identifications.includes(i.uuid)
+    && !(i.login === me && i.uuid === seen.sent?.uuid && !seen.withdrawn?.includes(i.uuid));
   const said = (body: string | null | undefined) => body?.trim() ?? '';
   const same = (i: Identification) => i.taxon.id === pick.id
     && (!decision.body || said(decision.body) === said(i.body))
@@ -56,8 +74,8 @@ export function reconcile(
   if (mine && same(mine)) return { action: 'already' };
   if (mine && isNew(mine))
     return { action: 'hold', reason: 'own-id-differs' };
-  if (sentBy !== null && live.identifications.some((i) =>
-    !i.current && i.login === sentBy && i.taxon.id === pick.id && isNew(i) && !seen.withdrawn?.includes(i.uuid)))
+  if (live.identifications.some((i) => !i.current && !seen.withdrawn?.includes(i.uuid)
+    && ((i.login === me && !mine) || (i.login === sentBy && i.taxon.id === pick.id))))
     return { action: 'hold', reason: 'withdrawn' };
 
   const livePhotos = new Set(live.photos.map((p) => p.id));
@@ -66,7 +84,8 @@ export function reconcile(
 
   const unseen = current.filter((i) => i.login !== me && isNew(i));
   // A broader name given as a disagreement says the finer one is wrong.
-  if (unseen.some((i) => !sameLineage(pick, i.taxon) || (i.disagreement && isAncestor(i.taxon, pick))))
+  if (unseen.some((i) => !sameLineage(pick, i.taxon) || (i.disagreement && isAncestor(i.taxon, pick))
+    || (decision.disagreement && isAncestor(pick, i.taxon))))
     return { action: 'hold', reason: 'contradicted' };
 
   // The record was refined past the pick while offline, so "is the finer name wrong?" was never asked.

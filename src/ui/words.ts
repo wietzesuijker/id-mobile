@@ -37,8 +37,8 @@ export const HELD: Record<HoldReason, { title: string; text: string }> = {
     text: 'Your account has a name on this observation. Sending this one replaces it.',
   },
   withdrawn: {
-    title: 'This name was withdrawn',
-    text: 'It reached iNaturalist and was withdrawn there. Sending it again adds it back.',
+    title: 'A name was withdrawn',
+    text: 'A name from you, or from another account on this phone, was withdrawn on iNaturalist. Sending this one adds a name again.',
   },
   contradicted: {
     title: 'Someone named it something else',
