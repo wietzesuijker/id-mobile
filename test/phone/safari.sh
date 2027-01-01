@@ -11,10 +11,23 @@ device=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(
 xcrun simctl boot "$device"
 xcrun simctl bootstatus "$device" -b
 trap 'xcrun simctl io "$device" screenshot "$out/last.png" || true; kill $server 2> /dev/null || true' EXIT
-flow() { maestro --device "$device" test --no-ansi --test-output-dir "$out/$1" "test/phone/$1.yaml"; }
+# The test tool can also die without exiting, so each try gets 15 minutes.
+# Its output goes to a file and not a pipe, which a program it leaves behind could hold open.
+flow() {
+  local status=0
+  perl -e 'alarm shift; exec @ARGV' 900 maestro --device "$device" test --no-ansi --test-output-dir "$out/$1" "test/phone/$1.yaml" > "$out/$1.txt" 2>&1 || status=$?
+  cat "$out/$1.txt"
+  return $status
+}
 
 # On a busy runner the test tool can stop answering on its first try.
 flow safari-1-download || { echo "::warning::The Safari download needed a second try"; flow safari-1-download; }
 kill $server
 xcrun simctl terminate "$device" com.apple.mobilesafari
-flow safari-2-site-down
+flow safari-2-site-down || {
+  # The tool can also die halfway. Then no step has failed, or its own error ended it, and the page was not at fault.
+  grep -q 'Exception in thread "main"' "$out/safari-2-site-down.txt" \
+    || ! grep -rqsE '"status" ?: ?"FAILED"' "$out/safari-2-site-down" || exit 1
+  echo "::warning::The test tool died with the site down, and runs again"
+  flow safari-2-site-down
+}
