@@ -90,16 +90,18 @@ test('a tap meant for a photo that has just been replaced names nothing', async 
   await page.getByTestId('pack-Anything').click();
   await expect(page.getByTestId('choice-4')).toBeVisible();
   await page.waitForTimeout(600);
-  const tapped = page.evaluate(() => new Promise<void>((done) => {
+  const tapped = await page.evaluateHandle(() => {
+    const tap = { done: false };
     new MutationObserver((_, watch) => {
       if (!document.body.innerText.includes('The new photo')) return;
       watch.disconnect();
       document.querySelector<HTMLElement>('[data-testid=choice-4]')?.click();
-      done();
+      tap.done = true;
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
-  }));
+    return tap;
+  });
   answer();
-  await tapped;
+  await page.waitForFunction((tap) => tap.done, tapped);
   await page.waitForTimeout(600);
   await expect(page.getByTestId('undo')).toHaveCount(0);
   await decide(page, 'agree');
