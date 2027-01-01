@@ -15,7 +15,7 @@ import { starterPhotos } from '../starter';
 import { useApp } from './app-state';
 import { ChevronLeft, ChevronRight } from './icons';
 import { IconButton } from './primitives';
-import { font, mount, space, useLayout, useTheme } from './theme';
+import { font, space, useLayout, useTheme } from './theme';
 
 const MAX_ZOOM = 6;
 const MOVE = { duration: 200, reduceMotion: ReduceMotion.System };
@@ -122,8 +122,8 @@ function ZoomablePhoto({ photo, stored, size, label, ink, onZoomed, zoomed }: {
 }
 
 /**
- * Give it a `key` per observation so it starts again at the first photo. With `words` it takes the ground it stands
- * on, and has them above the credit. Without, it stays on the dark mount.
+ * Give it a `key` per observation so it starts again at the first photo. It takes the ground it stands on, and has
+ * any `words` above the credit.
  */
 export function PhotoPager({ photos, stored, subject, words }: {
   photos: Photo[]; stored: Map<number, string>; subject: string; words?: ReactNode;
@@ -140,17 +140,16 @@ export function PhotoPager({ photos, stored, subject, words }: {
     setSize({ width, height });
   };
   const turn = (to: number) => strip.current?.scrollTo({ x: to * size.width, animated: !still });
-  const ink = { color: words ? theme.ink : mount.ink };
-  const ground = [styles.fill, !words && { backgroundColor: mount.ground }];
+  const ink = { color: theme.ink };
   const shown = photos[page];
   if (photos.length === 0)
     return (
-      <View style={[ground, styles.missing]}>
+      <View style={styles.missing}>
         <Text style={[styles.missingText, ink]}>The photos of this record are no longer on iNaturalist.</Text>
       </View>
     );
   return (
-    <View style={ground}>
+    <View style={styles.fill}>
       <ScrollView
         ref={strip} style={styles.fill} testID="photos" onLayout={onLayout} horizontal pagingEnabled scrollEnabled={!zoomed && photos.length > 1}
         showsHorizontalScrollIndicator={false} scrollEventThrottle={32}
@@ -166,16 +165,16 @@ export function PhotoPager({ photos, stored, subject, words }: {
             ))
           : null}
       </ScrollView>
-      <View style={[styles.caption, words != null && stack && styles.stacked]}>
+      <View style={[styles.caption, stack && styles.stacked]}>
         <View style={styles.words}>
           {words}
           <Text style={[styles.credit, ink]}>{shown && credit(shown)}</Text>
         </View>
         {photos.length > 1 ? (
           <View style={styles.turn}>
-            {words ? <IconButton icon={ChevronLeft} label="Previous photo" disabled={zoomed || page === 0} onPress={() => turn(page - 1)} /> : null}
+            <IconButton icon={ChevronLeft} label="Previous photo" disabled={zoomed || page === 0} onPress={() => turn(page - 1)} />
             <Text style={[styles.count, ink]}>{page + 1} of {photos.length}</Text>
-            {words ? <IconButton icon={ChevronRight} label="Next photo" disabled={zoomed || page === photos.length - 1} onPress={() => turn(page + 1)} /> : null}
+            <IconButton icon={ChevronRight} label="Next photo" disabled={zoomed || page === photos.length - 1} onPress={() => turn(page + 1)} />
           </View>
         ) : null}
       </View>

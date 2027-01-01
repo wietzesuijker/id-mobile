@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type ViewProps } from 'react-native';
 import { openPhoto } from '../platform/photos';
-import { mount, radius, space, useTheme } from './theme';
+import { radius, space, useTheme } from './theme';
 
 /** One name given by someone. */
 export function Slip({ tone = 'card', style, children, ...rest }: ViewProps & {
@@ -14,10 +14,11 @@ export function Slip({ tone = 'card', style, children, ...rest }: ViewProps & {
 
 /** A small crop of a stored photo. It decorates a row that already has words, so screen readers skip it. */
 export function Thumb({ uri, size }: { uri: string | undefined; size?: number }) {
+  const theme = useTheme();
   const source = uri ? openPhoto(uri) : null;
   return (
     <View
-      style={[styles.thumb, size ? { width: size, height: size } : styles.fill]}
+      style={[styles.thumb, { backgroundColor: theme.tint }, size ? { width: size, height: size } : styles.fill]}
       accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden
     >
       {source ? <Image source={source} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={uri} /> : null}
@@ -28,5 +29,5 @@ export function Thumb({ uri, size }: { uri: string | undefined; size?: number })
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   slip: { borderRadius: radius.control, paddingHorizontal: space.m, paddingVertical: space.m, gap: space.xs },
-  thumb: { backgroundColor: mount.ground, overflow: 'hidden' },
+  thumb: { overflow: 'hidden' },
 });

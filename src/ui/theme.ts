@@ -45,9 +45,6 @@ export function useMean(uri: string | null | undefined): string | null | undefin
   return mean === '' ? null : mean;
 }
 
-/** Photos sit on the same dark ground in both themes. */
-export const mount = { ground: '#0E1013', ink: '#F2F3F5', scrim: 'rgba(14,16,19,0.72)' };
-
 export const space = { xs: 4, s: 8, m: 12, l: 16, xl: 24, xxl: 32 };
 export const radius = { control: 10, chip: 24 };
 export const TOUCH = 48;
