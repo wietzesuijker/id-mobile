@@ -3,8 +3,8 @@ import {
   createContext, use, useCallback, useEffect, useMemo, useRef, useState,
   type ReactNode,
 } from 'react';
-import { createApi, type Api } from '../api/client';
-import { apiToken, signIn, signOut } from '../api/session';
+import { ApiError, createApi, type Api } from '../api/client';
+import { apiToken, signedInAs, signIn, signOut } from '../api/session';
 import type { Decision, Observation, Taxon } from '../core/types';
 import type { DecisionRecord, Store } from '../db/store';
 import { photoFiles as files } from '../platform/photos';
@@ -139,6 +139,19 @@ export function AppProvider({ store, initialLogin, children }: {
   const cellular = network.type === NetworkStateType.CELLULAR;
   const { chosen, photosAhead } = usePhotosAhead(store, cellular);
 
+  /** Signs `whose` out. By the time iNaturalist refuses one account, another can be signed in, and that one stays. */
+  const leave = useCallback(async (whose: string) => {
+    const now = await signedInAs();
+    if (now !== null && now !== whose) return false;
+    await signOut();
+    setLogin(null);
+    return true;
+  }, []);
+  /** What iNaturalist could not answer is asked again later, except when it no longer takes this sign-in. */
+  const leaveIfRefused = useCallback(async (e: unknown) => {
+    if (e instanceof ApiError && e.kind === 'auth' && login) await leave(login);
+  }, [leave, login]);
+
   const fill = useCallback(async (packId: string) => {
     if (active.current.has(packId)) {
       missed.current.add(packId);
@@ -149,7 +162,8 @@ export function AppProvider({ store, initialLogin, children }: {
     try {
       await fillPack(store, api, photoFiles, packId, { signedIn, ahead: photosAhead });
       retry.current.wait = RETRY_MS;
-    } catch {
+    } catch (e) {
+      await leaveIfRefused(e);
       // What is missing is recorded in the store. iNaturalist may be busy, so the next try waits, and longer each time.
       const again = retry.current;
       if (again.timer) clearTimeout(again.timer);
@@ -161,7 +175,7 @@ export function AppProvider({ store, initialLogin, children }: {
       setFilling(new Set(active.current));
     }
     if (missed.current.delete(packId)) top.current(false, packId);
-  }, [store, api, signedIn, photosAhead]);
+  }, [store, api, signedIn, photosAhead, leaveIfRefused]);
 
   // Only a decision, the network coming back or a retry starts a fill, never the end of one. So a feed that
   // is exhausted or keeps failing cannot go round in circles. Those that come during a fill start one more after it.
@@ -187,24 +201,19 @@ export function AppProvider({ store, initialLogin, children }: {
     if (online && await readAgain(store, api, packId, onScreen).catch(() => false)) top.current(false, packId);
   }, [store, api, online]);
 
-  const leave = useCallback(async () => {
-    await signOut();
-    setLogin(null);
-  }, []);
-
   const ended = useCallback(() => setRefused(null), []);
-  const { release, landed, ...sends } = useSending({ store, api, login, online, leave, ended });
+  const { keep, release, landed, ...sends } = useSending({ store, api, login, online, leave, ended });
 
   const look = useCallback(async () => {
     // The last results stay when iNaturalist cannot answer, and the next time reads on.
-    if (online && login) await readResults(store, api, login).catch(() => {});
-  }, [store, api, online, login]);
+    if (online && login) await readResults(store, api, login).catch(leaveIfRefused);
+  }, [store, api, online, login, leaveIfRefused]);
   useEffect(() => {
     void look();
   }, [look]);
   useEffect(() => {
-    if (landed > 0 && online && login) void readResults(store, api, login, true).catch(() => {});
-  }, [store, api, online, login, landed]);
+    if (landed > 0 && online && login) void readResults(store, api, login, true).catch(leaveIfRefused);
+  }, [store, api, online, login, landed, leaveIfRefused]);
 
   const take = async (uuid: string, write: () => Promise<boolean>) => {
     const why = await write().then((done) => (done ? null : 'sending'), () => 'unsaved' as const);
@@ -219,7 +228,7 @@ export function AppProvider({ store, initialLogin, children }: {
       const login = await signIn();
       if (login) setLogin(login);
     },
-    signOut: leave,
+    signOut: async () => void (login && (await leave(login))),
     readResults: look,
     remove: (packId) => removePack(store, photoFiles, packId),
     clear: () => removePack(store, photoFiles, null),
@@ -231,6 +240,7 @@ export function AppProvider({ store, initialLogin, children }: {
 
     async decide(observation, decision) {
       let replaced: DecisionRecord | null = null;
+      keep(observation.uuid);
       const taken = await take(observation.uuid, async () => {
         replaced = await store.decisionFor(observation.uuid);
         const unasked = (await store.setting('sending')) !== 'asked';

@@ -63,9 +63,14 @@ export async function signOut() {
   await secrets.remove('session');
 }
 
-/** The API token for writes, or null when signed out. */
-export async function apiToken(): Promise<string | null> {
-  const access = (await session())?.access;
+/**
+ * The API token for writes, or null when signed out. With `as`, only that account's:
+ * another one can sign in while names are on their way, and they must not go out under it.
+ */
+export async function apiToken(as?: string): Promise<string | null> {
+  const now = await session();
+  if (as !== undefined && now?.login !== as) throw new ApiError('auth', `${as} is not signed in any more`);
+  const access = now?.access;
   if (!access) return null;
   if (cached?.access === access && Date.now() - cached.at < RENEW_AFTER_MS) return cached.jwt;
   try {

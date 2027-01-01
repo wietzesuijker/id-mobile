@@ -55,7 +55,8 @@ export async function request(
 
 type Options = {
   fetch?: typeof fetch;
-  token?: () => Promise<string | null>;
+  /** The sign-in of whoever is signed in now. With `as`, only the one of that account. */
+  token?: (as?: string) => Promise<string | null>;
   gapMs?: number;
 };
 
@@ -70,10 +71,10 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
   };
 
   async function call(
-    method: 'GET' | 'POST', path: string, body?: unknown, onRequest?: () => void, timeout?: number,
+    method: 'GET' | 'POST', path: string, body?: unknown, onRequest?: () => void, timeout?: number, as?: string,
   ): Promise<unknown> {
     await takeSlot();
-    const jwt = await token?.();
+    const jwt = await token?.(as);
     onRequest?.();
     return request(BASE + path, {
       method,
@@ -161,10 +162,10 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
      * `onPost` runs right before the request leaves, after any wait. If it throws, nothing is sent.
      */
     async send(
-      observationUuid: string, decision: Decision, onPost?: () => void,
+      observationUuid: string, decision: Decision, onPost?: () => void, as?: string,
     ): Promise<{ uuid: string; asSent: boolean } | null> {
       if (decision.kind === 'pass') {
-        await call('POST', `/observations/${observationUuid}/review`, undefined, onPost);
+        await call('POST', `/observations/${observationUuid}/review`, undefined, onPost, undefined, as);
         return null;
       }
       const answer = await call('POST', '/identifications', {
@@ -175,7 +176,7 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
           ...(decision.disagreement === null ? {} : { disagreement: decision.disagreement }),
           ...(decision.body ? { body: decision.body } : {}),
         },
-      }, onPost);
+      }, onPost, undefined, as);
       // A network's own sign-in page can answer 200 as well.
       const posted = identified.safeParse(answer).data?.results[0];
       if (!posted) throw new ApiError('unreadable', 'No identification in the answer');

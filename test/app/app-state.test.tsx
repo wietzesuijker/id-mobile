@@ -14,7 +14,7 @@ import { germanica, identify, observation } from '../core/helpers';
 const mockNetwork = { isConnected: true, type: 'WIFI' };
 jest.mock('expo-network', () => ({ NetworkStateType: { CELLULAR: 'CELLULAR' }, useNetworkState: () => ({ ...mockNetwork }) }));
 jest.mock('../../src/platform/photos', () => ({ photoFiles: {} }));
-jest.mock('../../src/api/session', () => ({ signOut: jest.fn(async () => {}) }));
+jest.mock('../../src/api/session', () => ({ signedInAs: async () => 'ann', signOut: jest.fn(async () => {}) }));
 jest.mock('../../src/sync/sync');
 jest.mock('../../src/sync/results', () => ({ readResults: jest.fn(async () => {}) }));
 jest.mock('../../src/sync/download', () => ({ ...jest.requireActual<object>('../../src/sync/download'), fillPack: jest.fn() }));

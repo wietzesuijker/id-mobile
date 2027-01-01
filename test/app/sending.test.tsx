@@ -15,7 +15,10 @@ const mockNetwork = { isConnected: true, type: 'WIFI' };
 let mockApi: Api;
 jest.mock('expo-network', () => ({ NetworkStateType: { CELLULAR: 'CELLULAR' }, useNetworkState: () => ({ ...mockNetwork }) }));
 jest.mock('../../src/platform/photos', () => ({ photoFiles: {} }));
-jest.mock('../../src/api/session', () => ({ signOut: jest.fn(async () => {}) }));
+let mockSession: string | null = 'me';
+jest.mock('../../src/api/session', () => ({
+  signedInAs: async () => mockSession, signOut: jest.fn(async () => { mockSession = null; }), signIn: async () => (mockSession = 'bob'),
+}));
 jest.mock('../../src/api/client', () => ({ ...jest.requireActual<object>('../../src/api/client'), createApi: () => mockApi }));
 jest.mock('../../src/sync/results', () => ({ readResults: jest.fn(async () => {}) }));
 jest.mock('../../src/sync/download', () => ({ ...jest.requireActual<object>('../../src/sync/download'), fillPack: jest.fn(async () => 0) }));
@@ -25,6 +28,7 @@ let store: Store;
 let server: ReturnType<typeof fakeServer>;
 
 beforeEach(async () => {
+  mockSession = 'me';
   store = await memoryStore();
   await store.addPack(pack, records);
   server = fakeServer(records);
@@ -219,4 +223,67 @@ test('a feed left open is read again and then topped up, and only with a connect
   expect((await store.observations(pack.id)).map((o) => o.id)).toEqual([1, 3, 4]);
   await waitFor(() => expect(fills).toHaveBeenCalledTimes(1));
   jest.mocked(Date.now).mockRestore();
+});
+
+/** Makes the next call wait until the returned function is called. */
+const delay = <K extends 'send' | 'observations'>(key: K) => {
+  const real = mockApi[key] as (...args: unknown[]) => unknown;
+  let go = () => {};
+  const gate = new Promise<void>((done) => { go = done; });
+  mockApi = { ...mockApi, [key]: async (...args: unknown[]) => { await gate; return real(...args); } };
+  return () => act(async () => go());
+};
+
+test('names on their way do not go out under an account that signed in meanwhile, and that one stays signed in', async () => {
+  for (const o of records.slice(0, 2)) await store.decide(o, identify(germanica), 'me');
+  const { send } = server.api;
+  mockApi = {
+    ...server.api,
+    send: async (uuid, decision, onPost, as) => {
+      if (mockSession !== as) throw new ApiError('auth', 'Another account');
+      return send(uuid, decision, onPost, as);
+    },
+  };
+  const answer = delay('observations');
+  const { app } = await open();
+  await waitFor(() => expect(app().sending).toBe(true));
+  await act(() => app().signOut());
+  await act(() => app().signIn());
+  await answer();
+  await settle();
+  expect(server.mine()).toBe(0);
+  expect(await states()).toEqual({ 1: 'pending', 2: 'pending' });
+  expect(app().login).toBe('bob');
+  expect(app().lastSend).toBeNull();
+});
+
+test('choosing to press send also stops the names that are on their way by themselves', async () => {
+  for (const o of records) await store.decide(o, identify(germanica), 'me');
+  const landed = delay('send');
+  await open();
+  await waitFor(async () => expect((await states())[1]).toBe('sending'));
+  await store.saveSetting('sending', 'asked');
+  await landed();
+  await settle();
+  expect(await states()).toEqual({ 1: 'sent', 2: 'pending', 3: 'pending', 4: 'pending' });
+});
+
+test('a name given while others are about to go can still be undone', async () => {
+  const { app, name } = await open();
+  await name(1);
+  const { recover } = store;
+  let go = () => {};
+  store.recover = () => new Promise<void>((done) => { go = done; }).then(recover);
+  await act(async () => app().release());
+  await settle();
+  await name(2);
+  store.recover = recover;
+  await act(async () => go());
+  await expectStates({ 1: 'sent', 2: 'pending' });
+});
+
+test('an account that iNaturalist no longer accepts is signed out, also when nothing is sent', async () => {
+  jest.mocked(readResults).mockRejectedValueOnce(new ApiError('auth', '', 401));
+  const { app } = await open();
+  await waitFor(() => expect(app().login).toBeNull());
 });

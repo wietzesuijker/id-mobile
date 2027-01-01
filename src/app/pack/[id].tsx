@@ -111,7 +111,9 @@ export default function PackScreen() {
     if (Platform.OS !== 'web') void Haptics.selectionAsync();
     if (!(await run(shown).catch(() => setUnsaved(shown.uuid)))) settling.current = false;
   };
-  const pass = () => void act((o) => decide(o, { kind: 'pass' }));
+  // iNaturalist keeps a name that was sent, so after that only another name can change it.
+  const passable = mine?.decision.kind !== 'pass' && mine?.state !== 'sent';
+  const pass = () => void (passable && act((o) => decide(o, { kind: 'pass' })));
   const choose = (taxon: Taxon) => void act(async (o) => {
     await store.saveTaxa([taxon]);
     const differs = !answered && (await store.pickBlind(o, taxon)).agreement === 'different';
@@ -224,7 +226,7 @@ export default function PackScreen() {
             <View style={half}>
               <Button kind={few && visible ? 'filled' : 'tonal'} grow label={mine ? 'Change' : few ? 'Search any name' : 'Another name'} testID="name-it" onPress={name} />
             </View>
-            {mine?.decision.kind === 'pass' ? null : (
+            {!passable ? null : (
               <View style={half}>
                 <Button kind="tonal" grow label="Can't tell from this photo" testID="pass" onPress={pass} hint="Marks it reviewed without a name" />
               </View>

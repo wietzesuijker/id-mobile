@@ -297,7 +297,7 @@ test('a name refused before it was posted stays in line', async () => {
 });
 
 describe('sending without being asked', () => {
-  const ALL = { except: null };
+  const ALL = { may: () => true };
   /** Names given on records 1 to `count`, each to go out as this login, or only when they press send. */
   async function given(...releases: (string | null)[]) {
     const observations = releases.map((_, i) => observation(i + 1));
@@ -318,7 +318,7 @@ describe('sending without being asked', () => {
 
   test('leaves the name that can still be undone', async () => {
     const { store, server } = await given('me', 'me');
-    expect(await sync(store, server.api, 'me', { except: 'obs-2' })).toMatchObject({ sent: 1 });
+    expect(await sync(store, server.api, 'me', { may: (uuid) => uuid !== 'obs-2' })).toMatchObject({ sent: 1 });
     expect(await stateOf(store, 'obs-2')).toBe('pending');
     expect(server.mine()).toBe(1);
   });

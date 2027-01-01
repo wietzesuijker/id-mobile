@@ -18,8 +18,8 @@ export type SyncResult = { sent: number; held: number; unsure: number; stopped: 
 
 class OldRead extends Error {}
 
-/** A send that nobody pressed for. `except` is the record whose answer can still be undone. */
-export type Unasked = { except: string | null };
+/** A send that nobody pressed for. `may` is asked again right before each name, because the person can go on meanwhile. */
+export type Unasked = { may: (uuid: string) => boolean | Promise<boolean> };
 
 let pressed: Promise<SyncResult> | null = null;
 let unasked: Promise<SyncResult> | null = null;
@@ -44,7 +44,8 @@ async function run(store: Store, api: Api, me: string, without?: Unasked): Promi
     await store.recover();
     let pending = await store.pending();
     if (without) {
-      const released = pending.filter((p) => p.releaseTo === me && p.observation.uuid !== without.except);
+      const released: typeof pending = [];
+      for (const p of pending) if (p.releaseTo === me && (await without.may(p.observation.uuid))) released.push(p);
       pending = released.filter((p) => !p.cutOff || Math.abs(Date.now() - p.cutOff.at) >= CAN_STILL_LAND_MS);
       result.unsure = released.length - pending.length;
     }
@@ -74,6 +75,7 @@ async function run(store: Store, api: Api, me: string, without?: Unasked): Promi
       // An earlier name can still arrive on top of this one, even when this one is already there.
       const wait = decision.kind === 'identify' && (lags || (canStillLand && outcome.action !== 'hold'
         && (outcome.action !== 'done' || cutOff.at < record.decidedAt)));
+      if (without && !(await without.may(uuid))) continue;
       if (!(await store.claim(record, outcome.action === 'send' && !wait ? me : null))) continue;
       if (outcome.action === 'hold' && !wait) {
         await store.hold(uuid, outcome.reason, now, now !== null && !canStillLand);
@@ -95,7 +97,7 @@ async function run(store: Store, api: Api, me: string, without?: Unasked): Promi
             // Android stops timers in the background, so the wait before this can last for hours.
             if (readIsOld()) throw new OldRead();
             posted = true;
-          });
+          }, me);
           created = name?.uuid ?? null;
           mine = name?.asSent && decision.kind === 'identify' ? {
             uuid: name.uuid, login: me, taxon: decision.taxon, current: true, disagreement: decision.disagreement ?? false,

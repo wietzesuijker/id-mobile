@@ -175,3 +175,10 @@ test('the names of a pack get a minute, and a search gives up after twenty secon
   await search;
   jest.useRealTimers();
 });
+
+test.each([identify(germanica), { kind: 'pass' } as const])('a name asks for the sign-in of the account it goes out under', async (decision) => {
+  const token = jest.fn(async () => 'jwt');
+  const fetch = jest.fn(async () => Response.json({ results: [{ id: 9, uuid: '00000000-0000-4000-8000-000000000009' }] }));
+  await createApi({ fetch, gapMs: 0, token }).send('obs-1', decision, undefined, 'ann');
+  expect(token).toHaveBeenCalledWith('ann');
+});
