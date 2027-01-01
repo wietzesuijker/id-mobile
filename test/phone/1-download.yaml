@@ -10,5 +10,12 @@ name: Download a pack
 - tapOn: "20"
 - takeScreenshot: 2-new
 - tapOn: Download 20.*
-- extendedWaitUntil: { visible: .*Ready offline, timeout: 240000 }
+# iNaturalist can take too long to list the species for the app, which then offers to finish later.
+- repeat:
+    times: 3
+    while: { notVisible: .*Ready offline }
+    commands:
+      - extendedWaitUntil: { visible: .*Ready offline|Finish the download, timeout: 240000 }
+      - tapOn: { text: Finish the download, optional: true }
+- extendedWaitUntil: { visible: .*Ready offline, timeout: 60000 }
 - takeScreenshot: 3-ready

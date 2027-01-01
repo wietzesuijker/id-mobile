@@ -33,11 +33,16 @@ jobs:
           test -n "$KEYSTORE" || { echo "::error::The ANDROID_KEYSTORE secret is missing"; exit 1; }
           echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
           cd android
-          ./gradlew assembleRelease bundleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
-            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/release.jks" \
-            -Pandroid.injected.signing.store.password="$PASSWORD" \
-            -Pandroid.injected.signing.key.alias=id-mobile \
-            -Pandroid.injected.signing.key.password="$PASSWORD"
+          build() {
+            ./gradlew "$1" -PreactNativeArchitectures="$2" \
+              -Pandroid.injected.signing.store.file="$RUNNER_TEMP/release.jks" \
+              -Pandroid.injected.signing.store.password="$PASSWORD" \
+              -Pandroid.injected.signing.key.alias=id-mobile \
+              -Pandroid.injected.signing.key.password="$PASSWORD"
+          }
+          build assembleRelease arm64-v8a,armeabi-v7a
+          # Chromebooks with an Intel chip need their own code. Play sends each device only its part.
+          build bundleRelease arm64-v8a,armeabi-v7a,x86_64
       - name: Check the signature
         shell: bash
         env: { CERTIFICATE: 4df528e0cf6474bbeb117b1130cf8825ec053c1facbce14af23d0171f0ea3976 }
