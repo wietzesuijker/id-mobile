@@ -5,7 +5,7 @@ import { AtkinsonHyperlegibleNext_600SemiBold_Italic } from '@expo-google-fonts/
 import { AtkinsonHyperlegibleNext_700Bold } from '@expo-google-fonts/atkinson-hyperlegible-next/700Bold';
 import { useFonts } from '@expo-google-fonts/atkinson-hyperlegible-next/useFonts';
 import { reloadAppAsync } from 'expo';
-import { router, Stack } from 'expo-router';
+import { type ErrorBoundaryProps, router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { maybeCompleteAuthSession } from 'expo-web-browser';
@@ -49,6 +49,15 @@ const sheet = (title: string) => ({
     headerLeft: () => <IconButton icon={X} label="Close" testID="close" onPress={() => router.back()} />,
   }),
 });
+
+/** Stands in for the whole app, when what surrounds the screens threw. */
+export function ErrorBoundary({ error }: ErrorBoundaryProps) {
+  return (
+    <Failed title="The app stopped working" error={error} retry={() => void reloadAppAsync()}>
+      Nothing was deleted. If this keeps happening, please report it.
+    </Failed>
+  );
+}
 
 export default function Layout() {
   const theme = useTheme();
