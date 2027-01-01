@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 app=io.github.wietzesuijker.idmobile
 out=phone-results
+export MAESTRO_CLI_NO_ANALYTICS=1
 mkdir -p "$out"
 trap 'adb logcat -d > "$out/logcat.txt"; adb exec-out screencap -p > "$out/last.png"' EXIT
 flow() { maestro test --no-ansi --test-output-dir "$out/$1" "test/phone/$1.yaml"; }

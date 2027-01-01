@@ -4,6 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 app=io.github.wietzesuijker.idmobile
 out=phone-results
+# The first start on a fresh simulator takes minutes.
+export MAESTRO_DRIVER_STARTUP_TIMEOUT=600000 MAESTRO_CLI_NO_ANALYTICS=1
 mkdir -p "$out"
 device=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
 xcrun simctl boot "$device"
