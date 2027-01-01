@@ -25,6 +25,12 @@ for _ in 1 2 3 4 5; do
   adb shell am start -W -n $app/.MainActivity | grep TotalTime
 done | tee "$out/cold-start.txt"
 
+# Two runs measured 1313 and 1818 ms, and 114 MB. Runners differ that much, so this only catches a large step back.
+start=$(grep -oE '[0-9]+' "$out/cold-start.txt" | sort -n | sed -n 3p)
+memory=$(($(grep -oE 'TOTAL PSS: +[0-9]+' "$out/memory.txt" | grep -oE '[0-9]+') / 1024))
+echo "Median cold start $start ms (at most 3000), memory $memory MB (at most 250)"
+((start <= 3000 && memory <= 250)) || { echo "Over the limit"; exit 1; }
+
 adb shell settings put system font_scale 2.0
 adb shell cmd uimode night yes
 flow 4-large-text
