@@ -6,6 +6,7 @@ import {
 import { font, radius, space, TOUCH, useTheme, type Theme } from './theme';
 
 const TYPE = {
+  display: { fontFamily: font.bold, fontSize: 32, lineHeight: 38 },
   title: { fontFamily: font.bold, fontSize: 24, lineHeight: 30 },
   heading: { fontFamily: font.semibold, fontSize: 18, lineHeight: 24 },
   body: { fontFamily: font.regular, fontSize: 16, lineHeight: 23 },

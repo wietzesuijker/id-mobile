@@ -5,7 +5,8 @@ import type { Store } from '../../db/store';
 import { useApp, useLive } from '../../ui/app-state';
 import { ObservationView } from '../../ui/ObservationView';
 import { Page } from '../../ui/Page';
-import { Button, Card, Empty, Row, T } from '../../ui/primitives';
+import { Button, Empty, Row, T } from '../../ui/primitives';
+import { Slip } from '../../ui/Slip';
 import { plainName } from '../../ui/TaxonName';
 import { HELD } from '../../ui/words';
 
@@ -42,7 +43,7 @@ export default function Review() {
     <ObservationView
       observation={observation} stored={stored} hidden={false}
       above={
-        <Card tone={reason ? 'warnTint' : 'tint'}>
+        <Slip tone={reason ? 'warnTint' : 'tint'}>
           {reason ? (
             <>
               <T as="heading" testID="held-reason">{HELD[reason].title}</T>
@@ -52,7 +53,7 @@ export default function Review() {
           ) : null}
           <T as="strong">{decision.kind === 'pass' ? name : `Yours: ${name}`}</T>
           {decision.kind === 'identify' && decision.body ? <T as="small">{decision.body}</T> : null}
-        </Card>
+        </Slip>
       }
     >
       {state === 'held' && reason !== 'gone' ? (

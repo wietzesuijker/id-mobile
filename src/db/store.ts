@@ -144,6 +144,17 @@ export function createStore(db: Db, now: () => number = Date.now) {
       return rows.map((r) => JSON.parse(r.json));
     },
 
+    /** What a pack card shows: first photos already stored, undecided observations before decided ones. */
+    async packPhotos(packId: string, limit = 4): Promise<string[]> {
+      const rows = await db.all<{ uri: string }>(
+        `SELECT p.uri FROM pack_item i JOIN observation o ON o.uuid = i.observation_uuid
+         JOIN photo p ON p.id = o.json ->> '$.photos[0].id'
+         WHERE i.pack_id = ?
+         ORDER BY i.observation_uuid IN (SELECT observation_uuid FROM decision), i.position LIMIT ?`,
+        [packId, limit]);
+      return rows.map((r) => r.uri);
+    },
+
     async missingPhotos(packId: string): Promise<Photo[]> {
       const rows = await db.all<{ json: string }>(
         `${PHOTO_IDS} JOIN pack_item i ON i.observation_uuid = o.uuid

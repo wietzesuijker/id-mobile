@@ -35,7 +35,7 @@ const photo = z
 const observation = z
   .object({
     id: z.number(),
-    uuid: z.string(),
+    uuid: z.guid(),
     observed_on: z.string().nullish(),
     place_guess: z.string().nullish(),
     obscured: z.boolean().nullish(),

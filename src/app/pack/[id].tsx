@@ -3,12 +3,14 @@ import * as Haptics from 'expo-haptics';
 import { Check, ChevronLeft, ChevronRight, PenLine, Undo2 } from '../../ui/icons';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
+import Animated, { FadeInUp } from 'react-native-reanimated';
 import type { Decision, Observation } from '../../core/types';
 import type { Store } from '../../db/store';
 import { useApp, useLive } from '../../ui/app-state';
 import { ObservationView } from '../../ui/ObservationView';
 import { Page } from '../../ui/Page';
 import { Button, Empty, IconButton, Row, T } from '../../ui/primitives';
+import { Slip } from '../../ui/Slip';
 import { plainName } from '../../ui/TaxonName';
 
 export const describe = (d: Decision) => (d.kind === 'pass' ? 'Passed' : plainName(d.taxon));
@@ -86,10 +88,12 @@ export default function PackScreen() {
     return <Page><Empty title="This pack is gone">It was deleted from this phone.</Empty></Page>;
 
   const undoRow = last ? (
-    <Row accessibilityLiveRegion="polite">
-      <T as="small" style={{ flex: 1 }} numberOfLines={1}>{describe(last.decision)}. Saved, not sent.</T>
-      <Button kind="plain" label="Undo" icon={Undo2} testID="undo" onPress={() => void undo()} />
-    </Row>
+    <Animated.View key={last.uuid} entering={FadeInUp.duration(200)} accessibilityLiveRegion="polite">
+      <Row>
+        <T as="small" style={{ flex: 1 }} numberOfLines={2}>{describe(last.decision)}. Saved, not sent.</T>
+        <Button kind="plain" label="Undo" icon={Undo2} testID="undo" onPress={() => void undo()} />
+      </Row>
+    </Animated.View>
   ) : null;
 
   if (!shown)
@@ -125,7 +129,12 @@ export default function PackScreen() {
       />
       <ObservationView
         observation={shown} stored={data.stored} hidden={hidden}
-        above={mine ? <T as="small" tone="accent">{mine.state === 'sent' ? 'You sent' : 'You chose'}: {describe(mine.decision)}</T> : null}
+        above={mine ? (
+          <Slip tone="tint">
+            <T as="strong">{describe(mine.decision)}</T>
+            <T as="small">{mine.state === 'sent' ? 'You sent this' : 'You chose this. Not sent yet'}</T>
+          </Slip>
+        ) : null}
       >
         {undoRow}
         <Row>

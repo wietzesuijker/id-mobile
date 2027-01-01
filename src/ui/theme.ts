@@ -6,6 +6,7 @@ const light = {
   ink: '#14171C',
   quiet: '#535B67',
   line: '#D3D8E0',
+  edge: '#B4BCC9',
   accent: '#2342B8',
   onAccent: '#FFFFFF',
   tint: '#E2E8FC',
@@ -18,6 +19,7 @@ const dark: typeof light = {
   ink: '#ECEEF2',
   quiet: '#A9B1BE',
   line: '#3A414D',
+  edge: '#4D5665',
   accent: '#B1C0FF',
   onAccent: '#0F1E5A',
   tint: '#28325C',
@@ -30,8 +32,11 @@ export type Theme = typeof light;
 /** Photos sit on the same dark ground in both themes. */
 export const mount = { ground: '#0E1013', ink: '#F2F3F5', scrim: 'rgba(14,16,19,0.72)' };
 
+/** The cobalt of the icon and splash screen, the same in both themes. */
+export const brand = { ground: '#2342B8', ink: '#FFFFFF' };
+
 export const space = { xs: 4, s: 8, m: 12, l: 16, xl: 24, xxl: 32 };
-export const radius = { control: 12, card: 16, chip: 8 };
+export const radius = { paper: 3, control: 12, card: 16, chip: 8 };
 export const TOUCH = 48;
 export const WIDE = 840;
 

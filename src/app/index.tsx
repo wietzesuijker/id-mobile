@@ -1,12 +1,13 @@
 import { Stack, useRouter } from 'expo-router';
-import { ArrowRight, EyeOff, Plus, Settings, Trash2 } from '../ui/icons';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { DecisionRecord, Pack, Store } from '../db/store';
 import { useApp, useLive } from '../ui/app-state';
+import { ArrowRight, Check, Download, EyeOff, Plus, Settings, Trash2 } from '../ui/icons';
 import { Page } from '../ui/Page';
-import { Button, Card, Empty, IconButton, Row, T } from '../ui/primitives';
-import { radius, space, useTheme } from '../ui/theme';
+import { Button, Card, IconButton, Row, T } from '../ui/primitives';
+import { Slip, Thumb } from '../ui/Slip';
+import { brand, radius, space, TOUCH, useTheme } from '../ui/theme';
 import { plural } from '../ui/words';
 
 const packs = (store: Store) => store.packs();
@@ -16,26 +17,48 @@ export default function Home() {
   const router = useRouter();
   const all = useLive(packs);
   const made = useLive(decisions);
+  const first = all?.length === 0;
   return (
     <>
       <Stack.Screen
         options={{ headerRight: () => <IconButton icon={Settings} label="Settings" onPress={() => router.push('/settings')} /> }}
       />
       <Page
-        bar={all?.length ? <Button label="New pack" icon={Plus} testID="new-pack" onPress={() => router.push('/new')} /> : null}
+        bar={all ? (
+          <Button
+            label={first ? 'Download your first pack' : 'New pack'} icon={Plus} testID="new-pack"
+            onPress={() => router.push('/new')}
+          />
+        ) : null}
       >
         {made?.length ? <Outbox decisions={made} /> : null}
-        {all?.length === 0 ? (
-          <Empty
-            title="Identify anywhere"
-            action={<Button label="Download your first pack" icon={Plus} testID="new-pack" onPress={() => router.push('/new')} />}
-          >
-            Download a pack of iNaturalist observations while you have a connection. Name them with no signal, and send your names when you are back.
-          </Empty>
-        ) : null}
+        {first ? <Welcome /> : null}
         {all?.map((p) => <PackCard key={p.id} pack={p} />)}
       </Page>
     </>
+  );
+}
+
+const STEPS = [
+  ['Download a pack', 'On wifi. It holds photos, records and the names likely to fit.'],
+  ['Name what you see', 'No signal needed. Everything is saved as you go.'],
+  ['Send when you are back', 'If a record changed in the meantime, you are asked first.'],
+] as const;
+
+function Welcome() {
+  return (
+    <View style={styles.welcome}>
+      <T as="display" accessibilityRole="header" style={styles.onBrand}>Identify anywhere</T>
+      <T style={styles.onBrand}>Help name iNaturalist observations, with or without a connection.</T>
+      <View style={styles.steps}>
+        {STEPS.map(([title, text], i) => (
+          <Slip key={title} style={{ marginLeft: i * space.m, marginRight: (STEPS.length - 1 - i) * space.m }}>
+            <T as="strong">{title}</T>
+            <T as="small" tone="quiet">{text}</T>
+          </Slip>
+        ))}
+      </View>
+    </View>
   );
 }
 
@@ -47,7 +70,7 @@ function Outbox({ decisions: made }: { decisions: DecisionRecord[] }) {
   const title = held ? `${held} need${held === 1 ? 's' : ''} another look` : waiting ? `${waiting} ready to send` : 'All sent';
   return (
     <Pressable accessibilityRole="button" testID="outbox" onPress={() => router.push('/outbox')}>
-      <Card tone={held ? 'warnTint' : 'tint'}>
+      <Slip tone={held ? 'warnTint' : 'tint'} under={held + waiting - 1}>
         <Row>
           <View style={styles.fill}>
             <T as="heading" accessibilityRole="text">{title}</T>
@@ -55,7 +78,7 @@ function Outbox({ decisions: made }: { decisions: DecisionRecord[] }) {
           </View>
           <ArrowRight size={24} color={theme.ink} />
         </Row>
-      </Card>
+      </Slip>
     </Pressable>
   );
 }
@@ -65,6 +88,8 @@ function PackCard({ pack: p }: { pack: Pack }) {
   const theme = useTheme();
   const { filling, fill, remove, online } = useApp();
   const [asking, setAsking] = useState(false);
+  const look = useCallback((store: Store) => store.packPhotos(p.id), [p.id]);
+  const photos = useLive(look) ?? [];
   const busy = filling.has(p.id);
   const incomplete = p.photosMissing > 0 || !p.namesReady;
   const status = !incomplete
@@ -72,29 +97,34 @@ function PackCard({ pack: p }: { pack: Pack }) {
     : busy
       ? p.photosMissing > 0 ? `Downloading, ${plural(p.photosMissing, 'photo')} to go` : 'Downloading names'
       : p.photosMissing > 0 ? `${plural(p.photosMissing, 'photo')} not on this phone yet` : 'Names not on this phone yet';
+  const Status = incomplete ? Download : Check;
+  const tone = incomplete && !busy ? 'warn' : 'quiet';
   return (
-    <Card>
+    <Card style={styles.pack}>
       <Pressable
         accessibilityRole="button" testID={`pack-${p.label}`}
-        accessibilityLabel={`${p.label}. ${p.decided} of ${p.total} done. ${status}`}
+        accessibilityLabel={`${p.label}. ${p.decided} of ${p.total} done. ${status}${p.blind ? '. Names hidden' : ''}`}
         onPress={() => router.push({ pathname: '/pack/[id]', params: { id: p.id } })}
-        style={styles.open}
+        style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
       >
-        <Row>
-          <T as="heading" style={styles.fill} accessibilityRole="text">{p.label}</T>
-          {p.blind ? <EyeOff size={20} color={theme.quiet} accessibilityLabel="Names hidden" /> : null}
-        </Row>
+        <View style={styles.strip}>
+          {[0, 1, 2, 3].map((i) => <Thumb key={i} uri={photos[i]} />)}
+        </View>
         <View style={[styles.track, { backgroundColor: theme.line }]}>
           <View style={[styles.done, { backgroundColor: theme.accent, width: `${(100 * p.decided) / p.total}%` }]} />
         </View>
-        <Row style={styles.apart}>
+        <View style={styles.facts}>
+          <Row>
+            <T as="heading" style={styles.shrink} accessibilityRole="text">{p.label}</T>
+            {p.blind ? <EyeOff size={20} color={theme.quiet} /> : null}
+          </Row>
           <T as="small">{p.decided} of {p.total} done</T>
-          <T as="small" tone={incomplete && !busy ? 'warn' : 'quiet'}>{status}</T>
-        </Row>
+          <Row>
+            <Status size={16} color={theme[tone]} />
+            <T as="small" tone={tone} style={styles.shrink}>{status}</T>
+          </Row>
+        </View>
       </Pressable>
-      {incomplete && !busy ? (
-        <Button kind="tonal" label={online ? 'Finish the download' : 'Connect to finish the download'} disabled={!online} onPress={() => void fill(p.id)} />
-      ) : null}
       {asking ? (
         <View style={styles.ask}>
           <T as="small">Delete this pack and its photos? Names you have not sent stay in the outbox.</T>
@@ -108,16 +138,26 @@ function PackCard({ pack: p }: { pack: Pack }) {
           <IconButton icon={Trash2} label={`Delete ${p.label}`} color={theme.quiet} onPress={() => setAsking(true)} disabled={busy} />
         </View>
       )}
+      {incomplete && !busy ? (
+        <View style={styles.ask}>
+          <Button kind="tonal" label={online ? 'Finish the download' : 'Connect to finish the download'} disabled={!online} onPress={() => void fill(p.id)} />
+        </View>
+      ) : null}
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  open: { gap: space.m },
-  apart: { justifyContent: 'space-between', flexWrap: 'wrap' },
-  track: { height: 6, borderRadius: radius.chip, overflow: 'hidden' },
-  done: { height: 6 },
-  ask: { gap: space.s, paddingTop: space.s },
-  corner: { alignItems: 'flex-end', marginBottom: -space.s, marginRight: -space.s },
+  shrink: { flexShrink: 1 },
+  onBrand: { color: brand.ink },
+  welcome: { backgroundColor: brand.ground, borderRadius: radius.card, padding: space.xl, gap: space.s },
+  steps: { gap: space.s, paddingTop: space.l },
+  pack: { padding: 0, gap: 0, overflow: 'hidden' },
+  strip: { flexDirection: 'row', height: 112, gap: 2 },
+  track: { height: 4 },
+  done: { height: 4 },
+  facts: { padding: space.l, paddingRight: space.l + TOUCH, gap: space.xs },
+  ask: { gap: space.s, paddingHorizontal: space.l, paddingBottom: space.l },
+  corner: { position: 'absolute', right: space.xs, bottom: space.s },
 });

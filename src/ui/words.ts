@@ -1,13 +1,20 @@
 import type { ApiErrorKind } from '../api/client';
-import type { HoldReason } from '../core/types';
+import type { HoldReason, Identification } from '../core/types';
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-export const people = (n: number) => (n === 0 ? 'No names yet' : `Named by ${plural(n, 'person', 'people')}`);
+/** Who named it, and whether they agree. Newest first. */
+export const namedBy = (given: Identification[]) => {
+  const [latest] = given;
+  if (!latest) return 'Nobody has named it';
+  if (given.length === 1) return `Named by ${latest.login}, ${day(latest.createdAt)}`;
+  const names = new Set(given.map((i) => i.taxon.id)).size;
+  return `${given.length} people, ${names === 1 ? 'all the same name' : `${names} different names`}`;
+};
 
 export const day = (iso: string) =>
   new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString(undefined, {
     year: 'numeric', month: 'short', day: 'numeric',
-  });
+  }).replaceAll(' ', '\u00a0');
 
 export const megabytes = (bytes: number) =>
   bytes < 1_000_000 ? 'under 1 MB' : `${Math.round(bytes / 1_000_000)} MB`;

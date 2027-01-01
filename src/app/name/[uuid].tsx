@@ -10,10 +10,11 @@ import type { Taxon } from '../../core/types';
 import type { Store } from '../../db/store';
 import { useApp, useLive } from '../../ui/app-state';
 import { Page } from '../../ui/Page';
-import { Button, Card, T } from '../../ui/primitives';
+import { Button, T } from '../../ui/primitives';
+import { Slip } from '../../ui/Slip';
 import { plainName, TaxonName } from '../../ui/TaxonName';
 import { font, radius, space, TOUCH, useTheme } from '../../ui/theme';
-import { couldNot } from '../../ui/words';
+import { couldNot, namedBy } from '../../ui/words';
 
 type Step = { at: 'search' } | { at: 'reveal'; taxon: Taxon; agreement: Agreement } | { at: 'coarser'; taxon: Taxon };
 
@@ -69,8 +70,8 @@ export default function NameScreen() {
   const existing = observation.taxon!;
   const pair = (
     <View style={styles.pair}>
-      <Card tone="tint"><T as="small">Yours</T><TaxonName taxon={now.taxon} large /></Card>
-      <Card><T as="small" tone="quiet">On record</T><TaxonName taxon={existing} large /></Card>
+      <Slip tone="tint"><TaxonName taxon={now.taxon} large /><T as="small">Your name</T></Slip>
+      <Slip><TaxonName taxon={existing} large /><T as="small">{namedBy(observation.identifications.filter((i) => i.current).reverse())}</T></Slip>
     </View>
   );
   const another = <Button kind="plain" label="Choose another name" onPress={() => setStep({ at: 'search' })} />;
