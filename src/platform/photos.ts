@@ -6,10 +6,10 @@ const folder = new Directory(Paths.document, 'photos');
 
 // Names, not full paths, are stored: iOS moves the app's folder on every update.
 export const photoFiles: PhotoFiles = {
-  async save(photo) {
+  async save({ photo, size }) {
     folder.create({ intermediates: true, idempotent: true });
-    const name = `${photo.id}.jpg`;
-    const file = await File.downloadFileAsync(photoUrl(photo, 'large'), new File(folder, name), { idempotent: true });
+    const name = size === 'large' ? `${photo.id}.jpg` : `${photo.id}-${size}.jpg`;
+    const file = await File.downloadFileAsync(photoUrl(photo, size), new File(folder, name), { idempotent: true });
     return { uri: name, bytes: file.size ?? 0 };
   },
   async remove(name) {

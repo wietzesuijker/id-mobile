@@ -46,6 +46,18 @@ test('one name that cannot be read does not cost a pack its name list', async ()
   await expect(list({ count: 1, taxon: null })).rejects.toMatchObject({ kind: 'unreadable' });
 });
 
+test('a species brings a photo to compare with only when its licence allows keeping one', async () => {
+  const url = 'https://photos.test/9/square.jpeg';
+  const listed = async (default_photo: unknown) => {
+    const results = [{ count: 3, taxon: { id: 4, name: 'Vespula germanica', default_photo } }];
+    return (await answering(200, { total_results: 1, results }).api.checklist(pack.filter))[0]!;
+  };
+  expect((await listed({ id: 9, url, attribution: '(c) ann', license_code: 'cc-by' })).photo)
+    .toEqual({ id: 9, template: 'https://photos.test/9/{size}.jpeg', attribution: '(c) ann' });
+  for (const none of [{ id: 9, url, attribution: '(c) ann', license_code: null }, null, undefined, { id: 'x' }])
+    expect(await listed(none)).toMatchObject({ taxon: { id: 4 }, photo: null });
+});
+
 test('records are read fresh, past the five minutes that iNaturalist lets caches keep them', async () => {
   const { api, fetch } = answering(200, { total_results: 0, results: [] });
   await api.observations([1]);

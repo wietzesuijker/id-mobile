@@ -35,8 +35,12 @@ test.beforeEach(async ({ context }) => {
     if (url.pathname.endsWith('/observations') && !checking)
       for (const [k, v] of Object.entries({ id: PACK.join(','), quality_grade: 'casual,needs_id,research', photo_license: 'cc0' })) url.searchParams.set(k, v);
     const answer = await route.fetch({ url: url.href, headers: { Accept: 'application/json' } });
-    if (!url.pathname.endsWith('/observations')) return route.fulfill({ response: answer, headers: CORS });
+    if (!/\/(observations|species_counts)$/.test(url.pathname)) return route.fulfill({ response: answer, headers: CORS });
     const body = await answer.json();
+    if (url.pathname.endsWith('/species_counts')) {
+      for (const { taxon } of body.results) if (taxon.default_photo?.license_code !== 'cc0') taxon.default_photo = null;
+      return route.fulfill({ headers: CORS, json: body });
+    }
     body.results.sort((a: { id: number }, b: { id: number }) => PACK.indexOf(a.id) - PACK.indexOf(b.id));
     for (const o of body.results)
       o.identifications.forEach((i: { user: { login: string } }, at: number) => (i.user.login = LOGINS[at % LOGINS.length]!));

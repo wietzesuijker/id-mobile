@@ -24,3 +24,12 @@ export const observation = (id: number, over: Partial<Observation> = {}): Observ
   photos: [{ id: id * 10, template: `https://photos.test/${id * 10}/{size}.jpg`, attribution: '' }],
   identifications: [identification('observer', vespula)], ...over,
 });
+
+/** Takes a database back to how the first version made it. */
+export const FIRST_VERSION = `
+  ALTER TABLE decision DROP COLUMN cut_off_at;
+  ALTER TABLE checklist DROP COLUMN photo;
+  DROP TABLE photo;
+  CREATE TABLE photo (id INTEGER PRIMARY KEY, uri TEXT NOT NULL, bytes INTEGER NOT NULL);
+  PRAGMA user_version = 1;
+`;

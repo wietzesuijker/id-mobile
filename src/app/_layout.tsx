@@ -92,6 +92,7 @@ export default function Layout() {
           <Stack.Screen name="pack/[id]" options={{ title: '' }} />
           <Stack.Screen name="name/[uuid]" options={{ title: 'Name it', presentation: 'modal' }} />
           <Stack.Screen name="photos/[uuid]" options={{ title: 'Photos', presentation: 'modal' }} />
+          <Stack.Screen name="compare/[uuid]" options={{ title: 'Compare', presentation: 'modal' }} />
           <Stack.Screen name="review/[uuid]" options={{ title: 'Review' }} />
           <Stack.Screen name="outbox" options={{ title: 'Outbox' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />

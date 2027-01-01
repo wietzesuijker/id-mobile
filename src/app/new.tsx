@@ -20,6 +20,8 @@ const GROUP_NAMES: Record<(typeof GROUPS)[number], string> = {
 const ORDERS = { newest: 'Newest', oldest: 'Oldest', random: 'Random' } as const;
 /** Mean large photo is about 290 KB, with 1.75 photos per observation (30 and 200 sampled from the live API). */
 const MB_EACH = 0.5;
+/** Photos to compare with: 164 of the 200 commonest insects had one that may be kept, at 0.1 MB each. */
+const MB_TO_COMPARE = 16;
 
 type Choice = { id: number; label: string };
 type Setup = { filter: PackFilter; size: number; blind: boolean };
@@ -82,7 +84,7 @@ export default function NewPack() {
         <>
           {problem ? <T tone="warn" accessibilityLiveRegion="polite">{problem}</T> : null}
           <Button
-            label={`Download ${size}, about ${Math.round(size * MB_EACH)} MB`} icon={Download} busy={busy}
+            label={`Download ${size}, about ${Math.round(size * MB_EACH + MB_TO_COMPARE)} MB`} icon={Download} busy={busy}
             testID="download" onPress={() => void download()}
           />
         </>

@@ -2,6 +2,7 @@ import { ApiError, createApi, type Api } from '../../src/api/client';
 import { createPack, fillPack, removePack } from '../../src/sync/download';
 import { sync } from '../../src/sync/sync';
 import type { Decision, Observation, Taxon } from '../../src/core/types';
+import type { WantedPhoto } from '../../src/db/store';
 import {
   germanica, identification, identify, insects, memoryStore, observation, pack, taxon, vespidae, vespula, vulgaris,
 } from './helpers';
@@ -19,7 +20,7 @@ function fakeServer(observations: Observation[]) {
       onRead?.();
       return new Map([...records.values()].filter((o) => ids.includes(o.id)).map((o) => [o.id, unreadable.has(o.id) ? 'unreadable' : o]));
     },
-    checklist: async () => [{ taxon: germanica, count: 9 }],
+    checklist: async () => [{ taxon: germanica, count: 9, photo: { id: 77, template: 'https://photos.test/77/{size}.jpg', attribution: '(c) ann' } }],
     taxa: async (ids: number[]) => [insects, vespidae, vespula].filter((t) => ids.includes(t.id)),
     send: async (uuid: string, decision: Decision, onPost?: () => void) => {
       onPost?.();
@@ -293,7 +294,7 @@ test('a download that fails to get names still finishes its photos first', async
   const server = fakeServer([observation(1), observation(2)]);
   await createPack(store, server.api, { ...pack, size: 20 }, false);
   const api = { ...server.api, checklist: async () => { throw new ApiError('busy', ''); } };
-  const files = { save: async (p: { id: number }) => ({ uri: `${p.id}`, bytes: 1 }), remove: async () => {} };
+  const files = { save: async ({ photo, size }: WantedPhoto) => ({ uri: `${photo.id}-${size}`, bytes: 1 }), remove: async () => {} };
   await expect(fillPack(store, api, files, 'q')).rejects.toMatchObject({ kind: 'busy' });
   expect(await store.packs()).toMatchObject([{ photosMissing: 0, namesReady: false }]);
 });
@@ -318,10 +319,10 @@ test('a download resumes where it stopped, and deleting the pack deletes its fil
   const removed: string[] = [];
   let broken = true;
   const files = {
-    save: async (p: { id: number }) => {
-      if (broken && p.id === 20) throw new Error('network');
-      saved.push(String(p.id));
-      return { uri: `file://${p.id}`, bytes: 100 };
+    save: async ({ photo, size }: WantedPhoto) => {
+      if (broken && photo.id === 20) throw new Error('network');
+      saved.push(`${photo.id} ${size}`);
+      return { uri: `file://${photo.id}`, bytes: 100 };
     },
     remove: async (uri: string) => void removed.push(uri),
   };
@@ -331,8 +332,20 @@ test('a download resumes where it stopped, and deleting the pack deletes its fil
   expect((await store.searchTaxa('vespidae', 'q')).length).toBe(1);
   broken = false;
   expect(await fillPack(store, server.api, files, 'q')).toBe(0);
-  expect(saved.sort()).toEqual(['10', '20', '30']);
+  expect(saved.sort()).toEqual(['10 large', '20 large', '30 large', '77 medium']);
   await removePack(store, files, 'q');
-  expect(removed.sort()).toEqual(['file://10', 'file://20', 'file://30']);
+  expect(removed.sort()).toEqual(['file://10', 'file://20', 'file://30', 'file://77']);
   expect(await store.photoBytes()).toBe(0);
+});
+
+test('only the commonest 200 species get a photo to compare with', async () => {
+  const store = await memoryStore();
+  const entries = Array.from({ length: 201 }, (_, i) => ({
+    taxon: taxon(1000 + i, `Species ${i}`), count: 500 - i,
+    photo: { id: 1000 + i, template: 'https://photos.test/{size}.jpg', attribution: '' },
+  }));
+  const api = { ...fakeServer([observation(1)]).api, checklist: async () => entries } as Api;
+  await createPack(store, api, { ...pack, size: 20 }, false);
+  await fillPack(store, api, { save: async ({ photo }) => ({ uri: `${photo.id}`, bytes: 1 }), remove: async () => {} }, 'q');
+  expect([...(await store.references([1000, 1199, 1200])).keys()].sort()).toEqual([1000, 1199]);
 });

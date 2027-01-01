@@ -9,6 +9,9 @@ import { plainName, TaxonName } from './TaxonName';
 import { space, useTheme } from './theme';
 import { day, namedBy } from './words';
 
+export const placeAndDate = (o: Observation) =>
+  [o.place, o.observedOn && day(o.observedOn)].filter(Boolean).join(', ') || 'No place or date';
+
 /** The photo, what the record says, and whatever the screen lets you do about it. */
 export function ObservationView({ observation: o, stored, hidden, above, children }: {
   observation: Observation;
@@ -31,7 +34,7 @@ export function ObservationView({ observation: o, stored, hidden, above, childre
         </Slip>
       ) : <Record key={o.uuid} observation={o} />}
       <T as="small" tone="quiet">
-        {[o.place, o.observedOn && day(o.observedOn)].filter(Boolean).join(', ') || 'No place or date'}
+        {placeAndDate(o)}
         {o.obscured ? '. Position blurred' : ''}
       </T>
       {!hidden && o.notes ? <T as="small">{o.notes}</T> : null}

@@ -77,6 +77,20 @@ const MIGRATIONS = [
   CREATE TABLE setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `,
   'ALTER TABLE decision ADD COLUMN cut_off_at INTEGER',
+  // The same photo can be kept large, to be named, and medium, to compare with.
+  `
+  CREATE TABLE sized_photo (
+    id INTEGER NOT NULL,
+    size TEXT NOT NULL,
+    uri TEXT NOT NULL,
+    bytes INTEGER NOT NULL,
+    PRIMARY KEY (id, size)
+  ) WITHOUT ROWID;
+  INSERT INTO sized_photo SELECT id, 'large', uri, bytes FROM photo;
+  DROP TABLE photo;
+  ALTER TABLE sized_photo RENAME TO photo;
+  ALTER TABLE checklist ADD COLUMN photo TEXT;
+  `,
 ];
 
 /** One connection, one operation at a time, so no read ever lands inside another caller's transaction. */

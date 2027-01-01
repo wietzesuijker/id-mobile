@@ -252,7 +252,7 @@ Cards hold settings, pack summaries and grouped controls. They are paper on the 
 Paper ground, 1 dp border, 12 corners, 12 at the sides. Ordinary inputs are at least 48 tall with 16 text and a quiet border. The name search is the main input of its screen, so it is 52 tall with 18 text and a cobalt border. Every input has its label above it in small quiet text, never only a placeholder. The caret and selection are cobalt. Problems show as amber text near the input.
 
 ### Lists
-Names found in search are plain rows, at least 48 tall, with a line between them. They become slips only once someone has given them. A pressed row takes the cobalt wash. Names in the outbox are slips with a 64 thumbnail at the left.
+Names found in search are plain rows, at least 48 tall, with a line between them. They become slips only once someone has given them. A pressed row takes the cobalt wash. A species with a stored photo has a 56 thumbnail at the right, which opens the two photos together and never chooses the name. Names in the outbox are slips with a 64 thumbnail at the left.
 
 ### Navigation
 The header is flat and has the same ground as the page, with an 18 semibold title. While naming, the title is the position in the pack, such as "3 of 20", and arrows on the right move one back or forward. There is no tab bar.
@@ -268,6 +268,8 @@ The signature part. A slip is paper with a 1 dp edge, 3 corners and 12 padding. 
 
 ### Photo mount
 Photos show whole, never cropped, where people name them. Crops are only for thumbnails. Swipe to change photo, pinch up to 6 times, or double tap for 2.5 times. Zoom settles in 200 ms and jumps straight there when the phone asks for less motion. The credit sits at the bottom left and wraps, so the licence is never cut off, and the count at the bottom right when there is more than one photo.
+
+To compare, the photo to name and the photo of the species get the same size, one above the other, or side by side when the screen is wider than it is tall. Each has two lines of words below it.
 
 ### Empty states
 A title, one or two plain sentences in quiet ink, and an action when there is something to do.

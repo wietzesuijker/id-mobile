@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import initSqlJs from 'sql.js';
+import { FIRST_VERSION } from '../core/fixtures';
 import { common, decide, downloadPack, german, ground, hoverfly, named, nameIt, openPack, signIn, test } from './inaturalist';
 
 test('names a whole pack with no connection, then sends it', async ({ page, context, inat }) => {
@@ -184,6 +185,25 @@ test('looking at the photos keeps what was typed', async ({ page }) => {
   await expect(page.getByTestId('name-search')).toHaveValue('vulg');
 });
 
+test('compares a species with the photo while offline, then names it', async ({ page, context, inat }) => {
+  await downloadPack(page);
+  await context.setOffline(true);
+  await openPack(page);
+  await page.getByTestId('name-it').click();
+  await page.getByTestId('name-search').fill('common');
+  await expect(page.getByTestId('result-1')).toBeVisible();
+  await expect(page.getByTestId(/^compare-/)).toHaveCount(1);
+  await page.getByRole('button', { name: 'Compare with Common Yellowjacket' }).click();
+  for (const file of ['10/large', '505/medium'])
+    await expect.poll(() => page.locator(`img[src*="/${file}."]:visible`).evaluateAll((all) => all.map((i) => (i as HTMLImageElement).naturalWidth))).toEqual([800]);
+  await expect(page.getByText('(c) ann, some rights reserved')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId('name-search')).toHaveValue('common');
+  await page.getByText('Common Yellowjacket', { exact: true }).click();
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  expect(inat.identified).toEqual([]);
+});
+
 test('does not download everything when a typed group was never chosen', async ({ page }) => {
   await page.goto('./new');
   await page.getByLabel('Or one taxon, such as a family or genus', { exact: true }).fill('tenax');
@@ -353,7 +373,7 @@ test('names from the first version open after the update, even with a full stora
   }));
   const SQL = await initSqlJs();
   const old = new SQL.Database(Uint8Array.from(bytes));
-  old.exec('ALTER TABLE decision DROP COLUMN cut_off_at; PRAGMA user_version = 1');
+  old.exec(FIRST_VERSION);
   await page.evaluate((b) => new Promise<void>((resolve) => {
     const opening = indexedDB.open('id-mobile', 1);
     opening.onsuccess = () => {

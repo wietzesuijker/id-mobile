@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Observation, Photo, Taxon } from '../core/types';
+import type { ChecklistEntry, Observation, Photo, Taxon } from '../core/types';
 
 const rawTaxon = z.object({
   id: z.number(),
@@ -11,26 +11,26 @@ const rawTaxon = z.object({
 });
 
 // Search results end `ancestor_ids` with the taxon itself, /taxa/{id} does not.
-const taxon = rawTaxon.transform(
-  (t): Taxon => ({
-    id: t.id,
-    name: t.name,
-    rank: t.rank ?? '',
-    rankLevel: t.rank_level ?? 0,
-    common: t.preferred_common_name || null,
-    ancestors: (t.ancestor_ids ?? []).filter((id) => id !== t.id),
-  }),
-);
+const toTaxon = (t: z.output<typeof rawTaxon>): Taxon => ({
+  id: t.id,
+  name: t.name,
+  rank: t.rank ?? '',
+  rankLevel: t.rank_level ?? 0,
+  common: t.preferred_common_name || null,
+  ancestors: (t.ancestor_ids ?? []).filter((id) => id !== t.id),
+});
+const taxon = rawTaxon.transform(toTaxon);
 
-const photo = z
-  .object({ id: z.number(), url: z.string(), attribution: z.string().nullish() })
-  .transform(
-    (p): Photo => ({
-      id: p.id,
-      template: p.url.replace(/\/square\.(\w+)/, '/{size}.$1'),
-      attribution: p.attribution ?? '',
-    }),
-  );
+const rawPhoto = z.object({ id: z.number(), url: z.string(), attribution: z.string().nullish() });
+const toPhoto = (p: z.output<typeof rawPhoto>): Photo => ({
+  id: p.id,
+  template: p.url.replace(/\/square\.(\w+)/, '/{size}.$1'),
+  attribution: p.attribution ?? '',
+});
+const photo = rawPhoto.transform(toPhoto);
+
+/** A photo without an open licence, or one that cannot be read, counts as no photo. */
+const licensedPhoto = rawPhoto.extend({ license_code: z.string() }).transform(toPhoto).nullish().catch(null);
 
 export const observation = z
   .object({
@@ -106,16 +106,20 @@ export const packPage = results(observation);
 /** Only the ids, so that a record that cannot be read is told apart from one that is gone. */
 export const observationsPage = results(z.looseObject({ id: z.number() }));
 export const taxaPage = results(taxon);
-export const checklistPage = results(z.object({ count: z.number(), taxon }));
+export const checklistPage = results(
+  z.object({ count: z.number(), taxon: rawTaxon.extend({ default_photo: licensedPhoto }) })
+    .transform((e): ChecklistEntry => ({ count: e.count, taxon: toTaxon(e.taxon), photo: e.taxon.default_photo ?? null })),
+);
 export const placesPage = results(
   z.object({ place: z.object({ id: z.number(), display_name: z.string() }).nullish() }),
 );
 export const mePage = results(z.object({ id: z.number(), login: z.string() }));
 
-const TAXON = '(id:!t,name:!t,rank:!t,rank_level:!t,preferred_common_name:!t,ancestor_ids:!t)';
+const TAXON_FIELDS = 'id:!t,name:!t,rank:!t,rank_level:!t,preferred_common_name:!t,ancestor_ids:!t';
+const TAXON = `(${TAXON_FIELDS})`;
 export const FIELDS = {
   taxon: TAXON,
-  checklist: `(count:!t,taxon:${TAXON})`,
+  checklist: `(count:!t,taxon:(${TAXON_FIELDS},default_photo:(id:!t,url:!t,attribution:!t,license_code:!t)))`,
   place: '(place:(id:!t,display_name:!t))',
   me: '(id:!t,login:!t)',
   observation:
