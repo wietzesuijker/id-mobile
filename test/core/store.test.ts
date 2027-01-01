@@ -2,10 +2,12 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import type { Api } from '../../src/api/client';
 import { openDb } from '../../src/db/db';
 import { createStore, SENT_SHOWN } from '../../src/db/store';
+import { sync } from '../../src/sync/sync';
 import {
-  FIRST_VERSION, connection, germanica, identify, insects, memoryStore, observation, pack, vespidae, vespula, vulgaris,
+  FIRST_VERSION, connection, germanica, identification, identify, insects, memoryStore, observation, pack, vespidae, vespula, vulgaris,
 } from './helpers';
 
 test('everything survives closing and reopening the file', async () => {
@@ -38,7 +40,7 @@ test('a name given in the first version survives the update', async () => {
 test.each([
   ['never finished', `state = 'sending'`],
   ['got no answer to', `cut_off_at = 9`],
-])('a name the first version %s can go on after the update', async (_, left) => {
+])('a name the first version %s can go on after the update, but not if it was withdrawn since', async (_, left) => {
   const sqlite = new DatabaseSync(':memory:');
   const store = createStore(await openDb(connection(sqlite)));
   await store.addPack(pack, [observation(1)]);
@@ -49,6 +51,17 @@ test.each([
   const updated = createStore(await openDb(connection(sqlite)));
   await updated.recover();
   expect(await updated.pending()).toMatchObject([{ state: 'pending', cutOff: { by: '' } }]);
+
+  const withdrawn = observation(1, {
+    identifications: [...observation(1).identifications, { ...identification('me', germanica), current: false }],
+  });
+  const posted: string[] = [];
+  const api = {
+    observations: async () => new Map([[1, withdrawn]]), send: async (id: string) => void posted.push(id),
+  } as unknown as Api;
+  await sync(updated, api, 'me');
+  expect(posted).toEqual([]);
+  expect(await updated.decisions()).toMatchObject([{ state: 'held', reason: 'withdrawn' }]);
 });
 
 test('a photo can be kept large to name and medium to compare, and each goes when nothing needs it', async () => {

@@ -53,7 +53,8 @@ async function run(store: Store, api: Api, me: string): Promise<SyncResult> {
       const found = live.get(id) ?? null;
       const now = found === 'unreadable' ? null : found;
       const outcome: Outcome = found === 'unreadable'
-        ? { action: 'hold', reason: 'unreadable' } : reconcile(decision, seen, now, me, cutOff?.by ?? null);
+        // v0.1.0 did not keep whose name was cut off.
+        ? { action: 'hold', reason: 'unreadable' } : reconcile(decision, seen, now, me, cutOff && (cutOff.by || me));
       const canStillLand = cutOff !== null && Math.abs(readAt - cutOff.at) < CAN_STILL_LAND_MS;
       // An earlier name can still arrive on top of this one, even when this one is already there.
       const wait = canStillLand && decision.kind === 'identify' && outcome.action !== 'hold'
