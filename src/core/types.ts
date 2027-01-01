@@ -15,9 +15,11 @@ export type Photo = {
   attribution: string;
 };
 
+export type Position = { lat: number; lng: number };
+
 export type PhotoSize = 'small' | 'medium' | 'large' | 'original';
 
-/** One species recorded in a pack's area. `photo` shows what it looks like, when one may be kept. */
+/** One species recorded in a pack's area, or near one record. `photo` shows what it looks like, when one may be kept. */
 export type ChecklistEntry = { taxon: Taxon; count: number; photo: Photo | null };
 
 export type Identification = {
@@ -46,6 +48,8 @@ export type Observation = {
   taxon: Taxon | null;
   photos: Photo[];
   identifications: Identification[];
+  /** The public position, which is blurred when `obscured`. Missing from records stored by early builds. */
+  location?: Position | null;
   /** Missing from packs downloaded by early builds. */
   comments?: Comment[];
 };
