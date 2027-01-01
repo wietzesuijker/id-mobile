@@ -1,31 +1,29 @@
 # Namely Wild
 
-Identify iNaturalist observations with no connection. Download a pack on wifi, name what you see on the train or at the field station, and send the names when you are back online.
+Learn to tell wildlife apart, then put names to real iNaturalist records that wait for one. For phones, with a good connection or none.
 
 **[Open the web version](https://wietzesuijker.github.io/namely-wild/)** or **[download the Android app](https://github.com/wietzesuijker/namely-wild/releases)**. On an iPhone, open the web version in Safari and add it to the home screen.
 
-<p>
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1-pack.jpg" width="24%" alt="A moth photo filling the screen, the name on record below it, and the buttons Pass, Name it and Agree">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3-question.jpg" width="24%" alt="The question Could it still be Creekbed Orange Underwing, after choosing the broader name Paranotoreas">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4-held.jpg" width="24%" alt="A name held back because someone else named the ant differently in the meantime">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6-dark.jpg" width="24%" alt="The same photo screen in the dark theme">
-</p>
+<!-- pictures -->
 
-Downloading and naming need no account. Sending needs an iNaturalist account and a version built with a client id, see [Sign-in](#sign-in).
+Learning and naming need no account. Sending needs an iNaturalist account and a version built with a client id, see [Sign-in](#sign-in).
 
 ## What it does
 
-- **Works offline from start to finish.** Photos, names on record and a searchable species list for the area are all on the phone. Every decision is saved the moment you make it.
-- **Shows species next to the photo.** The commonest species of the area come with a photo, so you can compare them with the one you are naming, also offline.
-- **Never sends over a record that changed.** Before sending, each name is compared with the live observation. If someone added a name that does not fit with yours, or the photos changed, the app keeps yours and shows you what is new.
-- **Asks the disagreement question while you can still see the photo.** When your name is broader than the one on record, iNaturalist needs to know whether you think the finer name is wrong.
-- **Lets you name it first.** A pack can hide existing names until you have given yours.
+- **Opens on a photo and a question.** Two look-alikes at first, then four, up to nine. Afterwards you see both side by side. When you match them reliably, the app offers real records of the same family.
+- **Brings the records where one name counts.** Most waiting records have a species name from one person. If a second person reaches the same species, the record usually becomes research grade. You can also choose records that are stuck above species, threatened or introduced.
+- **Hides earlier names until you have given yours.** A second opinion is worth more when it is independent. If the two differ, you see both and choose again.
+- **Offers the species recorded nearby, with photos.** They come from the area of the record, never from a model that looks at the picture. You can search for any other name, or name only the genus or family.
+- **Sends as you go.** With a connection, a name goes out when you move on to the next record, and you see what it changed. You can also keep names until you press Send.
+- **Works the same without signal.** Save 50, 100 or 200 records for a trip. Every decision is stored the moment you make it, and goes out later.
+- **Never sends over a record that changed.** See the next section.
+- **Shows what became of your names.** Disagreements come first, because those are the ones to learn from.
 
-Every name comes from a person. The app never suggests a name from a photo, and nothing is sent until you press Send.
+Every name comes from a person.
 
 ## How a name is checked before it is sent
 
-The app stores what you saw along with what you decided. When you send, it fetches the observation again and compares all three.
+The app stores what you saw along with what you decided. Before a name goes out, as you go or when you press Send, it fetches the observation again and compares all three.
 
 | Since the download | What happens |
 | --- | --- |
@@ -58,7 +56,8 @@ npm run test:web   # the whole flow in a browser, offline included, with accessi
 | `src/core` | Types and decisions, with no I/O |
 | `src/api` | iNaturalist requests, parsed with zod at the edge |
 | `src/db` | SQLite store, native and web |
-| `src/sync` | Filling packs and sending decisions |
+| `src/sync` | Filling groups, sending names and reading what became of them |
+| `src/starter` | The first round, which ships with the app |
 | `src/ui`, `src/app` | Components and screens |
 | `test/store`, `fastlane` | Screenshots and text for the store listings |
 | `test/phone` | Maestro flows that run the release build on an Android emulator in airplane mode, and on an iOS simulator |
@@ -76,7 +75,7 @@ Then set `EXPO_PUBLIC_INAT_CLIENT_ID` when you build. The app uses PKCE, so ther
 
 ### Releasing
 
-Change `version` in `package.json`, then push a tag such as `v0.1.0`. The release workflow builds a signed APK and app bundle and attaches them to a GitHub release. It needs the secrets `ANDROID_KEYSTORE` (base64) and `ANDROID_KEYSTORE_PASSWORD`, with the key alias `namely-wild`.
+Change `version` in `package.json`, then push a tag such as `v0.1.0`. The release workflow builds a signed APK and app bundle and attaches them to a GitHub release. It needs the secrets `ANDROID_KEYSTORE` (base64) and `ANDROID_KEYSTORE_PASSWORD`, with the key alias `id-mobile`.
 
 The same tag also goes to the stores once their accounts are set up. These steps are skipped until then, and have not run yet.
 
