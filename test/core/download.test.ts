@@ -13,7 +13,7 @@ const entry = (t: Taxon, count: number, photo: number | null = t.id + 70): Check
   ({ taxon: t, count, photo: photo === null ? null : { id: photo, template: `https://photos.test/${photo}/{size}.jpg`, attribution: '' } });
 const others = [6, 7, 8, 9, 10].map((id) => entry(taxon(id, `Vespula ${id}`, [insects, vespidae, vespula]), 1, null));
 const pictured = [entry(germanica, 9), ...[6, 7, 8].map((id) => entry(taxon(id, `Vespula ${id}`, [insects, vespidae, vespula]), 3))];
-const wifi = { signedIn: false, cellular: false };
+const wifi = { signedIn: false, ahead: () => undefined };
 const practice = { ...pack, id: 'p', kind: 'practice' as const };
 
 /** Behaves like iNaturalist for what a feed reads, newest record first. */
@@ -259,9 +259,27 @@ test('on mobile data only the next five records get their photos', async () => {
   const server = fakeServer(Array.from({ length: 8 }, (_, i) => located(i + 1)));
   const { files, saved } = fakeFiles();
   await store.addPack(pack);
-  await fillPack(store, server.api, files, 'q', { signedIn: false, cellular: true });
+  await fillPack(store, server.api, files, 'q', { signedIn: false, ahead: () => 5 });
   expect(saved.sort()).toEqual(['40 large', '50 large', '60 large', '70 large', '74 medium', '80 large']);
   expect(await store.packs()).toMatchObject([{ photosMissing: 3, nearbyMissing: 0 }]);
+});
+
+test('a download that turns slow stops after the next few records, and goes on with all once it is quick', async () => {
+  const store = await memoryStore();
+  const server = fakeServer(Array.from({ length: 20 }, (_, i) => located(i + 1)));
+  const { files, saved } = fakeFiles();
+  await store.addPack(pack);
+  let slow = false;
+  const turning = { ...files, save: async (w: WantedPhoto) => { slow = saved.length >= 7; return files.save(w); } };
+  const large = () => saved.filter((s) => s.endsWith('large')).length;
+  const fill = () => fillPack(store, server.api, turning, 'q', { signedIn: false, ahead: () => (slow ? 5 : undefined) });
+  await fill();
+  expect(large()).toBeGreaterThanOrEqual(7);
+  expect(large()).toBeLessThan(13);
+  slow = false;
+  turning.save = files.save;
+  await fill();
+  expect(large()).toBe(20);
 });
 
 test('a practice feed keeps only records whose species can be picked among enough others', async () => {
@@ -425,7 +443,7 @@ test('a trip saves every record it was asked for with its photos, also on mobile
   const store = await memoryStore();
   const server = fakeServer(many(90));
   await store.addPack({ ...pack, filter: { ...pack.filter, trip: 50 } });
-  await fillPack(store, server.api, fakeFiles().files, 'q', { signedIn: false, cellular: true });
+  await fillPack(store, server.api, fakeFiles().files, 'q', { signedIn: false, ahead: () => 5 });
   const [filled] = await store.packs();
   expect(filled).toMatchObject({ total: 50, exhausted: false, photosMissing: 0, referencesMissing: 0, nearbyMissing: 0 });
   expect(wantsFill(filled!)).toBe(false);

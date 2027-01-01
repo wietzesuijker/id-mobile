@@ -2,9 +2,10 @@ import { photoUrl } from '../core/photo';
 import type { Question } from '../core/question';
 import type { Observation, Photo, Taxon } from '../core/types';
 import type { Pack } from '../db/packs';
-import type { Store } from '../db/store';
+import type { Store, WantedPhoto } from '../db/store';
 import { openPhoto } from '../platform/photos';
 import { starterQuestions } from '../starter';
+import { FEW } from '../sync/ahead';
 import { firstQuestion, type Picture } from './questions';
 
 /** What Home opens on. `practise` goes on with a round, `name` with the records of a feed that wait for a name. */
@@ -16,7 +17,8 @@ export type Species = { taxon: Taxon; photo: Photo | null; uri: string | null };
 
 export type HomeState = {
   hero: Hero | null;
-  feeds: { pack: Pack; photos: string[] }[];
+  /** `lacks` is what the next few records still need to show, whatever the connection. */
+  feeds: { pack: Pack; photos: string[]; lacks: WantedPhoto[] }[];
   /** The species around the newest feed, or those of the first round, the commonest first. */
   species: Species[];
   speciesNear: boolean;
@@ -66,8 +68,11 @@ export async function loadHome(store: Store): Promise<HomeState> {
     store.packs(), store.decisionTally(), store.practiceSpecies(), store.setting('welcomed'),
   ]);
   const hero = await heroOf(store, packs);
-  const [near, photos] = await Promise.all([
-    speciesAround(store, hero), Promise.all(packs.map((p) => store.packPhotos(p.id, STRIP))),
+  const [near, feeds] = await Promise.all([
+    speciesAround(store, hero),
+    Promise.all(packs.map(async (pack) => ({
+      pack, photos: await store.packPhotos(pack.id, STRIP), lacks: await store.missingPhotos(pack.id, FEW),
+    }))),
   ]);
   const ready = tally.pending ?? 0;
   const held = tally.held ?? 0;
@@ -75,7 +80,7 @@ export async function loadHome(store: Store): Promise<HomeState> {
   return {
     hero, ready, held, sent,
     species: near ?? starterSpecies, speciesNear: near !== null,
-    feeds: packs.map((pack, i) => ({ pack, photos: photos[i]! })),
+    feeds,
     matched: new Set(practised.map((p) => p.taxon.id)),
     fresh: welcomed === null && packs.length + practised.length + ready + held + sent === 0,
   };

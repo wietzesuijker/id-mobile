@@ -60,7 +60,7 @@ export default function Home() {
             <Button label={home.held > 0 ? 'Look again' : home.ready > 0 ? 'Check and send' : 'See what happened'} icon={ArrowRight} kind="tonal" onPress={() => router.push('/outbox')} testID="outbox" />
           </View>
         ) : null}
-        {home.feeds.map(({ pack, photos }) => <Feed key={pack.id} pack={pack} photos={photos} />)}
+        {home.feeds.map((feed) => <Feed key={feed.pack.id} {...feed} />)}
         <View style={styles.groups}>
           <View style={styles.section}>
             <T as="heading">Real records wait for a second name</T>

@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import type { Pack } from '../db/packs';
+import type { KeptSize } from '../db/packs';
 import { tripLacks } from '../sync/download';
 import { useApp } from './app-state';
+import type { HomeState } from './home';
 import { Trash2 } from './icons';
 import { Actions, Button, IconButton, T } from './primitives';
 import { Thumb } from './Slip';
@@ -13,7 +14,7 @@ import { plural } from './words';
 const SIDE = 132;
 
 /** One group someone chose, as a row of its photos that still wait. */
-export function Feed({ pack, photos }: { pack: Pack; photos: string[] }) {
+export function Feed({ pack, photos, lacks }: HomeState['feeds'][number]) {
   const { filling, fill, remove, online } = useApp();
   const router = useRouter();
   const [asking, setAsking] = useState(false);
@@ -21,13 +22,19 @@ export function Feed({ pack, photos }: { pack: Pack; photos: string[] }) {
   const busy = filling.has(pack.id);
   const left = pack.total - pack.decided;
   const { trip } = pack.filter;
-  const incomplete = pack.photosMissing > 0 || !pack.namesReady || tripLacks(pack) > 0 || (!!trip && pack.referencesMissing + pack.nearbyMissing > 0);
-  const toCome = pack.photosMissing + pack.referencesMissing;
-  const waiting = left === 0 ? 'All done' : `${left} ${practice ? 'to learn from' : 'to name'}`;
+  // With a connection the rest comes as someone goes, so only the next few count, and storage is not worth a word.
+  const passing = online && !trip;
+  const lacking = (size: KeptSize) => lacks.filter((w) => w.size === size).length;
+  const photosMissing = passing ? lacking('large') : pack.photosMissing;
+  const referencesMissing = passing ? lacking('medium') : pack.referencesMissing;
+  const incomplete = photosMissing > 0 || !pack.namesReady || tripLacks(pack) > 0 || (!!trip && referencesMissing + pack.nearbyMissing > 0);
+  const toCome = photosMissing + referencesMissing;
+  const waiting = left === 0 ? (busy && !pack.exhausted ? 'Looking for photos' : 'All done') : `${left} ${practice ? 'to learn from' : 'to name'}`;
   const status = busy && tripLacks(pack) > 0 ? `saving ${pack.total} of ${trip}`
     : busy && toCome > 0 ? `saving ${plural(toCome, 'photo')}`
     : busy && incomplete ? 'saving names'
       : incomplete ? 'not all saved on this phone yet' : trip ? 'all saved, works without signal' : 'saved on this phone';
+  const line = passing && (busy || !incomplete) ? waiting : `${waiting}, ${status}`;
   const open = () => (practice
     ? router.push({ pathname: '/round', params: { feed: pack.id } })
     : router.push({ pathname: '/pack/[id]', params: { id: pack.id } }));
@@ -36,10 +43,10 @@ export function Feed({ pack, photos }: { pack: Pack; photos: string[] }) {
       <View style={styles.head}>
         <Pressable
           accessibilityRole="button" testID={`pack-${pack.label}`} style={styles.names} onPress={open}
-          accessibilityLabel={`${pack.label}. ${waiting}, ${status}`}
+          accessibilityLabel={`${pack.label}. ${line}`}
         >
           <T as="heading" accessibilityRole="text">{pack.label}</T>
-          <T as="small" tone="quiet">{waiting}, {status}</T>
+          <T as="small" tone="quiet">{line}</T>
         </Pressable>
         <IconButton icon={Trash2} label={`Delete ${pack.label}`} onPress={() => setAsking(true)} disabled={busy || asking} />
       </View>
@@ -58,7 +65,7 @@ export function Feed({ pack, photos }: { pack: Pack; photos: string[] }) {
           ))}
         </ScrollView>
       ) : null}
-      {asking || busy || (!incomplete && pack.referencesMissing === 0) ? null : (
+      {asking || busy || (!incomplete && referencesMissing === 0) ? null : (
         <View style={styles.ask}>
           {online ? <Button kind="tonal" label={incomplete ? 'Finish the download' : 'Get the missing species photos'} onPress={() => void fill(pack.id)} />
             : incomplete ? <T as="small">Connect to finish the download.</T> : null}

@@ -7,11 +7,13 @@ import { createApi, type Api } from '../api/client';
 import { apiToken, signIn, signOut } from '../api/session';
 import type { Decision, Observation, Taxon } from '../core/types';
 import type { DecisionRecord, Store } from '../db/store';
-import { photoFiles } from '../platform/photos';
+import { photoFiles as files } from '../platform/photos';
+import { cameWithinReach, timed } from '../sync/ahead';
 import { fillPack, removePack, runsLow, wantsFill } from '../sync/download';
 import { readAgain } from '../sync/fresh';
 import { readResults } from '../sync/results';
 import type { SyncResult } from '../sync/sync';
+import { usePhotosAhead } from './photos-ahead';
 import { RETRY_MAX_MS, RETRY_MS, useSending } from './sending';
 import type { REFUSED } from './words';
 
@@ -56,6 +58,7 @@ export type AppState = {
 };
 
 
+const photoFiles = timed(files);
 const Context = createContext<AppState | null>(null);
 
 export const useApp = () => {
@@ -134,6 +137,7 @@ export function AppProvider({ store, initialLogin, children }: {
   const signedIn = login !== null;
   // A browser only says it is online, and that may be over mobile data.
   const cellular = network.type === NetworkStateType.CELLULAR;
+  const { chosen, photosAhead } = usePhotosAhead(store, cellular);
 
   const fill = useCallback(async (packId: string) => {
     if (active.current.has(packId)) {
@@ -143,7 +147,7 @@ export function AppProvider({ store, initialLogin, children }: {
     active.current.add(packId);
     setFilling(new Set(active.current));
     try {
-      await fillPack(store, api, photoFiles, packId, { signedIn, cellular });
+      await fillPack(store, api, photoFiles, packId, { signedIn, ahead: photosAhead });
       retry.current.wait = RETRY_MS;
     } catch {
       // What is missing is recorded in the store. iNaturalist may be busy, so the next try waits, and longer each time.
@@ -157,16 +161,18 @@ export function AppProvider({ store, initialLogin, children }: {
       setFilling(new Set(active.current));
     }
     if (missed.current.delete(packId)) top.current(false, packId);
-  }, [store, api, signedIn, cellular]);
+  }, [store, api, signedIn, photosAhead]);
 
   // Only a decision, the network coming back or a retry starts a fill, never the end of one. So a feed that
   // is exhausted or keeps failing cannot go round in circles. Those that come during a fill start one more after it.
-  // A decision only brings more records, and not while a retry is waiting: what failed before is not tried again
-  // after every tap.
+  // A decision only brings more records and the photos of the one that came within reach, and not while a retry
+  // is waiting: what failed before is not tried again after every tap.
   useEffect(() => {
     top.current = (onlyLow = false, only) => {
       if (!online || (onlyLow && retry.current.timer)) return;
-      void store.packs(only).then((packs) => packs.filter(onlyLow ? runsLow : wantsFill).forEach((p) => void fill(p.id)));
+      void store.packs(only).then((packs) => packs.forEach(async (p) => {
+        if (onlyLow ? runsLow(p) || await cameWithinReach(store, p, photosAhead()) : wantsFill(p)) void fill(p.id);
+      }));
     };
     top.current();
     const again = retry.current;
@@ -174,7 +180,7 @@ export function AppProvider({ store, initialLogin, children }: {
       if (again.timer) clearTimeout(again.timer);
       again.timer = null;
     };
-  }, [store, online, fill]);
+  }, [store, online, fill, photosAhead, chosen, cellular]);
 
   const freshen = useCallback(async (packId: string, onScreen: () => string) => {
     // What is saved stays when iNaturalist cannot answer, and the next opening tries again.

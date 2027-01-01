@@ -12,8 +12,6 @@ export const LOW = 10;
 const BATCH = 20;
 /** Records can be decided already or turn out unfit for practice, so one fill asks for more up to this many times. */
 const BATCHES = 5;
-/** On mobile data only the photos of the next few records are saved. */
-const CELLULAR_AHEAD = 5;
 /** With fewer species than this around a record, the lookup is widened once. */
 const FEW = 6;
 const FAR_KM = 500;
@@ -22,7 +20,8 @@ export type PhotoFiles = {
   save(wanted: WantedPhoto): Promise<{ uri: string; bytes: number }>;
   remove(uri: string): Promise<void>;
 };
-export type FillOptions = { signedIn: boolean; cellular: boolean };
+/** `ahead` tells for how many records to save photos, undefined for all. It is asked again during a fill. */
+export type FillOptions = { signedIn: boolean; ahead: () => number | undefined };
 
 /** How many records a trip still lacks. None for a feed that refills as it goes. */
 export const tripLacks = (p: Pack) => (p.exhausted || !p.filter.trip ? 0 : Math.max(0, p.filter.trip - p.total));
@@ -73,13 +72,13 @@ export const fillPack = (store: Store, api: Api, files: PhotoFiles, packId: stri
     return 0;
   }).finally(async () => discard(store, files, await store.sweep())));
 
-async function fill(store: Store, api: Api, files: PhotoFiles, packId: string, { signedIn, cellular }: FillOptions) {
+async function fill(store: Store, api: Api, files: PhotoFiles, packId: string, { signedIn, ahead }: FillOptions) {
   let failed = 0;
   const [start] = await store.packs(packId);
   const batches = BATCHES + (start ? Math.ceil(tripLacks(start) / BATCH) : 0);
   for (let batch = 0; batch < batches; batch++) {
     const added = await topUp(store, api, packId, signedIn);
-    failed = await complete(store, api, files, packId, cellular);
+    failed = await complete(store, api, files, packId, ahead);
     const [pack] = await store.packs(packId);
     if (added === 0 || !pack || !runsLow(pack)) break;
   }
@@ -114,18 +113,19 @@ async function lookUp(store: Store, api: Api, pack: Pack, o: Observation) {
 }
 
 /** Fetches what the records of a feed still lack. */
-async function complete(store: Store, api: Api, files: PhotoFiles, packId: string, cellular: boolean): Promise<number> {
+async function complete(store: Store, api: Api, files: PhotoFiles, packId: string, ahead: FillOptions['ahead']): Promise<number> {
   const [pack] = await store.packs(packId);
   if (!pack) return 0;
 
   const failed = new Map<string, WantedPhoto>();
   const key = (w: WantedPhoto) => `${w.photo.id} ${w.size}`;
-  const photos = (size: KeptSize) => inTurn(size, async () => {
-    // Whoever asked for a trip was told its size, and needs all of it before the signal is gone.
-    const missing = (await store.missingPhotos(packId, cellular && !pack.filter.trip ? CELLULAR_AHEAD : undefined))
-      .filter((w) => w.size === size && !failed.has(key(w)));
+  // Whoever asked for a trip was told its size, and needs all of it before the signal is gone.
+  const goal = () => (pack.filter.trip ? undefined : ahead());
+  const savePhotos = (size: KeptSize) => inTurn(size, async () => {
+    const far = goal();
+    const missing = (await store.missingPhotos(packId, far)).filter((w) => w.size === size && !failed.has(key(w)));
     const worker = async () => {
-      for (let next = missing.shift(); next; next = missing.shift()) {
+      for (let next = missing.shift(); next && goal() === far; next = missing.shift()) {
         try {
           const { uri, bytes } = await files.save(next);
           await store.savePhoto(next.photo.id, next.size, uri, bytes);
@@ -135,7 +135,10 @@ async function complete(store: Store, api: Api, files: PhotoFiles, packId: strin
       }
     };
     await Promise.all(Array.from({ length: PARALLEL_PHOTOS }, worker));
+    return goal() === far;
   });
+  // The connection can turn slow or quick on the way, and then other photos are due.
+  const photos = async (size: KeptSize) => { while (!(await savePhotos(size))); };
 
   const nearby = async () => {
     const todo = await store.withoutNearby(packId);
