@@ -106,14 +106,18 @@ export function AppProvider({ store, initialLogin, children }: {
   const [last, setLast] = useState<LastDecision | null>(null);
   const [refused, setRefused] = useState<AppState['refused']>(null);
   const active = useRef(new Set<string>());
+  const missed = useRef(new Set<string>());
   const retry = useRef({ timer: null as ReturnType<typeof setTimeout> | null, wait: RETRY_MS });
-  const top = useRef((_onlyLow?: boolean) => {});
+  const top = useRef((_onlyLow?: boolean, _only?: string) => {});
   const signedIn = login !== null;
   // A browser only says it is online, and that may be over mobile data.
   const cellular = network.type === NetworkStateType.CELLULAR;
 
   const fill = useCallback(async (packId: string) => {
-    if (active.current.has(packId)) return;
+    if (active.current.has(packId)) {
+      missed.current.add(packId);
+      return;
+    }
     active.current.add(packId);
     setFilling(new Set(active.current));
     try {
@@ -125,24 +129,28 @@ export function AppProvider({ store, initialLogin, children }: {
       if (again.timer) clearTimeout(again.timer);
       again.timer = setTimeout(() => { again.timer = null; top.current(); }, again.wait);
       again.wait = Math.min(again.wait * 2, RETRY_MAX_MS);
+      missed.current.delete(packId);
     } finally {
       active.current.delete(packId);
       setFilling(new Set(active.current));
     }
+    if (missed.current.delete(packId)) top.current(false, packId);
   }, [store, api, signedIn, cellular]);
 
   // Only a decision, the network coming back or a retry starts a fill, never the end of one. So a feed that
-  // is exhausted or keeps failing cannot go round in circles. A decision only brings more records, and not
-  // while a retry is waiting: what failed before is not tried again after every tap.
+  // is exhausted or keeps failing cannot go round in circles. Those that come during a fill start one more after it.
+  // A decision only brings more records, and not while a retry is waiting: what failed before is not tried again
+  // after every tap.
   useEffect(() => {
-    top.current = (onlyLow = false) => {
+    top.current = (onlyLow = false, only) => {
       if (!online || (onlyLow && retry.current.timer)) return;
-      void store.packs().then((packs) => packs.filter(onlyLow ? runsLow : wantsFill).forEach((p) => void fill(p.id)));
+      void store.packs(only).then((packs) => packs.filter(onlyLow ? runsLow : wantsFill).forEach((p) => void fill(p.id)));
     };
     top.current();
     const again = retry.current;
     return () => {
       if (again.timer) clearTimeout(again.timer);
+      again.timer = null;
     };
   }, [store, online, fill]);
 
