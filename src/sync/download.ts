@@ -25,7 +25,7 @@ export async function createPack(
 export async function fillPack(
   store: Store, api: Api, files: PhotoFiles, packId: string,
 ): Promise<number> {
-  const pack = (await store.packs()).find((q) => q.id === packId);
+  const [pack] = await store.packs(packId);
   if (!pack) return 0;
 
   const names = async () => {

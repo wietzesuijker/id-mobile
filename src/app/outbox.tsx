@@ -3,7 +3,7 @@ import { Send } from '../ui/icons';
 import { useCallback } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { DecisionRecord, Store } from '../db/store';
+import { SENT_SHOWN, type DecisionRecord, type Store } from '../db/store';
 import { useApp, useLive } from '../ui/app-state';
 import { Button, Empty, Row, T } from '../ui/primitives';
 import { Slip, Thumb } from '../ui/Slip';
@@ -38,6 +38,8 @@ export default function Outbox() {
     <View style={styles.page}>
       <FlatList
         data={all} keyExtractor={(d) => d.observation.uuid} contentContainerStyle={styles.list}
+        ListFooterComponent={all.filter((d) => d.state === 'sent').length === SENT_SHOWN
+          ? <T as="small" tone="quiet">Older sent names are not shown.</T> : undefined}
         ListEmptyComponent={<Empty title="Nothing here yet">Names you give are kept here until you send them.</Empty>}
         renderItem={({ item }) => <Line record={item} photo={stored.get(item.observation.photos[0]?.id ?? 0)} />}
       />

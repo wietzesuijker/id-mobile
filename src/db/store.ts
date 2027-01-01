@@ -39,6 +39,9 @@ type DecisionRow = {
   reason: HoldReason | null; detail: string | null; decided_at: number; sent_at: number | null; maybe_sent: number;
 };
 
+/** How many sent names `decisions` goes back. */
+export const SENT_SHOWN = 100;
+
 const SAVE_OBSERVATION = `
   INSERT INTO observation (uuid, id, json, fetched_at) VALUES (?, ?, ?, ?)
   ON CONFLICT (uuid) DO UPDATE SET json = excluded.json, fetched_at = excluded.fetched_at`;
@@ -92,7 +95,7 @@ export function createStore(db: Db, now: () => number = Date.now) {
       return () => void listeners.delete(listener);
     },
 
-    async packs(): Promise<Pack[]> {
+    async packs(only: string | null = null): Promise<Pack[]> {
       const rows = await db.all<{
         id: string; label: string; filter: string; blind: number; created_at: number;
         names_ready: number; total: number; decided: number; photos_missing: number;
@@ -104,7 +107,7 @@ export function createStore(db: Db, now: () => number = Date.now) {
           (SELECT count(DISTINCT p.value ->> 'id')
             FROM pack_item i JOIN observation o ON o.uuid = i.observation_uuid, json_each(o.json, '$.photos') p
             WHERE i.pack_id = q.id AND p.value ->> 'id' NOT IN (SELECT id FROM photo)) AS photos_missing
-        FROM pack q ORDER BY q.created_at DESC`);
+        FROM pack q WHERE q.id = coalesce(?, q.id) ORDER BY q.created_at DESC`, [only]);
       return rows.map((r) => ({
         id: r.id, label: r.label, filter: JSON.parse(r.filter), blind: r.blind === 1,
         createdAt: r.created_at, namesReady: r.names_ready === 1,
@@ -246,7 +249,18 @@ export function createStore(db: Db, now: () => number = Date.now) {
           r.observation.uuid],
       ]),
     pending: () => decisions(`d.state = 'pending' ORDER BY d.decided_at`),
-    decisions: () => decisions(`true ORDER BY d.state = 'held' DESC, d.decided_at DESC`),
+    /** Everything unsent, and the latest of what was sent. */
+    decisions: () =>
+      decisions(`d.state != 'sent' OR d.observation_uuid IN
+        (SELECT observation_uuid FROM decision WHERE state = 'sent' ORDER BY decided_at DESC LIMIT ?)
+        ORDER BY d.state = 'held' DESC, d.decided_at DESC`, [SENT_SHOWN]),
+    packDecisions: (packId: string) =>
+      decisions('d.observation_uuid IN (SELECT observation_uuid FROM pack_item WHERE pack_id = ?)', [packId]),
+    async decisionTally(): Promise<Partial<Record<DecisionState, number>>> {
+      const rows = await db.all<{ state: DecisionState; n: number }>(
+        'SELECT state, count(*) AS n FROM decision GROUP BY state');
+      return Object.fromEntries(rows.map((r) => [r.state, r.n]));
+    },
     async decisionFor(uuid: string): Promise<DecisionRecord | null> {
       return (await decisions('d.observation_uuid = ?', [uuid]))[0] ?? null;
     },

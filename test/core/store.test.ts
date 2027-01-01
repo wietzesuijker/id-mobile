@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { openDb } from '../../src/db/db';
-import { createStore } from '../../src/db/store';
+import { createStore, SENT_SHOWN } from '../../src/db/store';
 import {
   connection, germanica, identify, insects, memoryStore, observation, pack, vespidae, vespula, vulgaris,
 } from './helpers';
@@ -135,4 +135,29 @@ test('a pack card shows first photos that are stored, undecided observations fir
   await store.decide(all[0]!, identify(germanica));
   expect(await store.packPhotos('q')).toEqual(['file://3', 'file://4', 'file://1']);
   expect(await store.packPhotos('q', 1)).toEqual(['file://3']);
+});
+
+test('the outbox keeps every unsent name and only the latest sent ones', async () => {
+  const store = await memoryStore();
+  const all = Array.from({ length: SENT_SHOWN + 2 }, (_, i) => observation(i + 1));
+  await store.addPack(pack, all);
+  for (const o of all) await store.decide(o, identify(germanica));
+  for (const o of all.slice(1)) await store.markSent(o.uuid);
+
+  const shown = (await store.decisions()).map((d) => d.observation.id);
+  expect(shown).toHaveLength(SENT_SHOWN + 1);
+  expect(shown).toContain(1);
+  expect(shown).not.toContain(2);
+  expect(await store.decisionTally()).toEqual({ pending: 1, sent: SENT_SHOWN + 1 });
+});
+
+test('a pack is read with its own decisions only', async () => {
+  const store = await memoryStore();
+  await store.addPack(pack, [observation(1)]);
+  await store.addPack({ ...pack, id: 'other' }, [observation(2)]);
+  await store.decide(observation(1), identify(germanica));
+  await store.decide(observation(2), identify(germanica));
+  expect((await store.packDecisions('q')).map((d) => d.observation.id)).toEqual([1]);
+  expect((await store.packs('q')).map((p) => p.id)).toEqual(['q']);
+  expect(await store.packs('nowhere')).toEqual([]);
 });

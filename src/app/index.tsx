@@ -1,7 +1,7 @@
 import { Stack, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import type { DecisionRecord, Pack, Store } from '../db/store';
+import type { Pack, Store } from '../db/store';
 import { useApp, useLive } from '../ui/app-state';
 import { ArrowRight, Check, Download, EyeOff, Plus, Settings, Trash2 } from '../ui/icons';
 import { Page } from '../ui/Page';
@@ -11,12 +11,13 @@ import { brand, radius, space, TOUCH, useTheme } from '../ui/theme';
 import { plural } from '../ui/words';
 
 const packs = (store: Store) => store.packs();
-const decisions = (store: Store) => store.decisions();
+const tally = (store: Store) => store.decisionTally();
 
 export default function Home() {
   const router = useRouter();
   const all = useLive(packs);
-  const made = useLive(decisions);
+  const { held = 0, pending = 0, sending = 0, sent = 0 } = useLive(tally) ?? {};
+  const waiting = pending + sending;
   const first = all?.length === 0;
   return (
     <>
@@ -31,7 +32,7 @@ export default function Home() {
           />
         ) : null}
       >
-        {made?.length ? <Outbox decisions={made} /> : null}
+        {held + waiting + sent ? <Outbox held={held} waiting={waiting} /> : null}
         {first ? <Welcome /> : null}
         {all?.map((p) => <PackCard key={p.id} pack={p} />)}
       </Page>
@@ -62,11 +63,9 @@ function Welcome() {
   );
 }
 
-function Outbox({ decisions: made }: { decisions: DecisionRecord[] }) {
+function Outbox({ held, waiting }: { held: number; waiting: number }) {
   const router = useRouter();
   const theme = useTheme();
-  const held = made.filter((d) => d.state === 'held').length;
-  const waiting = made.filter((d) => d.state === 'pending' || d.state === 'sending').length;
   const title = held ? `${held} need${held === 1 ? 's' : ''} another look` : waiting ? `${waiting} ready to send` : 'All sent';
   return (
     <Pressable accessibilityRole="button" testID="outbox" onPress={() => router.push('/outbox')}>

@@ -35,13 +35,13 @@ export default function NameScreen() {
   const router = useRouter();
   const { store, decide } = useApp();
   const load = useCallback(async (s: Store) => {
-    const [observation, blindPick, packs, record, stored] = await Promise.all([
-      s.observation(uuid), s.blindPick(uuid), s.packs(), s.decisionFor(uuid), s.photoUris(),
+    const [observation, blindPick, [from], record, stored] = await Promise.all([
+      s.observation(uuid), s.blindPick(uuid), s.packs(pack ?? ''), s.decisionFor(uuid), s.photoUris(),
     ]);
     const before = record?.decision.kind === 'identify' ? record.decision : null;
     return {
       observation, stored,
-      blind: !blindPick && packs.some((p) => p.id === pack && p.blind),
+      blind: !blindPick && from?.blind === true,
       preset: pick ? before : null,
       comment: before?.body ?? '',
     };

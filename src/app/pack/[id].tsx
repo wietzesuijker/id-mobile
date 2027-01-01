@@ -22,13 +22,12 @@ export default function PackScreen() {
   const focused = useIsFocused();
   const { last, refused, decide, undo } = useApp();
   const load = useCallback(async (store: Store) => {
-    const [packs, observations, decisions, stored, picked] = await Promise.all([
-      store.packs(), store.observations(id), store.decisions(), store.photoUris(),
+    const [[pack], observations, decisions, stored, picked] = await Promise.all([
+      store.packs(id), store.observations(id), store.packDecisions(id), store.photoUris(),
       store.blindPicked(),
     ]);
     return {
-      pack: packs.find((p) => p.id === id),
-      observations, stored, picked,
+      pack, observations, stored, picked,
       decided: new Map(decisions.map((d) => [d.observation.uuid, d])),
     };
   }, [id]);
