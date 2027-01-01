@@ -69,6 +69,12 @@ export function packQueries(db: Db, { write, saveTaxa, now }: Tools) {
     [`INSERT OR IGNORE INTO pack_item (pack_id, observation_uuid, position)
       SELECT ?, ?, coalesce(max(position), -1) + 1 FROM pack_item WHERE pack_id = ?`, [packId, o.uuid, packId]],
   ];
+  /** Practice asks more of the nearby species than naming does, and a record without a location was saved with none. */
+  const lookAgain = (packId: string, fresh: Observation[]): Statement => [
+    `DELETE FROM nearby WHERE observation_uuid IN (SELECT value ->> 'uuid' FROM json_each(?)
+       WHERE (SELECT kind FROM pack WHERE id = ?) = 'practice' OR (value ->> 'located' AND nearby.json = '[]'))`,
+    [JSON.stringify(fresh.map((o) => ({ uuid: o.uuid, located: Boolean(o.location) }))), packId],
+  ];
   const parsed = async <T>(sql: string, params: (string | number | null)[]): Promise<T[]> =>
     (await db.all<{ json: string }>(sql, params)).map((r) => JSON.parse(r.json));
 
@@ -120,7 +126,7 @@ export function packQueries(db: Db, { write, saveTaxa, now }: Tools) {
          UNION SELECT observation_uuid FROM practice WHERE (SELECT kind FROM pack WHERE id = ?) = 'practice'`, [packId, packId, packId]);
       const have = new Set(known.map((k) => k.uuid));
       const fresh = observations.filter((o) => !have.has(o.uuid) && o.photos.length > 0);
-      if (fresh.length > 0) await write(saveTaxa(fresh.flatMap(namesOn)), ...fresh.flatMap((o) => append(packId, o)));
+      if (fresh.length > 0) await write(saveTaxa(fresh.flatMap(namesOn)), ...fresh.flatMap((o) => append(packId, o)), lookAgain(packId, fresh));
       return fresh.length;
     },
     /** The lowest and highest record id in a feed, which is where its next batch goes on. */

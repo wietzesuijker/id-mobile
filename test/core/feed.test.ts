@@ -129,3 +129,21 @@ test('answers come back oldest first for one family or for all, with how many th
   ]);
   expect((await store.practiceAnswers()).map((a) => [a.family, a.of])).toEqual([[2, 2], [61, 6], [2, 4], [2, 4]]);
 });
+
+test('a record gets its species looked up again for practice, or once its location is known', async () => {
+  const store = await memoryStore();
+  const here = { lat: 45.5, lng: -73.6 };
+  const [known, bare, still] = [observation(1, { location: here }), observation(2), observation(3)];
+  await store.addPack(pack, [known, bare, still]);
+  await store.saveNearby(known.uuid, [entry(vulgaris, 2, null)], 50);
+  await store.saveNearby(bare.uuid, [], 50);
+  await store.saveNearby(still.uuid, [], 50);
+
+  await store.addPack({ ...pack, id: 'r' });
+  await store.addRecords('r', [known, { ...bare, location: here }, still]);
+  expect((await store.withoutNearby('r')).map((o) => o.id)).toEqual([2]);
+
+  await store.addPack(practice);
+  await store.addRecords('p', [known]);
+  expect((await store.withoutNearby('p')).map((o) => o.id)).toEqual([1]);
+});
