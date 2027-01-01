@@ -1,21 +1,10 @@
 /** What was given is kept once and sent once, whatever the browser, the network or the person does in between. */
 import { expect, type Page } from '@playwright/test';
-import initSqlJs from 'sql.js';
 import { MIGRATIONS } from '../../src/db/db';
 import { FIRST_VERSION } from '../core/fixtures';
-import { decide, downloadPack, fillStorage, hoverfly, named, nameIt, openPack, signIn, test } from './inaturalist';
-
-/** The database as the browser keeps it. Open a page without the app first, or the next write may come in between. */
-async function saved(page: Page) {
-  const bytes = await page.evaluate(() => new Promise<number[]>((resolve) => {
-    const opening = indexedDB.open('id-mobile', 1);
-    opening.onsuccess = () => {
-      const read = opening.result.transaction('files').objectStore('files').get('db');
-      read.onsuccess = () => { opening.result.close(); resolve(Array.from(read.result as Uint8Array)); };
-    };
-  }));
-  return new (await initSqlJs()).Database(Uint8Array.from(bytes));
-}
+import {
+  damage, decide, downloadPack, fillStorage, hoverfly, named, nameIt, openPack, save, saved, signIn, test,
+} from './inaturalist';
 
 test('names from the first version open after the update, even with a full storage', async ({ page }) => {
   await downloadPack(page);
@@ -25,14 +14,7 @@ test('names from the first version open after the update, even with a full stora
   await page.goto('./manifest.json');
   const old = await saved(page);
   old.exec(FIRST_VERSION);
-  await page.evaluate((b) => new Promise<void>((resolve) => {
-    const opening = indexedDB.open('id-mobile', 1);
-    opening.onsuccess = () => {
-      const tx = opening.result.transaction('files', 'readwrite');
-      tx.objectStore('files').put(Uint8Array.from(b), 'db');
-      tx.oncomplete = () => { opening.result.close(); resolve(); };
-    };
-  }), Array.from(old.export()));
+  await save(page, old);
   await page.addInitScript(fillStorage);
   await page.goto('./');
   await page.getByTestId('pack-Everything').click();
@@ -267,4 +249,46 @@ test('nobody else can sign in while names are going out', async ({ page, inat })
   await expect(page.getByTestId('sign-in')).toBeDisabled();
   accept();
   await expect(page.getByTestId('sign-in')).toBeEnabled();
+});
+
+test('a pack with a record that cannot be drawn says so, and the names given stay within reach', async ({ page }) => {
+  await downloadPack(page);
+  await openPack(page);
+  await decide(page, 'agree');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await damage(page);
+  await page.goto('./');
+  await page.getByTestId('pack-Everything').click();
+  await expect(page.getByText('This screen stopped working')).toBeVisible();
+  await page.context().route('https://github.com/**', (route) => route.fulfill({ body: '' }));
+  const opening = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'Report this problem' }).click();
+  const popup = await opening;
+  await popup.waitForURL('https://github.com/**');
+  const issue = new URL(popup.url());
+  expect(issue.pathname).toBe('/wietzesuijker/id-mobile/issues/new');
+  expect(issue.searchParams.get('body')).toMatch(/ID Mobile \d+\.\d+\.\d+, Mozilla.+\nTypeError: /);
+  await page.getByRole('link', { name: 'ID Mobile, back' }).click();
+  await page.getByTestId('outbox').click();
+  await expect(page.getByTestId('decision-pending')).toHaveCount(1);
+});
+
+test('the names given stay within reach when the home screen cannot be drawn', async ({ page }) => {
+  await downloadPack(page);
+  await openPack(page);
+  await decide(page, 'agree');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  // A page of the site that does not run the app, so nothing saves over the change.
+  await page.goto('./manifest.json');
+  const db = await saved(page);
+  db.exec(`UPDATE pack SET filter = '{"group":'`);
+  await save(page, db);
+  await page.goto('./');
+  await expect(page.getByRole('alert')).toHaveText('This screen stopped working');
+  // A phone on its side at 200%.
+  await page.setViewportSize({ width: 370, height: 180 });
+  await page.getByTestId('to-outbox').scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('to-outbox')).toBeInViewport({ ratio: 1 });
+  await page.getByTestId('to-outbox').click();
+  await expect(page.getByTestId('decision-pending')).toHaveCount(1);
 });
