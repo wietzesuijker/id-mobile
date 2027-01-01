@@ -15,9 +15,9 @@ import { plainName } from '../ui/TaxonName';
 import { space } from '../ui/theme';
 import { day, describe, goesAlone, HELD, heard, lostAnswer, plural, STOPPED } from '../ui/words';
 
-const decisions = (store: Store) => store.decisions();
+const tooSaid = ({ result }: SentName) => (result?.kind === 'agreed' ? `${result.other.login} says so too` : '');
 
-const GRADED = 'Became research grade after your name';
+const decisions = (store: Store) => store.decisions();
 
 /** What became of the names someone gave: to look at again, still to send, and what others said since. */
 export default function YourNames() {
@@ -43,8 +43,10 @@ export default function YourNames() {
   // A name that is being changed shows once, as the new one.
   const changing = new Set([...held, ...ready].map((d) => d.observation.uuid));
   const sent = names.filter((n) => !changing.has(n.uuid));
-  const agreed = sent.filter((n) => n.result?.kind === 'agreed');
-  const quiet = sent.filter((n) => !n.result || n.result.kind === 'waiting' || n.result.kind === 'withdrawn');
+  const rest = sent.filter((n) => n.result?.kind !== 'disagreed' && n.result?.kind !== 'finer');
+  const finished = rest.filter((n) => n.finished);
+  const agreed = rest.filter((n) => !n.finished && n.result?.kind === 'agreed');
+  const quiet = rest.filter((n) => !n.finished && n.result?.kind !== 'agreed');
 
   const review = (uuid: string) => () => router.push({ pathname: '/review/[uuid]', params: { uuid } });
   /** A record whose group was removed is only on iNaturalist. */
@@ -99,14 +101,16 @@ export default function YourNames() {
         </Entry>
       );
     }),
+    ...(finished.length ? [<Title key="finished">Became research grade after your name</Title>] : []),
+    ...wall('finished', finished.map((n) => tile(n, tooSaid(n))), 'large'),
     ...(agreed.length ? [<Title key="agreed">Others agreed</Title>] : []),
-    ...wall('agreed', agreed.map((n) => tile(n, n.finished ? GRADED : n.result?.kind === 'agreed' ? `${n.result.other.login} says so too` : ''))),
+    ...wall('agreed', agreed.map((n) => tile(n, tooSaid(n)))),
     ...(quiet.length + passed.length ? [<Title key="quiet">{sent.length > quiet.length ? 'Also sent' : 'Sent'}</Title>] : []),
     ...wall('quiet', [
-      ...quiet.map((n) => tile(n, n.finished ? GRADED : n.result ? (n.result.kind === 'waiting' ? 'No news yet' : 'No longer on the record')
+      ...quiet.map((n) => tile(n, n.result ? (n.result.kind === 'waiting' ? 'No news yet' : 'No longer on the record')
         : `Sent ${day(new Date(n.sentAt).toISOString())}`, true)),
       ...passed.map((d) => decided(d, 'Sent', true)),
-    ], true),
+    ], 'small'),
     ...(names.length >= SENT_SHOWN
       ? [<T key="older" as="small" tone="quiet" style={styles.title}>Only your latest {SENT_SHOWN} sent names are kept here.</T>] : []),
   ];

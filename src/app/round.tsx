@@ -12,7 +12,7 @@ import { Record } from '../ui/Record';
 import { Reveal } from '../ui/Reveal';
 import { RoundEnd } from '../ui/RoundEnd';
 import { Stand } from '../ui/Stand';
-import { askFor } from '../ui/words';
+import { askFor, REFUSED } from '../ui/words';
 import { BRAND, space, useLayout, useTheme } from '../ui/theme';
 
 /** Eight photos, each with a few species to pick from, and after every pick what it is. */
@@ -22,13 +22,13 @@ export default function RoundScreen() {
   const insets = useSafeAreaInsets();
   const { beside, short } = useLayout();
   const picture = usePictures();
-  const { question, waiting, answer, asked, pick, next, again } = useRound(feed);
+  const { question, waiting, answer, asked, unsaved, pick, next, again } = useRound(feed);
   const photo = question?.observation.photos[0];
   const source = photo && picture?.(photo, 'large');
   const ground = useGround(photo, source);
   const over = question === null && !waiting;
   const { store, online } = useApp();
-  useEffect(() => { if (!feed) void store.saveSetting('welcomed', '1'); }, [feed, store]);
+  useEffect(() => { if (!feed) void store.saveSetting('welcomed', '1').catch(() => {}); }, [feed, store]);
   const scroll = useRef<ScrollViewInstance>(null);
   const shown = question?.observation.uuid;
   useEffect(() => scroll.current?.scrollTo({ y: 0, animated: false }), [shown, answer]);
@@ -58,20 +58,21 @@ export default function RoundScreen() {
         <Button label="I know a group" icon={Search} kind="plain" onPress={() => router.push('/new')} testID="know-a-group" />
       </View>
       {question && photo && source ? (
-        <>
-          <View style={[styles.fill, beside && styles.beside]}>
-            {beside ? <View style={styles.fill}><Record observation={question.observation} source={source} share={0.8} /></View> : null}
+        <View style={[styles.fill, beside && styles.beside]}>
+          {beside ? <View style={styles.record}><Record observation={question.observation} source={source} share={0.8} /></View> : null}
+          <View style={styles.fill}>
             <ScrollView ref={scroll} style={styles.fill} contentContainerStyle={styles.body} tabIndex={Platform.OS === 'web' ? 0 : undefined}>
               {beside ? null : <Record observation={question.observation} source={source} share={short ? 0.32 : 0.4} />}
               {words}
             </ScrollView>
+            <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.m) }]}>
+              {unsaved ? <T as="small" tone="warn" accessibilityLiveRegion="polite" testID="unsaved">{REFUSED.unsaved}</T> : null}
+              {answer
+                ? <Button label={asked.length === ROUND ? 'See how it went' : 'Next photo'} onPress={next} testID="next" />
+                : <Button label="Not sure, show me" kind="tonal" onPress={() => pick(null)} testID="show-me" />}
+            </View>
           </View>
-          <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.m) }]}>
-            {answer
-              ? <Button label={asked.length === ROUND ? 'See how it went' : 'Next photo'} onPress={next} testID="next" />
-              : <Button label="Not sure, show me" kind="plain" onPress={() => pick(null)} testID="show-me" />}
-          </View>
-        </>
+        </View>
       ) : (
         <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + space.l }}>
           <View style={styles.column}>
@@ -115,6 +116,7 @@ function Bands({ asked }: { asked: boolean[] }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   beside: { flexDirection: 'row', gap: space.l },
+  record: { flex: 1.5 },
   bands: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 6, marginTop: space.xs, paddingHorizontal: space.l },
   band: { flex: 1 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xs },
@@ -122,6 +124,6 @@ const styles = StyleSheet.create({
   ask: { flexGrow: 1, gap: space.m },
   words: { paddingHorizontal: space.l, gap: space.xs },
   wait: { paddingHorizontal: space.l, paddingTop: space.xl, gap: space.s },
-  bar: { paddingHorizontal: space.l, paddingTop: space.s, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  bar: { gap: space.s, paddingHorizontal: space.l, paddingTop: space.s, width: '100%', maxWidth: 640, alignSelf: 'center' },
   column: { width: '100%', maxWidth: 720, alignSelf: 'center' },
 });

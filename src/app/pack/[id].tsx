@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { Link, Redirect, Stack, useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { Link, Redirect, Stack, useFocusEffect, useIsFocused, useLocalSearchParams, usePathname, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppState, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,6 +22,8 @@ import { space, TOUCH, useLayout, useTheme } from '../../ui/theme';
 import { WholePhoto } from '../../ui/WholePhoto';
 import { day, describe, HELD, justSaid, lostAnswer, REFUSED, soFar, waitingFor, whenItGoes } from '../../ui/words';
 
+const SHEET = /^\/(photos|name|compare|review)\//;
+
 /** A second tap meant for the last record must not decide the next one unseen. */
 const SETTLE_MS = 400;
 
@@ -33,8 +35,11 @@ export default function PackScreen() {
   const focused = useIsFocused();
   const { beside, short, stack } = useLayout();
   const { store, last, refused, sending, filling, online, decide, freshen, release, undo } = useApp();
-  // Undo is only here, so the last answer may go once they leave.
-  useFocusEffect(useCallback(() => () => release(), [release]));
+  // Undo is only here, so the last answer may go once they leave. A sheet over the records is not leaving.
+  const path = usePathname();
+  const left = path !== `/pack/${id}` && !SHEET.test(path);
+  useEffect(() => { if (left) release(); }, [left, release]);
+  useEffect(() => () => release(), [release]);
   const picture = usePictures();
   const load = useCallback(async (s: Store) => {
     const [[pack], observations, decisions, stored, picked, so] = await Promise.all([
@@ -170,6 +175,26 @@ export default function PackScreen() {
     <Look placed={!!(pack.filter.near || pack.filter.place)} observation={shown} at={turn} picture={visible} onTurn={(to) => setTurned({ uuid, to })} share={beside ? 0.8 : short || stack ? 0.32 : 0.4} />
   );
 
+  const bar = (
+    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.m) }]}>
+      {undoRow}
+      {!shown ? null : held ? (
+        <Button label="Check this one" testID="to-review" onPress={() => router.push({ pathname: '/review/[uuid]', params: { uuid } })} />
+      ) : (
+        <Actions>
+          <View style={half}>
+            <Button kind={few && visible ? 'filled' : 'tonal'} grow label={mine ? 'Change' : few ? 'Search any name' : 'Another name'} testID="name-it" onPress={name} />
+          </View>
+          {!passable ? null : (
+            <View style={half}>
+              <Button kind="tonal" grow label="Can't tell from this photo" testID="pass" onPress={pass} hint="Marks it reviewed without a name" />
+            </View>
+          )}
+        </Actions>
+      )}
+    </View>
+  );
+
   return (
     <Stand colour={ground} screen style={[styles.fill, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }]}>
       <Stack.Screen options={{ title: pack.label, headerShown: false }} />
@@ -187,27 +212,30 @@ export default function PackScreen() {
       {shown ? (
         <View style={[styles.fill, beside && styles.beside]}>
           {beside ? <ScrollView style={styles.fill}>{look}</ScrollView> : null}
-          <ScrollView ref={scroll} style={styles.fill} contentContainerStyle={styles.body} tabIndex={Platform.OS === 'web' ? 0 : undefined}>
-            {beside ? null : look}
-            <View style={styles.words}>
-              <T as="title">
-                {!mine ? waitingFor(shown) : mine.decision.kind === 'pass' ? 'You gave this no name' : `You said ${describe(mine.decision)}`}
-              </T>
-              {mine ? (
-                <T>
-                  {held ? HELD[held].title : mine.state === 'sent' ? 'Sent to iNaturalist'
-                    : lostAnswer(mine, sending)?.title ?? (mine.state === 'sending' ? 'On its way to iNaturalist'
-                      : waits && whenItGoes({ waits: waits(mine), online, undoable: mine === lastOne }))}
+          <View style={styles.fill}>
+            <ScrollView ref={scroll} style={styles.fill} contentContainerStyle={styles.body} tabIndex={Platform.OS === 'web' ? 0 : undefined}>
+              {beside ? null : look}
+              <View style={styles.words}>
+                <T as="title">
+                  {!mine ? waitingFor(shown) : mine.decision.kind === 'pass' ? 'You gave this no name' : `You said ${describe(mine.decision)}`}
                 </T>
-              ) : choices.length > 0 ? <T as="small" tone="quiet">Seen within {near!.radiusKm} km</T> : null}
-            </View>
-            {choices.length > 0 ? (
-              <View style={[styles.near, beside && !stack && styles.low]}><Choices choices={choices} picture={picture} onPick={choose} /></View>
-            ) : null}
-            {answered ? <Said observation={shown} online={online} /> : (
-              <T as="small" tone="quiet" testID="names-hidden" style={styles.words}>Notes and comments show once you have answered.</T>
-            )}
-          </ScrollView>
+                {mine ? (
+                  <T>
+                    {held ? HELD[held].title : mine.state === 'sent' ? 'Sent to iNaturalist'
+                      : lostAnswer(mine, sending)?.title ?? (mine.state === 'sending' ? 'On its way to iNaturalist'
+                        : waits && whenItGoes({ waits: waits(mine), online, undoable: mine === lastOne }))}
+                  </T>
+                ) : choices.length > 0 ? <T as="small" tone="quiet">Seen within {near!.radiusKm} km</T> : null}
+              </View>
+              {choices.length > 0 ? (
+                <View style={styles.near}><Choices choices={choices} picture={picture} onPick={choose} /></View>
+              ) : null}
+              {answered ? <Said observation={shown} online={online} /> : (
+                <T as="small" tone="quiet" testID="names-hidden" style={styles.words}>Notes and comments show once you have answered.</T>
+              )}
+            </ScrollView>
+            {bar}
+          </View>
         </View>
       ) : (
         <ScrollView style={styles.fill} contentContainerStyle={styles.column} tabIndex={Platform.OS === 'web' ? 0 : undefined}>
@@ -217,23 +245,7 @@ export default function PackScreen() {
           />
         </ScrollView>
       )}
-      <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.m) }]}>
-        {undoRow}
-        {!shown ? null : held ? (
-          <Button label="Check this one" testID="to-review" onPress={() => router.push({ pathname: '/review/[uuid]', params: { uuid } })} />
-        ) : (
-          <Actions>
-            <View style={half}>
-              <Button kind={few && visible ? 'filled' : 'tonal'} grow label={mine ? 'Change' : few ? 'Search any name' : 'Another name'} testID="name-it" onPress={name} />
-            </View>
-            {!passable ? null : (
-              <View style={half}>
-                <Button kind="tonal" grow label="Can't tell from this photo" testID="pass" onPress={pass} hint="Marks it reviewed without a name" />
-              </View>
-            )}
-          </Actions>
-        )}
-      </View>
+      {shown ? null : bar}
     </Stand>
   );
 }
@@ -299,7 +311,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   half: { flex: 1, alignSelf: 'stretch' },
   near: { flexGrow: 1 },
-  low: { maxHeight: 420 },
   beside: { flexDirection: 'row', gap: space.l },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xs },
   side: { flexDirection: 'row', width: 2 * TOUCH },

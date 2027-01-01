@@ -3,6 +3,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ApiError } from '../api/client';
+import { rich } from '../core/colour';
 import type { Focus, PackFilter, PackKind } from '../core/filter';
 import type { Position } from '../core/types';
 import { here } from '../platform/here';
@@ -15,7 +16,7 @@ import { Page } from '../ui/Page';
 import { Actions, Button, Chip, T } from '../ui/primitives';
 import { Stand } from '../ui/Stand';
 import { plainName } from '../ui/TaxonName';
-import { space, useTheme } from '../ui/theme';
+import { BRAND, space, useTheme } from '../ui/theme';
 import { couldNot } from '../ui/words';
 
 const TRIPS = [null, 50, 100, 200];
@@ -75,7 +76,7 @@ export default function KnowAGroup() {
   if (!setup) return null;
   const { what } = setup;
   return (
-    <Stand colour={GROUP[what && 'group' in what ? what.group : 'any'].ground} screen style={styles.fill}>
+    <Stand colour={what && 'group' in what ? rich(GROUP[what.group].mean) : BRAND} screen style={styles.fill}>
       <Form setup={setup} change={(part) => setSetup({ ...setup, ...part })} />
     </Stand>
   );
@@ -143,10 +144,10 @@ function Form({ setup, change }: { setup: Setup; change: (part: Partial<Setup>) 
         {header}
         <Page>
           <T as="title">What do you know?</T>
+          <Finder label="Search for a family, a genus or a species" chosen={null} finder={taxa} onChoose={(taxon) => { if (taxon) set({ what: { taxon } }); }} />
           <View style={[styles.wrap, { gap: space.m }]}>
             {GROUP_KEYS.map((g) => <GroupTile key={g} group={g} width={tile} onPress={() => set({ what: { group: g } })} />)}
           </View>
-          <Finder label="Or search for a family, a genus or a species" chosen={null} finder={taxa} onChoose={(taxon) => { if (taxon) set({ what: { taxon } }); }} />
         </Page>
       </>
     );

@@ -69,10 +69,12 @@ export async function loadHome(store: Store): Promise<HomeState> {
     store.packs(), store.pending(), store.decisionTally(), store.practiceSpecies(), store.setting('welcomed'),
   ]);
   const hero = await heroOf(store, packs);
+  const first = hero && (hero.kind === 'name' ? hero.observation : hero.question.observation).photos[0];
+  const leads = first && (await store.photoUris()).get(first.id);
   const [near, feeds] = await Promise.all([
     speciesAround(store, hero),
     Promise.all(packs.map(async (pack) => ({
-      pack, photos: await store.packPhotos(pack.id, STRIP), lacks: await store.missingPhotos(pack.id, FEW),
+      pack, photos: (await store.packPhotos(pack.id, STRIP + 1)).filter((uri) => uri !== leads).slice(0, STRIP), lacks: await store.missingPhotos(pack.id, FEW),
     }))),
   ]);
   const held = tally.held ?? 0;

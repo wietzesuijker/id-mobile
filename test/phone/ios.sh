@@ -16,3 +16,10 @@ for flow in 1-download 2-identify 3-restart; do
   maestro --device "$device" test --no-ansi --test-output-dir "$out/$flow" "test/phone/$flow.yaml"
   xcrun simctl terminate "$device" $app || true
 done
+
+# A crash between two steps can pass unseen.
+if grep -l "$app" ~/Library/Logs/DiagnosticReports/*.ips 2> /dev/null; then
+  cp ~/Library/Logs/DiagnosticReports/*.ips "$out/"
+  echo "The app crashed"
+  exit 1
+fi

@@ -28,6 +28,6 @@ export function Thumb({ uri, size }: { uri: string | undefined; size?: number })
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  slip: { borderRadius: radius.control, paddingHorizontal: space.m, paddingVertical: space.m, gap: space.xs },
+  slip: { borderRadius: radius, paddingHorizontal: space.m, paddingVertical: space.m, gap: space.xs },
   thumb: { overflow: 'hidden' },
 });

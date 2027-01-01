@@ -24,6 +24,44 @@ test('a name goes once the next one is given, and one taken back before that nev
   await expect(page.getByText('me', { exact: true })).toBeVisible();
 });
 
+test('looking at a photo is not leaving, so the last name can still be undone', async ({ page, inat }) => {
+  await signIn(page, true);
+  await downloadPack(page);
+  await openPack(page);
+  await decide(page, 'agree');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /open it large$/ }).click();
+  await expect(page).toHaveURL(/\/photos\//);
+  await page.waitForTimeout(1_500);
+  expect(inat.identified).toEqual([]);
+  await page.goBack();
+  await page.getByTestId('undo').click();
+  await expect(page.getByText('1 of 4', { exact: true })).toBeVisible();
+  await page.getByTestId('close-pack').click();
+  await expect(page.getByTestId('start')).toBeVisible();
+  expect(inat.identified).toEqual([]);
+});
+
+test('nobody else can sign in while a name is on its way', async ({ page, inat }) => {
+  let land = () => {};
+  const landed = new Promise<void>((done) => { land = done; });
+  await page.route('**/v2/identifications', async (route) => { await landed; await route.fallback(); });
+  await signIn(page, true);
+  await downloadPack(page);
+  await openPack(page);
+  await decide(page, 'agree');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  const post = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/v2/identifications'));
+  await page.getByTestId('close-pack').click();
+  await post;
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByTestId('sign-in')).toBeDisabled();
+  land();
+  await expect(page.getByTestId('sign-in')).toBeEnabled();
+  expect(sent(inat)).toEqual([1]);
+});
+
 test('Home offers the sign-in until someone is signed in', async ({ page }) => {
   await downloadPack(page);
   await page.goto('./');

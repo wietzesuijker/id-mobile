@@ -59,9 +59,10 @@ export function Tile({ photo, picture, title, line, quiet, onPress, testID }: Sh
 export function useWall() {
   const { width } = useWindowDimensions();
   const { stack } = useLayout();
-  return (key: string, tiles: ReactElement[], quiet = false) => {
-    const usual = (width >= 600 ? 4 : 2) + (quiet ? 1 : 0);
-    const across = stack || (!quiet && tiles.length === 1 && width < 600) ? 1 : usual;
+  return (key: string, tiles: ReactElement[], size: 'small' | 'medium' | 'large' = 'medium') => {
+    const wide = width >= 600;
+    const usual = { small: wide ? 5 : 3, medium: wide ? 4 : 2, large: wide ? 2 : 1 }[size];
+    const across = stack || (size !== 'small' && tiles.length === 1 && !wide) ? 1 : usual;
     return Array.from({ length: Math.ceil(tiles.length / across) }, (_, row) => (
       <View key={`${key}-${row}`} style={styles.wall}>
         {Array.from({ length: across }, (_, i) => tiles[row * across + i] ?? <View key={i} style={styles.tile} />)}

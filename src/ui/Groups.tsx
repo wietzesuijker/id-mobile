@@ -6,20 +6,20 @@ import { space, useTheme } from './theme';
 
 export type GroupKey = Group | 'any' | 'unnamed';
 
-/** Every group someone can choose: what people call it, a photo of one of its species, and the colour it stands on. */
-export const GROUP: Record<GroupKey, { name: string; photo: number; ground: string }> = {
-  Aves: { name: 'Birds', photo: require('../../assets/groups/Aves.webp'), ground: '#0B4F7A' },
-  Plantae: { name: 'Plants', photo: require('../../assets/groups/Plantae.webp'), ground: '#1F5B2E' },
-  Insecta: { name: 'Insects', photo: require('../../assets/groups/Insecta.webp'), ground: '#7A3E00' },
-  Mammalia: { name: 'Mammals', photo: require('../../assets/groups/Mammalia.webp'), ground: '#5A4030' },
-  Fungi: { name: 'Fungi', photo: require('../../assets/groups/Fungi.webp'), ground: '#7B2D3B' },
-  Reptilia: { name: 'Reptiles', photo: require('../../assets/groups/Reptilia.webp'), ground: '#4C5410' },
-  Amphibia: { name: 'Amphibians', photo: require('../../assets/groups/Amphibia.webp'), ground: '#0A5C52' },
-  Arachnida: { name: 'Spiders and kin', photo: require('../../assets/groups/Arachnida.webp'), ground: '#4A2C6B' },
-  Mollusca: { name: 'Snails and kin', photo: require('../../assets/groups/Mollusca.webp'), ground: '#8A2F5C' },
-  Actinopterygii: { name: 'Fishes', photo: require('../../assets/groups/Actinopterygii.webp'), ground: '#134B8A' },
-  any: { name: 'Anything', photo: require('../../assets/groups/any.webp'), ground: '#053C46' },
-  unnamed: { name: 'No name yet', photo: require('../../assets/groups/unnamed.webp'), ground: '#053C46' },
+/** Every group someone can choose: what people call it, a photo of one of its species, and the mean colour of that photo. */
+export const GROUP: Record<GroupKey, { name: string; photo: number; mean: string }> = {
+  Aves: { name: 'Birds', photo: require('../../assets/groups/Aves.webp'), mean: '#2d4829' },
+  Plantae: { name: 'Plants', photo: require('../../assets/groups/Plantae.webp'), mean: '#7f352f' },
+  Insecta: { name: 'Insects', photo: require('../../assets/groups/Insecta.webp'), mean: '#75744c' },
+  Mammalia: { name: 'Mammals', photo: require('../../assets/groups/Mammalia.webp'), mean: '#8d7048' },
+  Fungi: { name: 'Fungi', photo: require('../../assets/groups/Fungi.webp'), mean: '#74483a' },
+  Reptilia: { name: 'Reptiles', photo: require('../../assets/groups/Reptilia.webp'), mean: '#293f24' },
+  Amphibia: { name: 'Amphibians', photo: require('../../assets/groups/Amphibia.webp'), mean: '#986f5b' },
+  Arachnida: { name: 'Spiders and kin', photo: require('../../assets/groups/Arachnida.webp'), mean: '#777169' },
+  Mollusca: { name: 'Snails and kin', photo: require('../../assets/groups/Mollusca.webp'), mean: '#807978' },
+  Actinopterygii: { name: 'Fishes', photo: require('../../assets/groups/Actinopterygii.webp'), mean: '#293e4b' },
+  any: { name: 'Anything', photo: require('../../assets/groups/any.webp'), mean: '#817872' },
+  unnamed: { name: 'No name yet', photo: require('../../assets/groups/unnamed.webp'), mean: '#7d766f' },
 };
 export const GROUP_KEYS = Object.keys(GROUP) as GroupKey[];
 

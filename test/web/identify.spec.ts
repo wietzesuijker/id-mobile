@@ -338,7 +338,7 @@ test('compares a species with the photo while offline, then names it', async ({ 
 
 test('does not download everything when a typed group was never chosen', async ({ page }) => {
   await page.goto('./new');
-  await page.getByLabel('Or search for a family, a genus or a species', { exact: true }).fill('tenax');
+  await page.getByLabel('Search for a family, a genus or a species', { exact: true }).fill('tenax');
   await page.keyboard.press('Enter');
   await expect(page.getByText(hoverfly.preferred_common_name)).toBeVisible();
   await expect(page.getByTestId('download')).toHaveCount(0);

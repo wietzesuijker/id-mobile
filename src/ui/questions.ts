@@ -76,6 +76,8 @@ export type Round = {
   /** What was answered to `question`, once it was. */
   answer: Asked | null;
   asked: Asked[];
+  /** The last answer could not be saved, so it does not count yet. */
+  unsaved: boolean;
   pick(taxon: Taxon | null): void;
   next(): void;
   again(): void;
@@ -87,6 +89,7 @@ export function useRound(packId: string | undefined): Round {
     { asked: [], question: undefined, answer: null },
   );
   const busy = useRef(false);
+  const [unsaved, setUnsaved] = useState(false);
   const source = useMemo(() => (packId ? feed(packId) : starter), [packId]);
 
   /** Counts the rounds played on this screen. Only the first goes on from answers given earlier. */
@@ -94,7 +97,8 @@ export function useRound(packId: string | undefined): Round {
   useEffect(() => {
     let gone = false;
     (async () => {
-      if (source === starter) await store.saveTaxa(starterTaxa);
+      // With no space to save them, the round still opens.
+      if (source === starter) await store.saveTaxa(starterTaxa).catch(() => {});
       const asked = rounds === 0 ? await source.start(store) : [];
       const question = await source.next(store, asked);
       if (!gone) setState({ asked, question, answer: null });
@@ -115,7 +119,7 @@ export function useRound(packId: string | undefined): Round {
   }, [waiting, source, store, asked]);
 
   return {
-    ...state, waiting,
+    ...state, waiting, unsaved,
     async pick(taxon) {
       const { question, answer } = state;
       if (!question || answer || busy.current) return;
@@ -124,6 +128,9 @@ export function useRound(packId: string | undefined): Round {
         const result = await practise(question.observation, taxon, question.choices.length);
         const given = { question, pick: taxon, matched: result?.matched ?? false };
         setState((s) => ({ ...s, answer: given, asked: [...s.asked, given] }));
+        setUnsaved(false);
+      } catch {
+        setUnsaved(true);
       } finally {
         busy.current = false;
       }

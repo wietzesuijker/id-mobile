@@ -5,18 +5,19 @@ import type { Photo, Taxon } from '../core/types';
 import type { Picture } from './questions';
 import { T } from './primitives';
 import { plainName } from './TaxonName';
-import { space, useLayout, useTheme } from './theme';
+import { HEAD, space, useLayout, useTheme } from './theme';
 
-/** From here on the photos go small beside the names, so that the record stays on the screen with them. */
+/** From here on the photos go small beside the names, so that the record stays on the screen with them. Next to the record there is room. */
 const MANY = 6;
 
-/** The species to pick from, each with a photo of it, in two columns that fill what the record leaves free. */
+/** The species to pick from, each with a photo of it, in cells that fill what the record leaves free. */
 export function Choices({ choices, picture, onPick }: {
-  choices: Question['choices']; picture: (photo: Photo, size: 'medium') => Picture; onPick: (taxon: Taxon) => void;
+  choices: Question['choices']; picture: (photo: Photo, size: 'medium' | 'large') => Picture; onPick: (taxon: Taxon) => void;
 }) {
   const theme = useTheme();
-  const { stack } = useLayout();
-  const many = stack || choices.length >= MANY;
+  const { stack, beside } = useLayout();
+  const many = stack || (!beside && choices.length >= MANY);
+  const basis = stack || (beside && choices.length === 2) ? '100%' : beside && choices.length >= MANY ? '30%' : '46%';
   return (
     <View style={styles.grid}>
       {choices.map(({ taxon, photo }) => (
@@ -25,12 +26,12 @@ export function Choices({ choices, picture, onPick }: {
           accessibilityLabel={`${plainName(taxon)}${taxon.common ? `, ${taxon.name}` : ''}`}
           onPress={() => onPick(taxon)}
           style={({ pressed }) => [
-            styles.choice, many && styles.row, { flexBasis: stack ? '100%' : '46%', backgroundColor: pressed ? theme.press : theme.tint },
+            styles.choice, many && styles.row, { flexBasis: basis, backgroundColor: pressed ? theme.press : theme.tint },
           ]}
         >
           {photo ? (
             <Image
-              source={picture(photo, 'medium')} contentFit="cover" cachePolicy="memory" accessible={false} accessibilityLabel=""
+              source={picture(photo, beside ? 'large' : 'medium')} contentFit="cover" contentPosition={HEAD} cachePolicy="memory" accessible={false} accessibilityLabel=""
               style={many ? styles.thumb : styles.large}
             />
           ) : null}

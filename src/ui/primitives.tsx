@@ -147,7 +147,7 @@ export function Empty({ title, children, action, alert }: {
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: 52, borderRadius: radius.control, paddingHorizontal: space.l, paddingVertical: space.m,
+    minHeight: 52, borderRadius: radius, paddingHorizontal: space.l, paddingVertical: space.m,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, overflow: 'hidden',
   },
   pressed: { opacity: 0.85 },
@@ -155,14 +155,14 @@ const styles = StyleSheet.create({
   grow: { flexGrow: 1, flexShrink: 1 },
   iconButton: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
   chip: {
-    minHeight: TOUCH, borderRadius: radius.chip, paddingHorizontal: space.l, justifyContent: 'center',
+    minHeight: TOUCH, borderRadius: radius, paddingHorizontal: space.l, justifyContent: 'center',
   },
   input: {
-    minHeight: TOUCH, borderRadius: radius.control, borderWidth: 1, paddingHorizontal: space.m,
+    minHeight: TOUCH, borderRadius: radius, borderWidth: 1, paddingHorizontal: space.m,
     fontFamily: font.regular, fontSize: 17,
   },
   main: { minHeight: 52, fontSize: 18 },
-  card: { borderRadius: radius.control, padding: space.l, gap: space.s },
+  card: { borderRadius: radius, padding: space.l, gap: space.s },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   stack: { gap: space.s },
   empty: { gap: space.m, paddingVertical: space.xxl, alignItems: 'flex-start' },

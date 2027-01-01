@@ -28,7 +28,7 @@ const AHEAD = [
 ];
 
 export default function SettingsScreen() {
-  const { store, login, pressed, filling, signIn, signOut, clear, release } = useApp();
+  const { store, login, sending, filling, signIn, signOut, clear, release } = useApp();
   const data = useLive(facts);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -64,7 +64,7 @@ export default function SettingsScreen() {
             <T>You need an account to send names. Everything else works without one.</T>
             {data.sending === 'asked' ? null
               : <T>Once you sign in, each new name is sent as you go. You can change that under Connection.</T>}
-            <Button label="Sign in with iNaturalist" busy={busy || pressed} testID="sign-in" onPress={() => void start()} />
+            <Button label="Sign in with iNaturalist" busy={busy || sending} testID="sign-in" onPress={() => void start()} />
           </>
         ) : (
           <T>This version of the app cannot sign in yet, so your names stay on this phone. Everything else works.</T>

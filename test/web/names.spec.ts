@@ -47,6 +47,18 @@ test('shows what others said about the names that were sent, a different name fi
   expect((await saved(page)).exec('SELECT count(*) FROM sent_name WHERE unseen')[0]?.values).toEqual([[0]]);
 });
 
+test('names whose records became research grade stand together, each once', async ({ page, inat }) => {
+  await sendAll(page);
+  const [first, second] = inat.observations;
+  for (const o of [first!, second!]) o.quality_grade = 'research';
+  first!.identifications.push(later('bo', german, 60));
+  await page.goto('./outbox');
+  await expect(page.getByText('Became research grade after your name', { exact: true })).toHaveCount(1);
+  await expect(page.getByTestId('sent-agreed')).toHaveCount(1);
+  await expect(page.getByTestId('sent-agreed')).toContainText('bo says so too');
+  await expect(page.getByText('Others agreed', { exact: true })).toHaveCount(0);
+});
+
 test('removing every group keeps the names, sent or not', async ({ page }) => {
   await sendAll(page);
   await page.goto('./');
