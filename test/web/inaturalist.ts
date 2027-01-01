@@ -35,6 +35,7 @@ const observation = (n: number, t: RawTaxon) => ({
   taxon: t, community_taxon: null,
   photos: [{ id: n * 10, url: `https://inaturalist-open-data.s3.amazonaws.com/photos/${n * 10}/square.jpg`, attribution: `(c) observer${n}` }],
   identifications: [named(`observer${n}`, t, n)] as RawId[],
+  comments: [] as { uuid: string; created_at: string; body: string; user: { login: string } }[],
 });
 
 export class INaturalist {

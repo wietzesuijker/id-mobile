@@ -4,7 +4,7 @@ ID Mobile collects nothing about you. It has no analytics, no advertising, no cr
 
 ## What stays on your device
 
-- The packs you download: observations, names, notes and photos, and photos of the species common there, all public on iNaturalist.
+- The packs you download: observations, names, notes, comments and photos, and photos of the species common there, all public on iNaturalist.
 - The names and comments you give. Unsent ones stay until you send or undo them. Sent ones go when you delete the pack.
 - In a pack that hides existing names, the name you gave first and the name it was compared with.
 - The choices you made for your last pack, to fill in the next one.
