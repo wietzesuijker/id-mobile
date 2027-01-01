@@ -51,6 +51,10 @@ const toRecord = (r: DecisionRow): DecisionRecord => ({
 const DROP_BARE = `DELETE FROM pack_item WHERE observation_uuid NOT IN (SELECT observation_uuid FROM decision)
   AND observation_uuid IN (SELECT uuid FROM observation WHERE json_array_length(json, '$.photos') = 0)`;
 
+/** Whether every feed a record is in is for practice. One that is in no feed any more is not. */
+const ONLY_PRACTICE = `coalesce((SELECT min(q.kind = 'practice') FROM pack_item i JOIN pack q ON q.id = i.pack_id
+  WHERE i.observation_uuid = ?), 0)`;
+
 /** Notes the names being posted as cut off. Runs before they leave the state `sending`. */
 const CUT_OFF = `
   INSERT INTO cut_off SELECT observation_uuid, sender, ? FROM decision
@@ -175,15 +179,20 @@ export function createStore(db: Db, now: () => number = Date.now) {
     },
 
     /** Records or replaces a decision. Like `undo` and `restore`, false means it is already on its way. */
-    decide: (observation: Observation, decision: Decision) =>
-      write([
-        `INSERT INTO decision (observation_uuid, json, seen, state, decided_at) VALUES (?, ?, ?, 'pending', ?)
+    async decide(observation: Observation, decision: Decision) {
+      const taken = await write([
+        `INSERT INTO decision (observation_uuid, json, seen, state, decided_at)
+         SELECT ?, ?, ?, 'pending', ? WHERE NOT ${ONLY_PRACTICE}
          ON CONFLICT (observation_uuid) DO UPDATE SET json = excluded.json,
            seen = json_patch(excluded.seen, json_object('sent', seen -> '$.sent')),
            state = 'pending', reason = NULL, detail = NULL, sent_at = NULL, decided_at = excluded.decided_at
          WHERE state != 'sending'`,
-        [observation.uuid, JSON.stringify(decision), JSON.stringify(snapshot(observation)), now()],
-      ]),
+        [observation.uuid, JSON.stringify(decision), JSON.stringify(snapshot(observation)), now(), observation.uuid],
+      ]);
+      if (!taken && (await db.all<{ only: number }>(`SELECT ${ONLY_PRACTICE} AS only`, [observation.uuid]))[0]?.only)
+        throw new Error('A record that is only for practice is never named');
+      return taken;
+    },
     undo: (uuid: string) =>
       write([`DELETE FROM decision WHERE observation_uuid = ? AND state IN ('pending', 'held')`, [uuid]], [DROP_BARE]),
     /** Puts back what a later decision replaced. */

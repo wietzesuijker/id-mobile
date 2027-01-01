@@ -147,3 +147,13 @@ test('a record gets its species looked up again for practice, or once its locati
   await store.addRecords('p', [known]);
   expect((await store.withoutNearby('p')).map((o) => o.id)).toEqual([1]);
 });
+
+test('a record that is only for practice is never named, one that is also in another feed is', async () => {
+  const store = await memoryStore();
+  await store.addPack(pack, [observation(1)]);
+  await store.addPack(practice, [observation(1), observation(2)]);
+  await expect(store.decide(observation(2), identify(germanica))).rejects.toThrow('practice');
+  await expect(store.decide(observation(2), { kind: 'pass' })).rejects.toThrow('practice');
+  expect(await store.decide(observation(1), identify(germanica))).toBe(true);
+  expect((await store.pending()).map((d) => d.observation.id)).toEqual([1]);
+});
