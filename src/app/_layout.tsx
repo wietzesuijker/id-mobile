@@ -10,23 +10,24 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { maybeCompleteAuthSession } from 'expo-web-browser';
 import { useEffect, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { signedInAs } from '../api/session';
 import { openAppDb } from '../db/open';
 import { createStore, type Store } from '../db/store';
 import { start } from '../platform/start';
 import { AppProvider } from '../ui/app-state';
+import { Failed, ScreenFailed } from '../ui/Failed';
 import { X } from '../ui/icons';
-import { Button, Empty, IconButton } from '../ui/primitives';
-import { font, space, useTheme } from '../ui/theme';
+import { IconButton } from '../ui/primitives';
+import { font, useTheme } from '../ui/theme';
 
 maybeCompleteAuthSession();
 start();
 void SplashScreen.preventAutoHideAsync();
 
 /** Opening any address directly still gives a way back to the packs. */
-export const unstable_settings = { initialRouteName: 'index' };
+export const unstable_settings = { initialRouteName: 'index', screenErrorBoundary: ScreenFailed };
 
 let opening: Promise<Store> | undefined;
 /** Once per run. Android can rebuild the screens at any time, and a send under way must not be recovered then. */
@@ -38,7 +39,7 @@ const openStore = () => (opening ??= (async () => {
   return store;
 })());
 
-type Boot = { store: Store; login: string | null } | { error: string } | null;
+type Boot = { store: Store; login: string | null } | { error: Error } | null;
 
 /** An iPhone draws no back button on a sheet, and swiping it down is not open to everyone. */
 const sheet = (title: string) => ({
@@ -62,7 +63,7 @@ export default function Layout() {
     (async () => {
       const store = await openStore();
       setBoot({ store, login: await signedInAs() });
-    })().catch((e: unknown) => setBoot({ error: e instanceof Error ? e.message : String(e) }));
+    })().catch((e: unknown) => setBoot({ error: e instanceof Error ? e : new Error(String(e)) }));
   }, []);
 
   const ready = boot !== null && (fontsLoaded || fontError !== null);
@@ -73,14 +74,9 @@ export default function Layout() {
 
   if ('error' in boot)
     return (
-      <View style={[styles.error, { backgroundColor: theme.page }]}>
-        <Empty
-          title="Your data could not be opened"
-          action={<Button label="Try again" testID="reload" onPress={() => void reloadAppAsync()} />}
-        >
-          {boot.error}
-        </Empty>
-      </View>
+      <Failed title="Your data could not be opened" error={boot.error} retry={() => void reloadAppAsync()}>
+        {boot.error.message}
+      </Failed>
     );
 
   return (
@@ -113,5 +109,4 @@ export default function Layout() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  error: { flex: 1, justifyContent: 'center', padding: space.xl },
 });

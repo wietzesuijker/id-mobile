@@ -1,0 +1,60 @@
+import Constants from 'expo-constants';
+import { type ErrorBoundaryProps, usePathname, useRouter } from 'expo-router';
+import { openBrowserAsync } from 'expo-web-browser';
+import { Platform, ScrollView, StyleSheet } from 'react-native';
+import type { ReactNode } from 'react';
+import { Button, Empty } from './primitives';
+import { space, useTheme } from './theme';
+
+export const REPO = 'https://github.com/wietzesuijker/id-mobile';
+
+/** Opens a new issue with the version filled in. Nothing is public until the person submits it. */
+export function report(error?: Error) {
+  const system = Platform.OS === 'web' ? navigator.userAgent : `${Platform.OS} ${Platform.Version}`;
+  const about = `ID Mobile ${Constants.expoConfig?.version}, ${system}`;
+  // A SyntaxError quotes the stored text that could not be read.
+  const why = error instanceof SyntaxError ? '' : Array.from(error?.message ?? '').slice(0, 300).join('');
+  const body = `What were you doing?\n\n\n\n${about}${error ? `\n${error.name}: ${why}` : ''}`;
+  void openBrowserAsync(`${REPO}/issues/new?body=${encodeURIComponent(body)}`);
+}
+
+export function Failed({ title, error, children, retry, action }: {
+  title: string; error: Error; children: string; retry: () => void; action?: ReactNode;
+}) {
+  const theme = useTheme();
+  return (
+    <ScrollView style={{ backgroundColor: theme.page }} contentContainerStyle={styles.page}>
+      <Empty
+        alert
+        title={title}
+        action={
+          <>
+            <Button label="Try again" testID="reload" onPress={retry} />
+            {action}
+            <Button kind="tonal" label="Report this problem" onPress={() => report(error)} />
+          </>
+        }
+      >
+        {children}
+      </Empty>
+    </ScrollView>
+  );
+}
+
+/** Stands in for a screen that threw. The header above it still leads back, but home has no way back. */
+export function ScreenFailed({ error, retry }: ErrorBoundaryProps) {
+  const router = useRouter();
+  const inOutbox = usePathname() === '/outbox';
+  return (
+    <Failed
+      title="This screen stopped working" error={error} retry={() => void retry()}
+      action={inOutbox ? null : <Button kind="tonal" label="Open the outbox" testID="to-outbox" onPress={() => router.push('/outbox')} />}
+    >
+      Nothing was deleted. If this keeps happening, please report it.
+    </Failed>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flexGrow: 1, justifyContent: 'center', padding: space.xl },
+});

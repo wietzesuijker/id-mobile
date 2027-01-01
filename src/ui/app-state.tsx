@@ -52,6 +52,7 @@ export const useApp = () => {
 export function useLive<T>(query: (store: Store) => Promise<T>): T | undefined {
   const { store } = useApp();
   const [value, setValue] = useState<T>();
+  const [failed, setFailed] = useState<Error>();
   useEffect(() => {
     let current = true;
     let running = false;
@@ -67,13 +68,18 @@ export function useLive<T>(query: (store: Store) => Promise<T>): T | undefined {
       }
       running = false;
     };
-    void run();
-    const stop = store.subscribe(() => void run());
+    const live = () => void run().catch((e: unknown) => {
+      running = false;
+      if (current) setFailed(e instanceof Error ? e : new Error(String(e)));
+    });
+    live();
+    const stop = store.subscribe(live);
     return () => {
       current = false;
       stop();
     };
   }, [store, query]);
+  if (failed) throw failed;
   return value;
 }
 
