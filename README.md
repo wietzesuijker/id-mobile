@@ -15,7 +15,7 @@ Learning and naming need no account. Sending needs an iNaturalist account and a 
 - **Hides earlier names until you have given yours.** A second opinion is worth more when it is independent. If the two differ, you see both and choose again.
 - **Offers the species recorded nearby, with photos.** They come from the area of the record, never from a model that looks at the picture. You can search for any other name, or name only the genus or family.
 - **Sends as you go.** With a connection, a name goes out when you move on to the next record, and you see what it changed. You can also keep names until you press Send.
-- **Works the same without signal.** Save 50, 100 or 200 records for a trip. Every decision is stored the moment you make it, and goes out later.
+- **Works the same without signal.** Save 50, 100 or 200 records for a trip. On mobile data or a slow connection, the app saves only the next few photos ahead, unless you choose otherwise. Every decision is stored the moment you make it, and goes out later.
 - **Never sends over a record that changed.** See the next section.
 - **Shows what became of your names.** Disagreements come first, because those are the ones to learn from.
 

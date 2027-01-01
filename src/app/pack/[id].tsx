@@ -165,7 +165,7 @@ export default function PackScreen() {
   ) : null;
 
   const look = shown && (
-    <Look observation={shown} at={turn} picture={visible} onTurn={(to) => setTurned({ uuid, to })} share={beside ? 0.8 : short || stack ? 0.32 : 0.4} />
+    <Look placed={!!(pack.filter.near || pack.filter.place)} observation={shown} at={turn} picture={visible} onTurn={(to) => setTurned({ uuid, to })} share={beside ? 0.8 : short || stack ? 0.32 : 0.4} />
   );
 
   return (
@@ -237,8 +237,8 @@ export default function PackScreen() {
 }
 
 /** One photo of the record in full, and where, when and by whom under it. No `picture` when this phone cannot show it now. */
-function Look({ observation: o, at, onTurn, picture, share }: {
-  observation: Observation; at: number; onTurn: (to: number) => void; picture: Picture | undefined; share: number;
+function Look({ observation: o, at, onTurn, picture, share, placed }: {
+  observation: Observation; at: number; onTurn: (to: number) => void; picture: Picture | undefined; share: number; placed: boolean;
 }) {
   const router = useRouter();
   const photo = o.photos[at];
@@ -258,7 +258,7 @@ function Look({ observation: o, at, onTurn, picture, share }: {
       )}
       <View style={styles.under}>
         <T as="small" tone="quiet" style={styles.credit}>
-          {placeAndDate(o)}. {o.obscured ? 'Exact place hidden. ' : ''}{photo ? credit(photo) : ''}
+          {placeAndDate(o)}. {o.obscured ? `Exact place hidden.${placed ? ' May lie outside your area.' : ''} ` : ''}{photo ? credit(photo) : ''}
         </T>
         {count > 1 ? (
           <Row>
