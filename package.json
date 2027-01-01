@@ -83,7 +83,8 @@
                 "babel-preset-expo"
               ]
             }
-          ]
+          ],
+          "\\.webp$": "jest-expo/src/preset/assetFileTransformer.js"
         }
       },
       {
