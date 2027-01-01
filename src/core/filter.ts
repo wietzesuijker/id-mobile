@@ -5,7 +5,7 @@ export const GROUPS = [
 export type Group = (typeof GROUPS)[number];
 
 export type PackFilter = {
-  group: Group | null;
+  group: Group | 'unnamed' | null;
   taxon: { id: number; label: string } | null;
   place: { id: number; label: string } | null;
   order: 'newest' | 'waited' | 'oldest' | 'random';
@@ -20,7 +20,7 @@ export const PACK_SIZES = [20, 50, 100] as const;
 const WAITED_MS = 7 * 24 * 60 * 60 * 1000;
 
 const scope = (f: PackFilter): Record<string, string> => ({
-  ...(f.taxon ? { taxon_id: String(f.taxon.id) } : f.group ? { iconic_taxa: f.group } : {}),
+  ...(f.taxon ? { taxon_id: String(f.taxon.id) } : f.group && f.group !== 'unnamed' ? { iconic_taxa: f.group } : {}),
   ...(f.place ? { place_id: String(f.place.id) } : {}),
 });
 
@@ -29,6 +29,8 @@ export function observationParams(f: PackFilter, signedIn: boolean): Record<stri
     ...scope(f),
     quality_grade: 'needs_id',
     photos: 'true',
+    // iNaturalist's own "unknown" group is mostly records that people have already called "Life".
+    ...(!f.taxon && f.group === 'unnamed' ? { identified: 'false' } : {}),
     order_by: f.order === 'random' ? 'random' : 'created_at',
     order: f.order === 'oldest' ? 'asc' : 'desc',
     ...(f.order === 'waited' ? { created_d2: new Date(Date.now() - WAITED_MS).toISOString() } : {}),

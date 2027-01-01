@@ -13,7 +13,8 @@ import { plainName } from '../ui/TaxonName';
 import { space, useTheme } from '../ui/theme';
 import { couldNot } from '../ui/words';
 
-const GROUP_NAMES: Record<(typeof GROUPS)[number], string> = {
+const GROUP_NAMES: Record<NonNullable<PackFilter['group']>, string> = {
+  unnamed: 'No name yet',
   Plantae: 'Plants', Aves: 'Birds', Insecta: 'Insects', Fungi: 'Fungi', Mammalia: 'Mammals', Reptilia: 'Reptiles',
   Amphibia: 'Amphibians', Actinopterygii: 'Ray-finned fishes', Arachnida: 'Arachnids', Mollusca: 'Molluscs',
 };
@@ -96,7 +97,7 @@ export default function NewPack() {
         {filter.taxon ? null : (
           <View style={styles.wrap} accessibilityRole="radiogroup">
             <Chip label="Everything" selected={!filter.group} onPress={() => change({ group: null })} />
-            {GROUPS.map((g) => (
+            {(['unnamed', ...GROUPS] as const).map((g) => (
               <Chip key={g} label={GROUP_NAMES[g]} selected={filter.group === g} onPress={() => change({ group: g })} />
             ))}
           </View>

@@ -38,6 +38,19 @@ test('one observation that cannot be read does not hide the others', async () =>
   expect(found.has(3)).toBe(false);
 });
 
+test('a pack of records without a name still gets the names of the place', async () => {
+  const { api, fetch } = answering(200, { total_results: 0, results: [] });
+  const filter = { ...pack.filter, group: 'unnamed' as const, place: { id: 7, label: 'Here' } };
+  await api.pack(filter, 20, false);
+  await api.checklist(filter);
+  const [records, names] = (fetch.mock.calls as unknown[][]).map((c) => new URL(String(c[0])).searchParams);
+  expect(records!.get('identified')).toBe('false');
+  expect(records!.has('iconic_taxa')).toBe(false);
+  expect(names!.has('identified')).toBe(false);
+  expect(names!.has('iconic_taxa')).toBe(false);
+  expect(names!.get('place_id')).toBe('7');
+});
+
 test('a pack can ask for records that have waited a week', async () => {
   const { api, fetch } = answering(200, { total_results: 0, results: [] });
   await api.pack({ ...pack.filter, order: 'waited' }, 20, false);
