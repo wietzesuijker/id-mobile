@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ApiError } from '../api/client';
 import type { Focus, PackFilter, PackKind } from '../core/filter';
+import type { Position } from '../core/types';
 import { here } from '../platform/here';
 import { useApp } from '../ui/app-state';
 import { useBegin } from '../ui/begin';
@@ -17,6 +18,9 @@ import { plainName } from '../ui/TaxonName';
 import { space, useTheme } from '../ui/theme';
 import { couldNot } from '../ui/words';
 
+const TRIPS = [null, 50, 100, 200];
+/** Twenty insect records took 10 MB with the photos of the species to compare. */
+const MB_EACH = 0.5;
 const ORDERS = { random: 'A mix', newest: 'Newest', waited: 'Waited a week', oldest: 'Oldest' } as const;
 const RECORDS: Record<Focus | 'all', { label: string; says: string }> = {
   finish: {
@@ -33,8 +37,8 @@ const RECORDS: Record<Focus | 'all', { label: string; says: string }> = {
 };
 
 type What = { group: GroupKey } | { taxon: Choice } | null;
-type Where = { kind: 'near'; at: NonNullable<PackFilter['near']> } | { kind: 'place'; place: Choice | null } | { kind: 'anywhere' };
-type Setup = { what: What; where: Where; records: Focus | 'all'; order: PackFilter['order'] };
+type Where = { kind: 'near' } | { kind: 'place'; place: Choice | null } | { kind: 'anywhere' };
+type Setup = { what: What; where: Where; records: Focus | 'all'; order: PackFilter['order']; trip?: number | null };
 
 const START: Setup = { what: null, where: { kind: 'anywhere' }, records: 'finish', order: 'random' };
 const SETTING = 'last-group';
@@ -44,12 +48,12 @@ const isGroup = (key: string | undefined): key is GroupKey => key !== undefined 
 /** Nothing that waits without any name can stop at a species, be threatened or be introduced. */
 const unnamed = (what: What) => what !== null && 'group' in what && what.group === 'unnamed';
 
-function filterOf({ what, where, records, order }: Setup): PackFilter {
+function filterOf({ what, where, records, order, trip }: Setup, near: Position | null, kind: PackKind): PackFilter {
   const group = what && 'group' in what && what.group !== 'any' ? what.group : null;
   return {
     group, taxon: what && 'taxon' in what ? what.taxon : null,
-    place: where.kind === 'place' ? where.place : null, near: where.kind === 'near' ? where.at : null,
-    order, focus: records === 'all' || unnamed(what) ? null : records,
+    place: where.kind === 'place' ? where.place : null, near,
+    order, focus: records === 'all' || unnamed(what) ? null : records, trip: kind === 'practice' ? null : trip,
   };
 }
 
@@ -83,25 +87,17 @@ function Form({ setup, change }: { setup: Setup; change: (part: Partial<Setup>) 
   const { width } = useWindowDimensions();
   const { store, api, online } = useApp();
   const beginFeed = useBegin();
-  const [busy, setBusy] = useState<PackKind | 'here' | null>(null);
+  const [busy, setBusy] = useState<PackKind | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const taxa = useFinder(async (q) =>
     (await api.searchTaxa(q)).map((t) => ({ id: t.id, label: plainName(t), detail: `${t.rank} ${t.name}` })));
   const places = useFinder((q) => api.searchPlaces(q));
-  const { what, where, records, order } = setup;
+  const { what, where, records, order, trip = null } = setup;
   const set = (part: Partial<Setup>) => { change(part); setProblem(null); };
 
   const column = Math.min(width, 640) - 2 * space.l;
   const across = column >= 500 ? 4 : 3;
   const tile = Math.floor((column - (across - 1) * space.m) / across);
-
-  const findHere = async () => {
-    setBusy('here');
-    const at = await here();
-    setBusy(null);
-    if (at) set({ where: { kind: 'near', at } });
-    else setProblem('This phone did not say where it is. Choose a place by name instead.');
-  };
 
   const begin = async (kind: PackKind) => {
     if (!what) return;
@@ -113,7 +109,12 @@ function Form({ setup, change }: { setup: Setup; change: (part: Partial<Setup>) 
     setBusy(kind);
     setProblem(null);
     try {
-      const id = await beginFeed(nameOf(what), filterOf(setup), kind);
+      const near = where.kind === 'near' ? await here() : null;
+      if (where.kind === 'near' && !near) {
+        setProblem('This phone did not say where it is. Choose a place by name instead.');
+        return;
+      }
+      const id = await beginFeed(nameOf(what), filterOf(setup, near, kind), kind);
       if (!id) {
         setProblem(kind === 'practice' ? 'Nobody has settled enough records of these there yet. Try a wider group or place.'
           : order === 'waited' ? 'Nothing there has waited a week for a name. Try “A mix”, or a wider group or place.'
@@ -176,11 +177,10 @@ function Form({ setup, change }: { setup: Setup; change: (part: Partial<Setup>) 
         </View>
         <Part title="Where">
           <View style={styles.wrap} accessibilityRole="radiogroup">
-            <Chip label="Near me" selected={where.kind === 'near'} onPress={() => void findHere()} />
+            <Chip label="Near me" selected={where.kind === 'near'} onPress={() => set({ where: { kind: 'near' } })} />
             <Chip label="Anywhere" selected={where.kind === 'anywhere'} onPress={() => set({ where: { kind: 'anywhere' } })} />
             <Chip label="A place" selected={where.kind === 'place'} onPress={() => set({ where: { kind: 'place', place: null } })} />
           </View>
-          {busy === 'here' ? <T as="small">Finding where you are.</T> : null}
           {where.kind === 'place' ? (
             <Finder label="Country, region or park" chosen={where.place} finder={places} onChoose={(place) => set({ where: { kind: 'place', place } })} />
           ) : null}
@@ -204,6 +204,17 @@ function Form({ setup, change }: { setup: Setup; change: (part: Partial<Setup>) 
           {order === 'newest' ? (
             <T as="small" tone="quiet">Other people often get to new records within a week. Send soon, or choose “Waited a week”.</T>
           ) : null}
+        </Part>
+        <Part title="How many">
+          <View style={styles.wrap} accessibilityRole="radiogroup">
+            {TRIPS.map((t) => (
+              <Chip key={t} label={t ? `${t} for a trip` : 'A few at a time'} selected={trip === t} onPress={() => set({ trip: t })} />
+            ))}
+          </View>
+          <T>
+            {trip ? `About ${trip * MB_EACH} MB, also on mobile data. Keep the app open until Home says they are all saved. Then you can name them without signal.`
+              : 'More come as you go, whenever you are connected.'}
+          </T>
         </Part>
       </Page>
     </>

@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { Pack } from '../db/packs';
+import { tripLacks } from '../sync/download';
 import { useApp } from './app-state';
 import { Trash2 } from './icons';
 import { Actions, Button, IconButton, T } from './primitives';
@@ -19,12 +20,14 @@ export function Feed({ pack, photos }: { pack: Pack; photos: string[] }) {
   const practice = pack.kind === 'practice';
   const busy = filling.has(pack.id);
   const left = pack.total - pack.decided;
-  const incomplete = pack.photosMissing > 0 || !pack.namesReady;
+  const { trip } = pack.filter;
+  const incomplete = pack.photosMissing > 0 || !pack.namesReady || tripLacks(pack) > 0 || (!!trip && pack.referencesMissing + pack.nearbyMissing > 0);
   const toCome = pack.photosMissing + pack.referencesMissing;
   const waiting = left === 0 ? 'All done' : `${left} ${practice ? 'to learn from' : 'to name'}`;
-  const status = busy && toCome > 0 ? `saving ${plural(toCome, 'photo')}`
+  const status = busy && tripLacks(pack) > 0 ? `saving ${pack.total} of ${trip}`
+    : busy && toCome > 0 ? `saving ${plural(toCome, 'photo')}`
     : busy && incomplete ? 'saving names'
-      : incomplete ? 'not all saved on this phone yet' : 'saved on this phone';
+      : incomplete ? 'not all saved on this phone yet' : trip ? 'all saved, works without signal' : 'saved on this phone';
   const open = () => (practice
     ? router.push({ pathname: '/round', params: { feed: pack.id } })
     : router.push({ pathname: '/pack/[id]', params: { id: pack.id } }));

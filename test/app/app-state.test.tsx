@@ -64,7 +64,7 @@ test('a screen whose data cannot be read says so, and can try again', async () =
 });
 
 describe('a feed that runs low', () => {
-  const low = { id: 'q', exhausted: false, total: 20, decided: 11, photosMissing: 0, referencesMissing: 0, nearbyMissing: 0, namesReady: true };
+  const low = { id: 'q', filter: {}, exhausted: false, total: 20, decided: 11, photosMissing: 0, referencesMissing: 0, nearbyMissing: 0, namesReady: true };
   const store = {
     subscribe: () => () => {}, packs: async () => [low as Pack], decisionFor: async () => null, decide: async () => true,
   } as unknown as Store;

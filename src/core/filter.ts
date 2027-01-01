@@ -18,6 +18,8 @@ export type PackFilter = {
   near?: Position | null;
   /** Missing for everything that waits. */
   focus?: Focus | null;
+  /** How many records to save at once, to name without signal. Missing for a feed that refills as it goes. */
+  trip?: number | null;
 };
 
 /**

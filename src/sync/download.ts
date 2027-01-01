@@ -24,8 +24,10 @@ export type PhotoFiles = {
 };
 export type FillOptions = { signedIn: boolean; cellular: boolean };
 
+/** How many records a trip still lacks. None for a feed that refills as it goes. */
+export const tripLacks = (p: Pack) => (p.exhausted || !p.filter.trip ? 0 : Math.max(0, p.filter.trip - p.total));
 /** Whether a feed should be given more records. */
-export const runsLow = (p: Pack) => !p.exhausted && p.total - p.decided < LOW;
+export const runsLow = (p: Pack) => (p.filter.trip ? tripLacks(p) > 0 : !p.exhausted && p.total - p.decided < LOW);
 /** Whether `fillPack` has anything to do for a pack. */
 export const wantsFill = (p: Pack) =>
   runsLow(p) || p.photosMissing + p.referencesMissing + p.nearbyMissing > 0 || !p.namesReady;
@@ -43,7 +45,7 @@ const filling = new Map<string, Promise<number>>();
 export const topUp = (store: Store, api: Api, packId: string, signedIn: boolean) => join(toppingUp, packId, async () => {
   const [pack] = await store.packs(packId);
   if (!pack || !runsLow(pack)) return 0;
-  const { found, ended } = await api.pack(pack.filter, BATCH, signedIn, pack.kind, await store.held(packId));
+  const { found, ended } = await api.pack(pack.filter, Math.min(BATCH, tripLacks(pack) || BATCH), signedIn, pack.kind, await store.held(packId));
   const added = await store.addRecords(packId, found);
   // A random draw that brings nothing new has little left to bring.
   const random = pack.kind === 'practice' || pack.filter.order === 'random';
@@ -73,7 +75,9 @@ export const fillPack = (store: Store, api: Api, files: PhotoFiles, packId: stri
 
 async function fill(store: Store, api: Api, files: PhotoFiles, packId: string, { signedIn, cellular }: FillOptions) {
   let failed = 0;
-  for (let batch = 0; batch < BATCHES; batch++) {
+  const [start] = await store.packs(packId);
+  const batches = BATCHES + (start ? Math.ceil(tripLacks(start) / BATCH) : 0);
+  for (let batch = 0; batch < batches; batch++) {
     const added = await topUp(store, api, packId, signedIn);
     failed = await complete(store, api, files, packId, cellular);
     const [pack] = await store.packs(packId);
@@ -117,7 +121,8 @@ async function complete(store: Store, api: Api, files: PhotoFiles, packId: strin
   const failed = new Map<string, WantedPhoto>();
   const key = (w: WantedPhoto) => `${w.photo.id} ${w.size}`;
   const photos = (size: KeptSize) => inTurn(size, async () => {
-    const missing = (await store.missingPhotos(packId, cellular ? CELLULAR_AHEAD : undefined))
+    // Whoever asked for a trip was told its size, and needs all of it before the signal is gone.
+    const missing = (await store.missingPhotos(packId, cellular && !pack.filter.trip ? CELLULAR_AHEAD : undefined))
       .filter((w) => w.size === size && !failed.has(key(w)));
     const worker = async () => {
       for (let next = missing.shift(); next; next = missing.shift()) {

@@ -420,3 +420,26 @@ test('a feed removed while its records are on their way ends its fill quietly', 
   expect(await fillPack(store, api, files, 'q', wifi)).toBe(0);
   expect(await store.packs()).toEqual([]);
 });
+
+test('a trip saves every record it was asked for with its photos, also on mobile data, and then stops', async () => {
+  const store = await memoryStore();
+  const server = fakeServer(many(90));
+  await store.addPack({ ...pack, filter: { ...pack.filter, trip: 50 } });
+  await fillPack(store, server.api, fakeFiles().files, 'q', { signedIn: false, cellular: true });
+  const [filled] = await store.packs();
+  expect(filled).toMatchObject({ total: 50, exhausted: false, photosMissing: 0, referencesMissing: 0, nearbyMissing: 0 });
+  expect(wantsFill(filled!)).toBe(false);
+  const asked = server.asked.pack.length;
+  for (const o of await store.observations('q')) await store.decide(o, { kind: 'pass' });
+  await fillPack(store, server.api, fakeFiles().files, 'q', wifi);
+  expect(server.asked.pack).toHaveLength(asked);
+});
+
+test('a trip with fewer records than it was asked for takes them all', async () => {
+  const store = await memoryStore();
+  await store.addPack({ ...pack, filter: { ...pack.filter, trip: 100 } });
+  await fillPack(store, fakeServer(many(63)).api, fakeFiles().files, 'q', wifi);
+  const [filled] = await store.packs();
+  expect(filled).toMatchObject({ total: 63, exhausted: true });
+  expect(wantsFill(filled!)).toBe(false);
+});
