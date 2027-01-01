@@ -30,6 +30,8 @@ export type Identification = {
   body: string | null;
 };
 
+export type Comment = { uuid: string; login: string; createdAt: string; body: string };
+
 export type Observation = {
   id: number;
   uuid: string;
@@ -44,6 +46,8 @@ export type Observation = {
   taxon: Taxon | null;
   photos: Photo[];
   identifications: Identification[];
+  /** Missing from packs downloaded by early builds. */
+  comments?: Comment[];
 };
 
 export type Decision =

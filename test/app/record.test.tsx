@@ -27,6 +27,7 @@ const photo = (id: number) => ({ id, template: `https://photos.test/${id}/{size}
 const disputed = observation(1, {
   photos: [photo(1), photo(2)],
   taxon: germanica, notes: 'German Yellowjacket, I think',
+  comments: [{ uuid: 'c', login: 'ann', createdAt: '2027-01-01T00:00:00Z', body: 'Vespula, see photo 2' }],
   identifications: [
     identification('first', vespula),
     identification('second', germanica, { body: 'Dots on the face' }),
@@ -47,6 +48,12 @@ test('a hidden name is neither shown nor read out', async () => {
   expect(screen.getByText('What is it?')).toBeTruthy();
   expect(screen.getByLabelText('Photo 1 of 2, organism to name')).toBeTruthy();
   expect(JSON.stringify(screen.toJSON())).not.toMatch(/yellowjacket|vespula|dots on the face/i);
+});
+
+test('a comment shows who wrote it', async () => {
+  await view(false);
+  expect(screen.getByText('Vespula, see photo 2')).toBeTruthy();
+  expect(screen.getByText(/^ann, /)).toBeTruthy();
 });
 
 test('the record reads out its name and opens to show who gave it', async () => {

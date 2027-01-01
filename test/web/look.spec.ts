@@ -33,6 +33,9 @@ for (const [setting, use] of Object.entries(SETTINGS))
       await page.goto('./new');
       await check(page, '3-new', setting);
       inat.observations[0]!.identifications.push(named('expert', hoverfly, 50, 'Look at the eyes'));
+      inat.observations[0]!.comments.push({
+        uuid: 'c', created_at: '2026-08-03T10:00:00Z', body: 'Photo 2 shows the face', user: { login: 'bo' },
+      });
       await downloadPack(page);
       await check(page, '4-home', setting);
       await openPack(page);

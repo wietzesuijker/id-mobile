@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ChecklistEntry, Observation, Photo, Taxon } from '../core/types';
+import type { ChecklistEntry, Comment, Observation, Photo, Taxon } from '../core/types';
 
 const rawTaxon = z.object({
   id: z.number(),
@@ -32,6 +32,15 @@ const photo = rawPhoto.transform(toPhoto);
 /** A photo without an open licence, or one that cannot be read, counts as no photo. */
 const licensedPhoto = rawPhoto.extend({ license_code: z.string() }).transform(toPhoto).nullish().catch(null);
 
+/** A comment that a moderator hid still arrives with its text. It is dropped, like one that cannot be read. */
+const comment = z
+  .object({
+    uuid: z.string(), created_at: z.string(), body: z.string().min(1), user: z.object({ login: z.string() }),
+    hidden: z.literal(false).nullish(),
+  })
+  .transform((c): Comment => ({ uuid: c.uuid, login: c.user.login, createdAt: c.created_at, body: c.body }))
+  .nullable().catch(null);
+
 export const observation = z
   .object({
     id: z.number(),
@@ -59,6 +68,7 @@ export const observation = z
         }),
       )
       .nullish(),
+    comments: z.array(comment).nullish(),
   })
   .transform((o): Observation => {
     // Observers can opt out of the community taxon; iNaturalist then compares IDs with the community's.
@@ -85,6 +95,8 @@ export const observation = z
         createdAt: i.created_at,
         body: i.body || null,
       }] : []),
+      comments: (o.comments ?? []).filter((c) => c !== null)
+        .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)),
     };
   });
 
@@ -131,5 +143,6 @@ export const FIELDS = {
     `(id:!t,uuid:!t,observed_on:!t,place_guess:!t,obscured:!t,description:!t,quality_grade:!t,` +
     `prefers_community_taxon:!t,user:(login:!t,prefers_community_taxa:!t),taxon:${TAXON},` +
     `community_taxon:${TAXON},photos:(id:!t,url:!t,attribution:!t),identifications:(uuid:!t,` +
-    `current:!t,disagreement:!t,created_at:!t,body:!t,user:(login:!t),taxon:${TAXON}))`,
+    `current:!t,disagreement:!t,created_at:!t,body:!t,user:(login:!t),taxon:${TAXON}),` +
+    `comments:(uuid:!t,hidden:!t,created_at:!t,body:!t,user:(login:!t)))`,
 };
