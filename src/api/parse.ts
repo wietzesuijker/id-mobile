@@ -113,7 +113,11 @@ export const checklistPage = results(
 export const placesPage = results(
   z.object({ place: z.object({ id: z.number(), display_name: z.string() }).nullish() }),
 );
-export const identified = z.object({ results: z.array(z.object({ id: z.number() })).min(1) });
+export const identified = z.object({ results: z.array(z.object({
+  id: z.number(),
+  uuid: z.guid().optional().catch(undefined),
+  taxon: z.object({ id: z.number() }).optional().catch(undefined),
+})).min(1) });
 export const mePage = results(z.object({ id: z.number(), login: z.string() }));
 
 const TAXON_FIELDS = 'id:!t,name:!t,rank:!t,rank_level:!t,preferred_common_name:!t,ancestor_ids:!t';

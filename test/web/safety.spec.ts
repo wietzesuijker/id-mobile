@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import initSqlJs from 'sql.js';
 import { MIGRATIONS } from '../../src/db/db';
 import { FIRST_VERSION } from '../core/fixtures';
-import { decide, downloadPack, fillStorage, hoverfly, named, openPack, signIn, test } from './inaturalist';
+import { decide, downloadPack, fillStorage, hoverfly, named, nameIt, openPack, signIn, test } from './inaturalist';
 
 /** The database as the browser keeps it. Open a page without the app first, or the next write may come in between. */
 async function saved(page: Page) {
@@ -175,6 +175,35 @@ test('the name on the send button is the account the names go out under', async 
   expect(posts).toEqual(['jwt-other']);
 });
 
+test('another account sees the name that was sent from this phone, and its own goes out beside it', async ({ page }) => {
+  await signIn(page);
+  await downloadPack(page);
+  await openPack(page);
+  await decide(page, 'agree');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await page.goto('./outbox');
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('outcome')).toContainText('1 sent');
+  await page.evaluate(() => sessionStorage.clear());
+  const posts: string[] = [];
+  await asOther(page, posts);
+  await page.goto('./settings');
+  await page.getByTestId('sign-in').click();
+  await expect(page.getByText('Signed in as other')).toBeVisible();
+  await page.goto('./');
+  await page.getByTestId('pack-Everything').click();
+  await page.getByLabel('Previous observation').click();
+  await expect(page.getByText('Sent to iNaturalist')).toBeVisible();
+  await page.getByRole('button', { name: /^On record/ }).click();
+  await expect(page.getByText(/^me, /)).toBeVisible();
+  await nameIt(page, 'vulgaris');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await page.goto('./outbox');
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('outcome')).toContainText('1 sent');
+  expect(posts).toEqual(['jwt-other']);
+});
+
 /** Gives one name and sends it, and the page reloads before iNaturalist answers. */
 async function cutOff(page: Page, inat: { beforeAccept: (() => Promise<unknown>) | null }) {
   await signIn(page);
@@ -203,7 +232,7 @@ test('a cut-off name taken back and given again is not posted twice', async ({ p
   await page.goto('./outbox');
   await expect(page.getByText('Your earlier choice may already be sent')).toBeVisible();
   await page.getByTestId('send').click();
-  await expect(page.getByTestId('outcome')).toContainText('an earlier try may still arrive');
+  await expect(page.getByTestId('outcome')).toContainText('an earlier one may still arrive');
   expect(posts.arrived).toBe(1);
 });
 
@@ -216,7 +245,7 @@ test('a cut-off name that was held and confirmed is not posted twice', async ({ 
   await expect(page.getByTestId('maybe-sent')).toContainText('does not remove it there');
   await page.getByTestId('confirm').click();
   await page.getByTestId('send').click();
-  await expect(page.getByTestId('outcome')).toContainText('an earlier try may still arrive');
+  await expect(page.getByTestId('outcome')).toContainText('an earlier one may still arrive');
   expect(posts.arrived).toBe(1);
 });
 

@@ -13,7 +13,7 @@ const READ_LASTS_MS = 60_000;
  */
 const CAN_STILL_LAND_MS = 120_000;
 
-/** `unsure` counts the names cut off so recently that they may yet arrive. */
+/** `unsure` counts the names that wait, because an earlier one for the same record may still arrive or show. */
 export type SyncResult = { sent: number; held: number; unsure: number; stopped: ApiErrorKind | 'unsaved' | null };
 
 class OldRead extends Error {}
@@ -56,11 +56,14 @@ async function run(store: Store, api: Api, me: string): Promise<SyncResult> {
         // v0.1.0 did not keep whose name was cut off.
         ? { action: 'hold', reason: 'unreadable' } : reconcile(decision, seen, now, me, cutOff && (cutOff.by || me));
       const canStillLand = cutOff !== null && Math.abs(readAt - cutOff.at) < CAN_STILL_LAND_MS;
+      // A read can lag behind the latest name sent from here. When it still lacks that name later, the name was deleted there.
+      const lags = now !== null && seen.sent !== undefined && Math.abs(readAt - seen.sent.at) < CAN_STILL_LAND_MS
+        && !now.identifications.some((i) => i.uuid === seen.sent!.uuid);
       // An earlier name can still arrive on top of this one, even when this one is already there.
-      const wait = canStillLand && decision.kind === 'identify' && outcome.action !== 'hold'
-        && (outcome.action !== 'done' || cutOff.at < record.decidedAt);
+      const wait = decision.kind === 'identify' && (lags || (canStillLand && outcome.action !== 'hold'
+        && (outcome.action !== 'done' || cutOff.at < record.decidedAt)));
       if (!(await store.claim(record, outcome.action === 'send' && !wait ? me : null))) continue;
-      if (outcome.action === 'hold') {
+      if (outcome.action === 'hold' && !wait) {
         await store.hold(uuid, outcome.reason, now, now !== null && !canStillLand);
         result.held++;
         continue;
@@ -70,14 +73,20 @@ async function run(store: Store, api: Api, me: string): Promise<SyncResult> {
         result.unsure++;
         continue;
       }
+      let mine = decision.kind === 'identify' ? now?.identifications.find((i) =>
+        i.current && i.login === me && i.taxon.id === decision.taxon.id) : undefined;
       if (outcome.action === 'send') {
         let posted = false;
         try {
-          await api.send(uuid, decision, () => {
+          const name = await api.send(uuid, decision, () => {
             // Android stops timers in the background, so the wait before this can last for hours.
             if (readIsOld()) throw new OldRead();
             posted = true;
           });
+          mine = name && decision.kind === 'identify' ? {
+            uuid: name, login: me, taxon: decision.taxon, current: true, disagreement: decision.disagreement ?? false,
+            createdAt: new Date().toISOString(), body: decision.body,
+          } : undefined;
         } catch (e) {
           if (e instanceof OldRead) {
             await store.markPending(uuid, false);
@@ -95,8 +104,9 @@ async function run(store: Store, api: Api, me: string): Promise<SyncResult> {
           throw e;
         }
       }
+      // Only this name is added. Any other since the download is still unseen, if they change their mind.
       // Passing a record says nothing about an earlier name for it.
-      await store.markSent(uuid, decision.kind === 'identify');
+      await store.markSent(uuid, mine ?? null, decision.kind === 'identify');
       result.sent++;
     }
   } catch (e) {

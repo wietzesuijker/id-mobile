@@ -57,6 +57,27 @@ test('an error answer is not kept as a photo', async ({ page, context }) => {
   await expect(page.getByText('Ready offline')).toBeVisible();
 });
 
+test('a name that was sent can be changed and sent again', async ({ page, inat }) => {
+  await signIn(page);
+  await downloadPack(page);
+  await openPack(page);
+  await decide(page, 'agree');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await page.goto('./outbox');
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('outcome')).toContainText('1 sent');
+  await page.goto('./');
+  await page.getByTestId('pack-Everything').click();
+  await page.getByLabel('Previous observation').click();
+  await expect(page.getByText('Sent to iNaturalist')).toBeVisible();
+  await nameIt(page, 'vulgaris');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await page.goto('./outbox');
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('outcome')).toContainText('1 sent');
+  expect(inat.identified.map((i) => i.taxon_id)).toEqual([4, 5]);
+});
+
 test('asks before sending a name the record has moved against', async ({ page, inat }) => {
   await signIn(page);
   await downloadPack(page);
@@ -120,6 +141,18 @@ test('hides the existing name until you give yours', async ({ page }) => {
 
   await page.goto('./settings');
   await expect(page.getByText(/Of 1 record you named before seeing the existing name, 0 matched it/)).toBeVisible();
+});
+
+test('a name given after the existing one was shown is not counted as given blind', async ({ page }) => {
+  await downloadPack(page, { blind: true });
+  await openPack(page);
+  await decide(page, 'pass');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await page.getByLabel('Previous observation').click();
+  await nameIt(page, 'vulgaris');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await page.goto('./settings');
+  await expect(page.getByText(/before seeing/)).toHaveCount(0);
 });
 
 test('undo brings back the observation', async ({ page }) => {
@@ -278,7 +311,7 @@ test('a change made while the name is on its way is refused out loud, and the pa
   await expect(page.getByTestId('refused')).toContainText('already on its way');
   await expect(page.getByText('1 of 4', { exact: true })).toBeVisible();
   accept();
-  await expect(page.getByText('You sent this')).toBeVisible();
+  await expect(page.getByText('Sent to iNaturalist')).toBeVisible();
   await expect(page.getByText('1 of 4', { exact: true })).toBeVisible();
   expect(inat.identified.map((i) => i.taxon_id)).toEqual([german.id]);
 });

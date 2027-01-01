@@ -27,10 +27,13 @@ function fakeServer(observations: Observation[]) {
       const land = () => {
         if (decision.kind === 'pass') return void reviewed.push(uuid);
         const o = records.get(uuid)!;
-        records.set(uuid, { ...o, identifications: [...o.identifications, identification('me', decision.taxon)] });
+        const mine = identification('me', decision.taxon);
+        records.set(uuid, { ...o, identifications: [
+          ...o.identifications.map((i) => i.login === 'me' ? { ...i, current: false } : i), mine] });
+        return mine.uuid;
       };
-      if (onSend) onSend(uuid, land);
-      else land();
+      if (onSend) return void onSend(uuid, land);
+      return land();
     },
   } as unknown as Api;
   return {
@@ -67,6 +70,36 @@ test('an ID that landed before the connection dropped is not posted twice', asyn
   server.failWith(null);
   expect(await sync(store, server.api, 'me')).toMatchObject({ sent: 3 });
   expect(server.mine()).toBe(3);
+});
+
+test('a name that was sent can be changed and sent again', async () => {
+  const { store, server } = await decided(1);
+  await sync(store, server.api, 'me');
+  const sent = (await store.decisionFor('obs-1'))!.observation;
+  expect(sent.identifications.filter((i) => i.current).map((i) => i.taxon.id)).toContain(germanica.id);
+  await store.decide(sent, identify(vulgaris));
+  expect(await sync(store, server.api, 'me')).toMatchObject({ sent: 1, held: 0 });
+  const names = server.records.get('obs-1')!.identifications.filter((i) => i.login === 'me' && i.current);
+  expect(names.map((i) => i.taxon.id)).toEqual([vulgaris.id]);
+});
+
+test('a sent name changed on the website since is still held', async () => {
+  const { store, server } = await decided(1);
+  await sync(store, server.api, 'me');
+  await server.api.send('obs-1', identify(vespula));
+  await store.decide((await store.decisionFor('obs-1'))!.observation, identify(vulgaris));
+  expect(await sync(store, server.api, 'me')).toMatchObject({ sent: 0, held: 1 });
+  expect((await store.decisionFor('obs-1'))!.reason).toBe('own-id-differs');
+});
+
+test('a name by someone else that arrived before the first send still holds a changed one', async () => {
+  const { store, server, observations: [o] } = await decided(1);
+  await store.decide(o!, identify(vespula));
+  server.records.set(o!.uuid, { ...o!, identifications: [...o!.identifications, identification('ann', germanica)] });
+  expect(await sync(store, server.api, 'me')).toMatchObject({ sent: 1, held: 0 });
+  await store.decide((await store.decisionFor(o!.uuid))!.observation, identify(vulgaris));
+  expect(await sync(store, server.api, 'me')).toMatchObject({ sent: 0, held: 1 });
+  expect((await store.decisionFor(o!.uuid))!.reason).toBe('contradicted');
 });
 
 test('a crash mid-send recovers without a duplicate', async () => {

@@ -1,10 +1,10 @@
 import type { Db, Statement } from './db';
 import { compare, type Agreement } from '../core/compare';
 import type { PackFilter } from '../core/filter';
-import { snapshot } from '../core/reconcile';
+import { snapshot, withName } from '../core/reconcile';
 import { searchable, searchWords } from '../core/search';
 import type {
-  ChecklistEntry, Decision, DecisionState, HoldReason, Observation, Photo, Seen, Taxon,
+  ChecklistEntry, Decision, DecisionState, HoldReason, Identification, Observation, Photo, Seen, Taxon,
 } from '../core/types';
 
 export type Pack = {
@@ -284,7 +284,8 @@ export function createStore(db: Db, now: () => number = Date.now) {
     decide: (observation: Observation, decision: Decision) =>
       write([
         `INSERT INTO decision (observation_uuid, json, seen, state, decided_at) VALUES (?, ?, ?, 'pending', ?)
-         ON CONFLICT (observation_uuid) DO UPDATE SET json = excluded.json, seen = excluded.seen,
+         ON CONFLICT (observation_uuid) DO UPDATE SET json = excluded.json,
+           seen = json_patch(excluded.seen, json_object('sent', seen -> '$.sent')),
            state = 'pending', reason = NULL, detail = NULL, sent_at = NULL, decided_at = excluded.decided_at
          WHERE state != 'sending'`,
         [observation.uuid, JSON.stringify(decision), JSON.stringify(snapshot(observation)), now()],
@@ -332,12 +333,24 @@ export function createStore(db: Db, now: () => number = Date.now) {
         ...(cutOff ? [[CUT_OFF, [now(), uuid]] satisfies Statement] : []),
         [`UPDATE decision SET state = 'pending' WHERE observation_uuid = ?`, [uuid]],
       ),
-    /** `settled` means that no earlier name of theirs can still arrive unseen. */
-    markSent: (uuid: string, settled: boolean) =>
-      write(
-        [`UPDATE decision SET state = 'sent', sent_at = ? WHERE observation_uuid = ?`, [now(), uuid]],
+    /**
+     * `mine` is the name that is now on iNaturalist. It is kept with the record, so that they can change it later.
+     * `settled` means that no earlier name of theirs can still arrive unseen.
+     */
+    async markSent(uuid: string, mine: Identification | null, settled: boolean) {
+      // Read again, because another pack can have brought a newer copy during the send.
+      const stored = mine && (await this.observation(uuid));
+      const named = mine && stored && withName(stored, mine);
+      return write(
+        [`UPDATE decision SET state = 'sent', sent_at = ?, seen = json_patch(seen, ?) WHERE observation_uuid = ?`,
+          [now(), JSON.stringify({ sent: mine ? { uuid: mine.uuid, at: now() } : undefined }), uuid]],
+        ...(named ? [[
+          `UPDATE observation SET json = json_set(json, '$.identifications', json(?), '$.taxon', json(?)) WHERE uuid = ?`,
+          [JSON.stringify(named.identifications), JSON.stringify(named.taxon), uuid],
+        ] satisfies Statement] : []),
         ...(settled ? [settle(uuid)] : []),
-      ),
+      );
+    },
     hold: (
       uuid: string, reason: HoldReason, live: Observation | null, settled: boolean, detail: string | null = null,
     ) =>
