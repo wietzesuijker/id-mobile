@@ -36,6 +36,8 @@ export async function signIn(): Promise<boolean> {
   return true;
 }
 
+export const isSignedIn = async () => (await secrets.get('access-token')) !== null;
+
 export async function signOut() {
   cached = null;
   await secrets.remove('access-token');

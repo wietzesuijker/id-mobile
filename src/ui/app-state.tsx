@@ -90,6 +90,12 @@ export function AppProvider({ store, initialLogin, children }: {
     );
   }, [store, onWifi, fill]);
 
+  const leave = async () => {
+    await signOut();
+    await store.saveSetting('login', '');
+    setLogin(null);
+  };
+
   const value: AppState = {
     store, api, online, login, filling, fill, sending, lastSend, last,
     async signIn() {
@@ -98,18 +104,16 @@ export function AppProvider({ store, initialLogin, children }: {
       await store.saveSetting('login', me.login);
       setLogin(me.login);
     },
-    async signOut() {
-      await signOut();
-      await store.saveSetting('login', '');
-      setLogin(null);
-    },
+    signOut: leave,
     remove: (packId) => removePack(store, photoFiles, packId),
     async send() {
       if (sendLock.current || !login) return;
       sendLock.current = true;
       setSending(true);
       try {
-        setLastSend(await sync(store, api, login));
+        const result = await sync(store, api, login);
+        setLastSend(result);
+        if (result.stopped === 'auth') await leave();
         setLast(null);
       } finally {
         sendLock.current = false;

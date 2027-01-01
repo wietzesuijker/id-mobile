@@ -24,7 +24,7 @@ export class ApiError extends Error {
 }
 
 const kindOf = (status: number): ApiErrorKind =>
-  status === 401 || status === 403 ? 'auth' : status === 429 || status >= 500 ? 'busy' : 'rejected';
+  status === 401 ? 'auth' : status === 429 || status >= 500 ? 'busy' : 'rejected';
 
 type Options = {
   fetch?: typeof fetch;
