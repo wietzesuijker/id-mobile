@@ -1,0 +1,85 @@
+import {
+  AtkinsonHyperlegibleNext_400Regular, AtkinsonHyperlegibleNext_400Regular_Italic,
+  AtkinsonHyperlegibleNext_600SemiBold, AtkinsonHyperlegibleNext_700Bold, useFonts,
+} from '@expo-google-fonts/atkinson-hyperlegible-next';
+import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { maybeCompleteAuthSession } from 'expo-web-browser';
+import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { openAppDb } from '../db/open';
+import { createStore, type Store } from '../db/store';
+import { start } from '../platform/start';
+import { AppProvider } from '../ui/app-state';
+import { Empty } from '../ui/primitives';
+import { font, space, useTheme } from '../ui/theme';
+
+maybeCompleteAuthSession();
+start();
+void SplashScreen.preventAutoHideAsync();
+
+/** Opening any address directly still gives a way back to the packs. */
+export const unstable_settings = { initialRouteName: 'index' };
+
+type Boot = { store: Store; login: string | null } | { error: string } | null;
+
+export default function Layout() {
+  const theme = useTheme();
+  const [boot, setBoot] = useState<Boot>(null);
+  const [fontsLoaded, fontError] = useFonts({
+    AtkinsonHyperlegibleNext_400Regular, AtkinsonHyperlegibleNext_400Regular_Italic,
+    AtkinsonHyperlegibleNext_600SemiBold, AtkinsonHyperlegibleNext_700Bold,
+  });
+
+  useEffect(() => {
+    (async () => {
+      const store = createStore(await openAppDb());
+      setBoot({ store, login: (await store.setting('login')) || null });
+    })().catch((e: unknown) => setBoot({ error: e instanceof Error ? e.message : String(e) }));
+  }, []);
+
+  const ready = boot !== null && (fontsLoaded || fontError !== null);
+  useEffect(() => {
+    if (ready) void SplashScreen.hideAsync();
+  }, [ready]);
+  if (!ready) return null;
+
+  if ('error' in boot)
+    return (
+      <View style={[styles.error, { backgroundColor: theme.page }]}>
+        <Empty title="Your data could not be opened">{boot.error}</Empty>
+      </View>
+    );
+
+  return (
+    <GestureHandlerRootView style={styles.fill}>
+      <AppProvider store={boot.store} initialLogin={boot.login}>
+        <StatusBar style="auto" />
+        <Stack
+          screenOptions={{
+            headerStyle: { backgroundColor: theme.page },
+            headerTintColor: theme.ink,
+            headerTitleStyle: { fontFamily: font.semibold, fontSize: 18 },
+            headerShadowVisible: false,
+            contentStyle: { backgroundColor: theme.page },
+          }}
+        >
+          <Stack.Screen name="index" options={{ title: 'ID Mobile' }} />
+          <Stack.Screen name="new" options={{ title: 'New pack' }} />
+          <Stack.Screen name="pack/[id]" options={{ title: '' }} />
+          <Stack.Screen name="name/[uuid]" options={{ title: 'Name it', presentation: 'modal' }} />
+          <Stack.Screen name="review/[uuid]" options={{ title: 'Review' }} />
+          <Stack.Screen name="outbox" options={{ title: 'Outbox' }} />
+          <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+        </Stack>
+      </AppProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  error: { flex: 1, justifyContent: 'center', padding: space.xl },
+});

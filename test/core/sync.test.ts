@@ -1,0 +1,125 @@
+import { ApiError, type Api } from '../../src/api/client';
+import { createPack, fillPack, removePack } from '../../src/sync/download';
+import { sync } from '../../src/sync/sync';
+import type { Decision, Observation } from '../../src/core/types';
+import {
+  germanica, identification, identify, insects, memoryStore, observation, pack, vespidae, vespula, vulgaris,
+} from './helpers';
+
+/** Behaves like iNaturalist for the calls the app makes, and can fail on cue. */
+function fakeServer(observations: Observation[]) {
+  const records = new Map(observations.map((o) => [o.uuid, o]));
+  const reviewed: string[] = [];
+  let onSend: ((uuid: string, land: () => void) => void) | null = null;
+  const api = {
+    pack: async () => [...records.values()],
+    observations: async (ids: number[]) => [...records.values()].filter((o) => ids.includes(o.id)),
+    checklist: async () => [{ taxon: germanica, count: 9 }],
+    taxa: async (ids: number[]) => [insects, vespidae, vespula].filter((t) => ids.includes(t.id)),
+    send: async (uuid: string, decision: Decision) => {
+      const land = () => {
+        if (decision.kind === 'pass') return void reviewed.push(uuid);
+        const o = records.get(uuid)!;
+        records.set(uuid, { ...o, identifications: [...o.identifications, identification('me', decision.taxon)] });
+      };
+      if (onSend) onSend(uuid, land);
+      else land();
+    },
+  } as unknown as Api;
+  return {
+    api, records, reviewed,
+    failWith: (f: typeof onSend) => (onSend = f),
+    mine: () => [...records.values()].flatMap((o) => o.identifications).filter((i) => i.login === 'me').length,
+  };
+}
+
+async function decided(count: number) {
+  const observations = Array.from({ length: count }, (_, i) => observation(i + 1));
+  const store = await memoryStore();
+  const server = fakeServer(observations);
+  await store.addPack(pack, observations);
+  for (const o of observations) await store.decide(o, identify(germanica));
+  return { store, server, observations };
+}
+const states = async (store: Awaited<ReturnType<typeof memoryStore>>) =>
+  (await store.decisions()).map((d) => d.state).sort();
+
+test('sends every batch once, and a second sync sends nothing', async () => {
+  const { store, server } = await decided(23);
+  expect(await sync(store, server.api, 'me')).toEqual({ sent: 23, held: 0, stopped: null });
+  expect(await sync(store, server.api, 'me')).toEqual({ sent: 0, held: 0, stopped: null });
+  expect(server.mine()).toBe(23);
+});
+
+test('an ID that landed before the connection dropped is not posted twice', async () => {
+  const { store, server } = await decided(3);
+  server.failWith((_, land) => { land(); throw new ApiError('offline', 'timeout'); });
+  expect(await sync(store, server.api, 'me')).toEqual({ sent: 0, held: 0, stopped: 'offline' });
+  expect(await states(store)).toEqual(['pending', 'pending', 'pending']);
+  server.failWith(null);
+  expect(await sync(store, server.api, 'me')).toMatchObject({ sent: 3 });
+  expect(server.mine()).toBe(3);
+});
+
+test('a crash mid-send recovers without a duplicate', async () => {
+  const { store, server } = await decided(1);
+  await server.api.send('obs-1', identify(germanica));
+  await store.markSending('obs-1');
+  expect(await sync(store, server.api, 'me')).toMatchObject({ sent: 1 });
+  expect(server.mine()).toBe(1);
+});
+
+test('a rival name holds one decision, shows the new record, and sends once confirmed', async () => {
+  const { store, server, observations } = await decided(2);
+  const rival = { ...observations[0]!, identifications: [identification('ann', vulgaris)] };
+  server.records.set('obs-1', rival);
+  expect(await sync(store, server.api, 'me')).toEqual({ sent: 1, held: 1, stopped: null });
+  const held = (await store.decisionFor('obs-1'))!;
+  expect(held).toMatchObject({ state: 'held', reason: 'contradicted', observation: rival });
+
+  await store.decide(held.observation, held.decision);
+  expect(await sync(store, server.api, 'me')).toMatchObject({ sent: 1 });
+});
+
+test('a refusal from the server holds that one and carries on', async () => {
+  const { store, server } = await decided(2);
+  server.failWith((uuid, land) => {
+    if (uuid === 'obs-1') throw new ApiError('rejected', 'Taxon is inactive', 422);
+    land();
+  });
+  expect(await sync(store, server.api, 'me')).toEqual({ sent: 1, held: 1, stopped: null });
+  expect(await store.decisionFor('obs-1')).toMatchObject({ reason: 'rejected', detail: 'Taxon is inactive' });
+});
+
+test('an undo made while syncing is respected', async () => {
+  const { store, server } = await decided(2);
+  server.failWith((uuid, land) => { land(); if (uuid === 'obs-1') void store.undo('obs-2'); });
+  expect(await sync(store, server.api, 'me')).toMatchObject({ sent: 1 });
+  expect(server.mine()).toBe(1);
+});
+
+test('a download resumes where it stopped, and deleting the pack deletes its files', async () => {
+  const store = await memoryStore();
+  const server = fakeServer([observation(1), observation(2), observation(3)]);
+  const saved: string[] = [];
+  const removed: string[] = [];
+  let broken = true;
+  const files = {
+    save: async (p: { id: number }) => {
+      if (broken && p.id === 20) throw new Error('network');
+      saved.push(String(p.id));
+      return { uri: `file://${p.id}`, bytes: 100 };
+    },
+    remove: async (uri: string) => void removed.push(uri),
+  };
+  await createPack(store, server.api, { ...pack, size: 20 }, false);
+  expect(await fillPack(store, server.api, files, 'q')).toBe(1);
+  expect(await store.packs()).toMatchObject([{ photosMissing: 1, namesReady: true }]);
+  expect((await store.searchTaxa('vespidae', 'q')).length).toBe(1);
+  broken = false;
+  expect(await fillPack(store, server.api, files, 'q')).toBe(0);
+  expect(saved.sort()).toEqual(['10', '20', '30']);
+  await removePack(store, files, 'q');
+  expect(removed.sort()).toEqual(['file://10', 'file://20', 'file://30']);
+  expect(await store.photoBytes()).toBe(0);
+});

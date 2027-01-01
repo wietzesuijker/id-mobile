@@ -1,0 +1,143 @@
+import type { z } from 'zod';
+import {
+  checklistPage, FIELDS, mePage, observationsPage, placesPage, taxaPage,
+} from './parse';
+import { checklistParams, observationParams, type PackFilter } from '../core/filter';
+import type { Decision } from '../core/types';
+
+const BASE = 'https://api.inaturalist.org/v2';
+const TIMEOUT_MS = 20_000;
+/** iNaturalist asks clients to stay near 60 requests a minute. */
+const MIN_GAP_MS = 1_000;
+
+export type ApiErrorKind = 'offline' | 'auth' | 'busy' | 'rejected' | 'unreadable';
+
+export class ApiError extends Error {
+  constructor(
+    readonly kind: ApiErrorKind,
+    message: string,
+    readonly status = 0,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+const kindOf = (status: number): ApiErrorKind =>
+  status === 401 || status === 403 ? 'auth' : status === 429 || status >= 500 ? 'busy' : 'rejected';
+
+type Options = {
+  fetch?: typeof fetch;
+  token?: () => Promise<string | null>;
+  gapMs?: number;
+};
+
+export type Api = ReturnType<typeof createApi>;
+
+export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }: Options = {}) {
+  let slot = Promise.resolve();
+  const takeSlot = () => {
+    const mine = slot;
+    slot = mine.then(() => new Promise((r) => setTimeout(r, gapMs)));
+    return mine;
+  };
+
+  async function call(method: 'GET' | 'POST', path: string, body?: unknown): Promise<unknown> {
+    await takeSlot();
+    const jwt = await token?.();
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
+    try {
+      const res = await doFetch(BASE + path, {
+        method,
+        signal: abort.signal,
+        headers: {
+          Accept: 'application/json',
+          ...(body ? { 'Content-Type': 'application/json' } : {}),
+          ...(jwt ? { Authorization: jwt } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const text = await res.text();
+      if (!res.ok) throw new ApiError(kindOf(res.status), text.slice(0, 300), res.status);
+      return text ? JSON.parse(text) : null;
+    } catch (e) {
+      if (e instanceof ApiError) throw e;
+      if (e instanceof SyntaxError) throw new ApiError('unreadable', e.message);
+      throw new ApiError('offline', e instanceof Error ? e.message : String(e));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function get<T extends z.ZodType>(
+    schema: T, path: string, params: Record<string, string>,
+  ): Promise<z.output<T>> {
+    const query = new URLSearchParams(params).toString();
+    const parsed = schema.safeParse(await call('GET', `${path}?${query}`));
+    if (!parsed.success) throw new ApiError('unreadable', parsed.error.message);
+    return parsed.data;
+  }
+
+  return {
+    async pack(filter: PackFilter, size: number, signedIn: boolean) {
+      const page = await get(observationsPage, '/observations', {
+        ...observationParams(filter, signedIn), per_page: String(size), fields: FIELDS.observation,
+      });
+      return page.results;
+    },
+    async observations(ids: number[]) {
+      const page = await get(observationsPage, '/observations', {
+        id: ids.join(','), per_page: String(ids.length), fields: FIELDS.observation,
+      });
+      return page.results;
+    },
+    async checklist(filter: PackFilter) {
+      const page = await get(checklistPage, '/observations/species_counts', {
+        ...checklistParams(filter), per_page: '500', fields: FIELDS.checklist,
+      });
+      return page.results;
+    },
+    async taxa(ids: number[]) {
+      const page = await get(taxaPage, '/taxa', {
+        id: ids.join(','), per_page: String(ids.length), fields: FIELDS.taxon,
+      });
+      return page.results;
+    },
+    async searchTaxa(q: string) {
+      const page = await get(taxaPage, '/taxa/autocomplete', {
+        q, per_page: '20', fields: FIELDS.taxon,
+      });
+      return page.results;
+    },
+    async searchPlaces(q: string) {
+      const page = await get(placesPage, '/search', {
+        q, sources: 'places', per_page: '10', fields: FIELDS.place,
+      });
+      return page.results.flatMap((r) =>
+        r.place ? [{ id: r.place.id, label: r.place.display_name }] : [],
+      );
+    },
+    async me() {
+      const page = await get(mePage, '/users/me', { fields: FIELDS.me });
+      const user = page.results[0];
+      if (!user) throw new ApiError('auth', 'No user for this sign-in');
+      return user;
+    },
+    async send(observationUuid: string, decision: Decision) {
+      if (decision.kind === 'pass') {
+        await call('POST', `/observations/${observationUuid}/review`);
+        return;
+      }
+      await call('POST', '/identifications', {
+        fields: { id: true },
+        identification: {
+          observation_id: observationUuid,
+          taxon_id: decision.taxon.id,
+          ...(decision.disagreement === null ? {} : { disagreement: decision.disagreement }),
+          ...(decision.body ? { body: decision.body } : {}),
+        },
+      });
+    },
+  };
+}

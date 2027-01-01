@@ -1,0 +1,56 @@
+import type { ApiErrorKind } from '../api/client';
+import type { HoldReason } from '../core/types';
+
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export const people = (n: number) => (n === 0 ? 'No names yet' : `Named by ${plural(n, 'person', 'people')}`);
+
+export const day = (iso: string) =>
+  new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString(undefined, {
+    year: 'numeric', month: 'short', day: 'numeric',
+  });
+
+export const megabytes = (bytes: number) =>
+  bytes < 1_000_000 ? 'under 1 MB' : `${Math.round(bytes / 1_000_000)} MB`;
+
+export const HELD: Record<HoldReason, { title: string; text: string }> = {
+  gone: {
+    title: 'No longer on iNaturalist',
+    text: 'The observer deleted this observation or made it private, so there is nothing to send your name to.',
+  },
+  'photos-changed': {
+    title: 'The photos changed',
+    text: 'The observer added, removed or replaced a photo after you downloaded this. Look again before you send.',
+  },
+  'own-id-differs': {
+    title: 'You named it differently elsewhere',
+    text: 'Your account already has another name on this observation. Sending this one replaces it.',
+  },
+  contradicted: {
+    title: 'Someone named it something else',
+    text: 'A name you had not seen was added while you were offline, and it does not fit with yours.',
+  },
+  refined: {
+    title: 'It now has a finer name',
+    text: 'The record moved past the name you gave. iNaturalist needs to know whether you think the finer name is wrong.',
+  },
+  rejected: {
+    title: 'iNaturalist did not accept it',
+    text: 'The name may have been retired, or the observer may not accept names from your account.',
+  },
+};
+
+export const STOPPED: Record<ApiErrorKind, string> = {
+  offline: 'The connection dropped. Everything unsent is still here.',
+  auth: 'iNaturalist asked you to sign in again. Everything unsent is still here.',
+  busy: 'iNaturalist is busy. Everything unsent is still here. Try again in a few minutes.',
+  rejected: 'iNaturalist refused the request. Everything unsent is still here.',
+  unreadable: 'iNaturalist sent something this version cannot read. Everything unsent is still here.',
+};
+
+export const couldNot: Record<ApiErrorKind, string> = {
+  offline: 'You are offline. Connect to download a pack.',
+  auth: 'Your sign-in has expired. Sign in again under Settings.',
+  busy: 'iNaturalist is busy. Try again in a few minutes.',
+  rejected: 'iNaturalist did not accept this search. Try a different group or place.',
+  unreadable: 'iNaturalist sent something this version cannot read.',
+};

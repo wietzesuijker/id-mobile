@@ -1,0 +1,103 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { openDb } from '../../src/db/db';
+import { createStore } from '../../src/db/store';
+import {
+  connection, germanica, identify, insects, memoryStore, observation, pack, vespidae, vespula, vulgaris,
+} from './helpers';
+
+test('everything survives closing and reopening the file', async () => {
+  const path = join(mkdtempSync(join(tmpdir(), 'idm-')), 'app.db');
+  const first = new DatabaseSync(path);
+  const store = createStore(await openDb(connection(first)));
+  await store.addPack(pack, [observation(1), observation(2)]);
+  await store.decide(observation(2), identify(germanica));
+  first.close();
+
+  const again = createStore(await openDb(connection(new DatabaseSync(path))));
+  expect(await again.packs()).toMatchObject([{ id: 'q', total: 2, decided: 1, photosMissing: 2 }]);
+  expect(await again.pending()).toMatchObject([{ decision: { taxon: { id: 4 } }, state: 'pending' }]);
+});
+
+test('data from a newer version is refused, not damaged', async () => {
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec('PRAGMA user_version = 99');
+  await expect(openDb(connection(sqlite))).rejects.toThrow('newer version');
+});
+
+test('a failing statement undoes the ones before it', async () => {
+  const db = await openDb(connection());
+  await expect(
+    db.write([`INSERT INTO setting VALUES ('a', '1')`], ['INSERT INTO nowhere VALUES (1)']),
+  ).rejects.toThrow();
+  expect(await db.all('SELECT * FROM setting')).toEqual([]);
+  await db.write([`INSERT INTO setting VALUES ('b', '2')`]);
+  expect(await db.all('SELECT key FROM setting')).toEqual([{ key: 'b' }]);
+});
+
+test('offline name search matches word starts in either name, ignoring accents, commonest first', async () => {
+  const store = await memoryStore();
+  await store.addPack(pack, [observation(1)]);
+  const accented = { ...vulgaris, common: 'Guêpe commune' };
+  await store.saveChecklist('q', [{ taxon: germanica, count: 5 }, { taxon: accented, count: 50 }]);
+  await store.saveTaxa([vespula, vespidae, insects]);
+  const names = async (q: string) => (await store.searchTaxa(q, 'q')).map((t) => t.name);
+  expect(await names('vespula')).toEqual(['Vespula vulgaris', 'Vespula germanica', 'Vespula']);
+  expect(await names('yellow germ')).toEqual(['Vespula germanica']);
+  expect(await names('guepe')).toEqual(['Vespula vulgaris']);
+  expect(await names('espula')).toEqual([]);
+  expect(await names('  %_ ')).toEqual([]);
+});
+
+test('names still to fetch are the ancestors nobody has yet', async () => {
+  const store = await memoryStore();
+  await store.addPack(pack, [observation(1)]);
+  await store.saveChecklist('q', [{ taxon: germanica, count: 5 }]);
+  expect((await store.unknownAncestors('q')).sort()).toEqual([1, 2, 3]);
+  await store.saveTaxa([insects, vespidae, vespula]);
+  expect(await store.unknownAncestors('q')).toEqual([]);
+});
+
+test('a decision can be changed and undone until it is being sent', async () => {
+  const store = await memoryStore();
+  const o = observation(1);
+  await store.addPack(pack, [o]);
+  await store.decide(o, identify(germanica));
+  await store.decide(o, identify(vulgaris));
+  expect((await store.pending()).map((d) => d.decision)).toEqual([identify(vulgaris)]);
+
+  await store.markSending(o.uuid);
+  await store.decide(o, identify(germanica));
+  await store.undo(o.uuid);
+  expect(await store.decisionFor(o.uuid)).toMatchObject({ state: 'sending', decision: identify(vulgaris) });
+
+  await store.recover();
+  await store.undo(o.uuid);
+  expect(await store.decisionFor(o.uuid)).toBeNull();
+});
+
+test('deleting a pack keeps unsent work and anything another pack uses', async () => {
+  const store = await memoryStore();
+  const [a, b, c, d] = [observation(1), observation(2), observation(3), observation(4)];
+  await store.addPack(pack, [a, b, c, d]);
+  await store.addPack({ ...pack, id: 'other' }, [b]);
+  for (const o of [a, b, c, d]) await store.savePhoto(o.photos[0]!.id, `file://${o.id}`, 1);
+  await store.decide(c, identify(germanica));
+  await store.decide(d, identify(germanica));
+  await store.markSent(d.uuid);
+
+  const orphans = await store.removePack('q');
+  expect(orphans.map((p) => p.id).sort()).toEqual([10, 40]);
+  expect((await store.pending()).map((p) => p.observation.uuid)).toEqual([c.uuid]);
+  expect((await store.observations('other')).map((o) => o.uuid)).toEqual([b.uuid]);
+});
+
+test('the first blind name stands', async () => {
+  const store = await memoryStore();
+  const o = observation(1);
+  await store.addPack({ ...pack, blind: true }, [o]);
+  expect(await store.pickBlind(o, germanica)).toMatchObject({ agreement: 'finer' });
+  expect(await store.pickBlind(o, vespula)).toMatchObject({ pick: germanica, agreement: 'finer' });
+});

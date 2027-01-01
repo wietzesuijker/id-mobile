@@ -1,0 +1,194 @@
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Globe } from '../../ui/icons';
+import { useCallback, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ApiError } from '../../api/client';
+import type { Agreement } from '../../core/compare';
+import { needsDisagreementAnswer } from '../../core/reconcile';
+import type { Taxon } from '../../core/types';
+import type { Store } from '../../db/store';
+import { useApp, useLive } from '../../ui/app-state';
+import { Page } from '../../ui/Page';
+import { Button, Card, T } from '../../ui/primitives';
+import { plainName, TaxonName } from '../../ui/TaxonName';
+import { font, radius, space, TOUCH, useTheme } from '../../ui/theme';
+import { couldNot } from '../../ui/words';
+
+type Step = { at: 'search' } | { at: 'reveal'; taxon: Taxon; agreement: Agreement } | { at: 'coarser'; taxon: Taxon };
+
+const REVEAL: Record<Agreement, string> = {
+  same: 'The same name is already there.',
+  finer: 'Yours is more exact than the name on record.',
+  coarser: 'The name on record is more exact than yours.',
+  different: 'The name on record is something else.',
+};
+
+/** Search for a name, answer whatever iNaturalist needs to know about it, save, go back. */
+export default function NameScreen() {
+  const { uuid, pack, pick } = useLocalSearchParams<{ uuid: string; pack?: string; pick?: string }>();
+  const router = useRouter();
+  const { store, decide } = useApp();
+  const load = useCallback(async (s: Store) => {
+    const [observation, blindPick, packs, preset] = await Promise.all([
+      s.observation(uuid), s.blindPick(uuid), s.packs(), pick ? s.decisionFor(uuid) : null,
+    ]);
+    return {
+      observation,
+      blind: !blindPick && packs.some((p) => p.id === pack && p.blind),
+      preset: preset?.decision.kind === 'identify' ? preset.decision : null,
+    };
+  }, [uuid, pack, pick]);
+  const data = useLive(load);
+  const [step, setStep] = useState<Step | null>(null);
+  const [body, setBody] = useState('');
+
+  if (!data?.observation) return null;
+  const { observation, blind, preset } = data;
+  const now: Step = step ?? (preset ? { at: 'coarser', taxon: preset.taxon } : { at: 'search' });
+
+  const save = async (taxon: Taxon, disagreement: boolean | null) => {
+    await decide(observation, {
+      kind: 'identify', taxon, disagreement, body: body.trim() || preset?.body || null,
+    });
+    router.back();
+  };
+  const settle = (taxon: Taxon) =>
+    needsDisagreementAnswer(taxon, observation.taxon) ? setStep({ at: 'coarser', taxon }) : save(taxon, null);
+  const choose = async (taxon: Taxon) => {
+    await store.saveTaxa([taxon]);
+    if (!blind) return settle(taxon);
+    const { agreement } = await store.pickBlind(observation, taxon);
+    if (agreement === null) return settle(taxon);
+    setStep({ at: 'reveal', taxon, agreement });
+  };
+
+  if (now.at === 'search')
+    return <Search packId={pack ?? null} body={body} onBody={setBody} onChoose={(t) => void choose(t)} />;
+
+  const existing = observation.taxon!;
+  const pair = (
+    <View style={styles.pair}>
+      <Card tone="tint"><T as="small">Yours</T><TaxonName taxon={now.taxon} large /></Card>
+      <Card><T as="small" tone="quiet">On record</T><TaxonName taxon={existing} large /></Card>
+    </View>
+  );
+  const another = <Button kind="plain" label="Choose another name" onPress={() => setStep({ at: 'search' })} />;
+
+  if (now.at === 'reveal' && now.agreement !== 'coarser')
+    return (
+      <Page
+        bar={<><Button label={`Keep ${plainName(now.taxon)}`} testID="keep" onPress={() => void save(now.taxon, null)} />{another}</>}
+      >
+        <Stack.Screen options={{ title: 'Your name and theirs' }} />
+        <T as="title">{REVEAL[now.agreement]}</T>
+        {pair}
+        {now.agreement === 'different' ? (
+          <T tone="quiet">Either of you may be right. Keep yours if the photo supports it.</T>
+        ) : null}
+      </Page>
+    );
+
+  const mineName = plainName(now.taxon);
+  const theirs = plainName(existing);
+  return (
+    <Page
+      bar={
+        <>
+          <Button kind="tonal" label={`I can only tell it is ${mineName}`} testID="unsure" onPress={() => void save(now.taxon, false)} />
+          <Button kind="tonal" label={`It is not ${theirs}`} testID="disagree" onPress={() => void save(now.taxon, true)} />
+          {another}
+        </>
+      }
+    >
+      <Stack.Screen options={{ title: 'One question' }} />
+      <T as="title">Could it still be {theirs}?</T>
+      {pair}
+      <T tone="quiet">
+        Your name is broader than the one on record. iNaturalist treats “not sure” and “wrong” differently: only “wrong” counts against the finer name.
+      </T>
+    </Page>
+  );
+}
+
+function Search({ packId, body, onBody, onChoose }: {
+  packId: string | null; body: string; onBody: (b: string) => void; onChoose: (t: Taxon) => void;
+}) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const { api, online } = useApp();
+  const [query, setQuery] = useState('');
+  const [remote, setRemote] = useState<{ query: string; taxa: Taxon[] } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
+  const typed = query.trim();
+  const look = useCallback(
+    (s: Store) => (typed ? s.searchTaxa(typed, packId) : s.recentTaxa()), [typed, packId],
+  );
+  const local = useLive(look) ?? [];
+
+  const known = new Set(local.map((t) => t.id));
+  const extra = remote?.query === typed ? remote.taxa.filter((t) => !known.has(t.id)) : null;
+  const everywhere = async () => {
+    setSearching(true);
+    try {
+      setRemote({ query: typed, taxa: await api.searchTaxa(typed) });
+    } catch (e) {
+      if (!(e instanceof ApiError)) throw e;
+      setProblem(e.kind === 'offline' ? 'You are offline, so only names on this phone can be searched.' : couldNot[e.kind]);
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  return (
+    <View style={styles.search}>
+      <TextInput
+        testID="name-search" autoFocus value={query} onChangeText={(q) => { setQuery(q); setProblem(null); }} autoCorrect={false} autoCapitalize="none"
+        placeholder="Common or scientific name" placeholderTextColor={theme.quiet} accessibilityLabel="Search names"
+        style={[styles.input, { color: theme.ink, borderColor: theme.accent, backgroundColor: theme.card }]}
+      />
+      <FlatList
+        data={[...local, ...(extra ?? [])]} keyExtractor={(t) => String(t.id)} keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, space.l) }}
+        ListHeaderComponent={!typed && local.length > 0 ? <T as="small" tone="quiet" style={styles.note}>Names you used lately</T> : undefined}
+        renderItem={({ item, index }) => (
+          <Pressable
+            accessibilityRole="button" testID={`result-${index}`} onPress={() => onChoose(item)}
+            style={({ pressed }) => [styles.result, { borderColor: theme.line, backgroundColor: pressed ? theme.tint : 'transparent' }]}
+          >
+            <TaxonName taxon={item} />
+          </Pressable>
+        )}
+        ListFooterComponent={
+          <View style={styles.footer}>
+            {typed && local.length === 0 && !extra ? <T tone="quiet">No name on this phone matches.</T> : null}
+            {extra?.length === 0 && local.length === 0 ? <T tone="quiet">iNaturalist has no name like that either.</T> : null}
+            {problem ? <T tone="warn" accessibilityLiveRegion="polite">{problem}</T> : null}
+            {typed && !extra && online ? (
+              <Button kind="tonal" icon={Globe} label="Search all of iNaturalist" busy={searching} testID="search-all" onPress={() => void everywhere()} />
+            ) : null}
+            <T as="small" tone="quiet">Comment to send with the name, if you want one</T>
+            <TextInput
+              value={body} onChangeText={onBody} multiline accessibilityLabel="Comment to send with the name" testID="comment"
+              style={[styles.input, styles.comment, { color: theme.ink, borderColor: theme.quiet, backgroundColor: theme.card }]}
+            />
+          </View>
+        }
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  search: { flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center', padding: space.l, paddingBottom: 0, gap: space.s },
+  input: {
+    minHeight: 52, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: space.m,
+    fontFamily: font.regular, fontSize: 18,
+  },
+  comment: { fontSize: 16, minHeight: 72, paddingVertical: space.m, textAlignVertical: 'top' },
+  result: { minHeight: TOUCH, paddingVertical: space.m, borderBottomWidth: 1 },
+  note: { paddingVertical: space.s },
+  footer: { gap: space.m, paddingVertical: space.l },
+  pair: { gap: space.m },
+});

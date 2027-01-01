@@ -1,0 +1,71 @@
+/** `ancestors` runs root first and never contains the taxon itself, whatever the endpoint returned. */
+export type Taxon = {
+  id: number;
+  name: string;
+  rank: string;
+  rankLevel: number;
+  common: string | null;
+  ancestors: number[];
+};
+
+export type Photo = {
+  id: number;
+  /** URL with the size segment left as `{size}`. */
+  template: string;
+  attribution: string;
+};
+
+export type PhotoSize = 'small' | 'medium' | 'large' | 'original';
+
+export type Identification = {
+  uuid: string;
+  login: string;
+  taxon: Taxon;
+  current: boolean;
+  disagreement: boolean;
+  createdAt: string;
+  body: string | null;
+};
+
+export type Observation = {
+  id: number;
+  uuid: string;
+  observedOn: string | null;
+  place: string | null;
+  /** True when the public position is blurred. */
+  obscured: boolean;
+  notes: string | null;
+  observer: string;
+  grade: 'casual' | 'needs_id' | 'research';
+  /** The taxon new IDs are compared with. See `comparisonTaxon` in api/parse.ts. */
+  taxon: Taxon | null;
+  photos: Photo[];
+  identifications: Identification[];
+};
+
+export type Decision =
+  | {
+      kind: 'identify';
+      taxon: Taxon;
+      /** Set only when the taxon is an ancestor of the observation's taxon: is the finer name wrong? */
+      disagreement: boolean | null;
+      body: string | null;
+    }
+  | { kind: 'pass' };
+
+/** What the identifier had in front of them when they decided. */
+export type Seen = {
+  taxonId: number | null;
+  identifications: string[];
+  photos: number[];
+};
+
+export type HoldReason =
+  | 'gone'
+  | 'photos-changed'
+  | 'own-id-differs'
+  | 'contradicted'
+  | 'refined'
+  | 'rejected';
+
+export type DecisionState = 'pending' | 'sending' | 'sent' | 'held';

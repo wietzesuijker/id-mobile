@@ -1,0 +1,282 @@
+import type { Db, Statement } from './db';
+import { compare, type Agreement } from '../core/compare';
+import type { PackFilter } from '../core/filter';
+import { snapshot } from '../core/reconcile';
+import { searchable, searchWords } from '../core/search';
+import type {
+  Decision, DecisionState, HoldReason, Observation, Photo, Seen, Taxon,
+} from '../core/types';
+
+export type Pack = {
+  id: string;
+  label: string;
+  filter: PackFilter;
+  blind: boolean;
+  createdAt: number;
+  namesReady: boolean;
+  total: number;
+  decided: number;
+  photosMissing: number;
+};
+
+export type DecisionRecord = {
+  observation: Observation;
+  decision: Decision;
+  seen: Seen;
+  state: DecisionState;
+  reason: HoldReason | null;
+  detail: string | null;
+  decidedAt: number;
+  sentAt: number | null;
+};
+
+export type BlindPick = { pick: Taxon; existing: Taxon | null; agreement: Agreement | null };
+
+type DecisionRow = {
+  observation: string; json: string; seen: string; state: DecisionState;
+  reason: HoldReason | null; detail: string | null; decided_at: number; sent_at: number | null;
+};
+
+const SAVE_OBSERVATION = `
+  INSERT INTO observation (uuid, id, json, fetched_at) VALUES (?, ?, ?, ?)
+  ON CONFLICT (uuid) DO UPDATE SET json = excluded.json, fetched_at = excluded.fetched_at`;
+
+const PHOTO_IDS = `
+  SELECT DISTINCT p.value ->> 'id' AS id, p.value AS json
+  FROM observation o, json_each(o.json, '$.photos') p`;
+
+const toRecord = (r: DecisionRow): DecisionRecord => ({
+  observation: JSON.parse(r.observation),
+  decision: JSON.parse(r.json),
+  seen: JSON.parse(r.seen),
+  state: r.state,
+  reason: r.reason,
+  detail: r.detail,
+  decidedAt: r.decided_at,
+  sentAt: r.sent_at,
+});
+
+export type Store = ReturnType<typeof createStore>;
+
+export function createStore(db: Db, now: () => number = Date.now) {
+  const listeners = new Set<() => void>();
+  let version = 0;
+  const write = async (...statements: Statement[]) => {
+    await db.write(...statements);
+    version++;
+    listeners.forEach((l) => l());
+  };
+  const saveObservation = (o: Observation): Statement => [
+    SAVE_OBSERVATION, [o.uuid, o.id, JSON.stringify(o), now()],
+  ];
+  const saveTaxa = (taxa: Taxon[]): Statement => [
+    `INSERT INTO taxon (id, json, rank_level, search)
+     SELECT value ->> 'id', value ->> 'json', value ->> 'level', value ->> 'search' FROM json_each(?)
+     WHERE true
+     ON CONFLICT (id) DO UPDATE SET json = excluded.json, rank_level = excluded.rank_level, search = excluded.search`,
+    [JSON.stringify(taxa.map((t) => ({
+      id: t.id, json: JSON.stringify(t), level: t.rankLevel, search: searchable(t.common, t.name),
+    })))],
+  ];
+  const decisions = async (where: string, params: (string | number)[] = []) =>
+    (await db.all<DecisionRow>(
+      `SELECT o.json AS observation, d.* FROM decision d
+       JOIN observation o ON o.uuid = d.observation_uuid WHERE ${where}`, params,
+    )).map(toRecord);
+
+  return {
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    version: () => version,
+
+    async packs(): Promise<Pack[]> {
+      const rows = await db.all<{
+        id: string; label: string; filter: string; blind: number; created_at: number;
+        names_ready: number; total: number; decided: number; photos_missing: number;
+      }>(`
+        SELECT q.*,
+          (SELECT count(*) FROM pack_item i WHERE i.pack_id = q.id) AS total,
+          (SELECT count(*) FROM pack_item i JOIN decision d USING (observation_uuid)
+            WHERE i.pack_id = q.id) AS decided,
+          (SELECT count(DISTINCT p.value ->> 'id')
+            FROM pack_item i JOIN observation o ON o.uuid = i.observation_uuid, json_each(o.json, '$.photos') p
+            WHERE i.pack_id = q.id AND p.value ->> 'id' NOT IN (SELECT id FROM photo)) AS photos_missing
+        FROM pack q ORDER BY q.created_at DESC`);
+      return rows.map((r) => ({
+        id: r.id, label: r.label, filter: JSON.parse(r.filter), blind: r.blind === 1,
+        createdAt: r.created_at, namesReady: r.names_ready === 1,
+        total: r.total, decided: r.decided, photosMissing: r.photos_missing,
+      }));
+    },
+
+    addPack: (
+      pack: { id: string; label: string; filter: PackFilter; blind: boolean },
+      observations: Observation[],
+    ) =>
+      write(
+        ['INSERT INTO pack (id, label, filter, blind, created_at) VALUES (?, ?, ?, ?, ?)',
+          [pack.id, pack.label, JSON.stringify(pack.filter), pack.blind ? 1 : 0, now()]],
+        ...observations.flatMap((o, i): Statement[] => [
+          saveObservation(o),
+          ['INSERT INTO pack_item (pack_id, observation_uuid, position) VALUES (?, ?, ?)',
+            [pack.id, o.uuid, i]],
+        ]),
+      ),
+
+    /** Returns photo ids nothing refers to any more, so the caller can delete the files. */
+    async removePack(id: string): Promise<{ id: number; uri: string }[]> {
+      await write(
+        ['DELETE FROM pack WHERE id = ?', [id]],
+        [`DELETE FROM decision WHERE state = 'sent'
+          AND observation_uuid NOT IN (SELECT observation_uuid FROM pack_item)`],
+        [`DELETE FROM observation WHERE uuid NOT IN (SELECT observation_uuid FROM pack_item)
+          AND uuid NOT IN (SELECT observation_uuid FROM decision)`],
+      );
+      return db.all(`SELECT id, uri FROM photo WHERE id NOT IN (SELECT id FROM (${PHOTO_IDS}))`);
+    },
+
+    async observations(packId: string): Promise<Observation[]> {
+      const rows = await db.all<{ json: string }>(
+        `SELECT o.json FROM pack_item i JOIN observation o ON o.uuid = i.observation_uuid
+         WHERE i.pack_id = ? ORDER BY i.position`, [packId]);
+      return rows.map((r) => JSON.parse(r.json));
+    },
+
+    async missingPhotos(packId: string): Promise<Photo[]> {
+      const rows = await db.all<{ json: string }>(
+        `${PHOTO_IDS} JOIN pack_item i ON i.observation_uuid = o.uuid
+         WHERE i.pack_id = ? AND p.value ->> 'id' NOT IN (SELECT id FROM photo)
+         ORDER BY i.position`, [packId]);
+      return rows.map((r) => JSON.parse(r.json));
+    },
+    savePhoto: (id: number, uri: string, bytes: number) =>
+      write(['INSERT OR REPLACE INTO photo (id, uri, bytes) VALUES (?, ?, ?)', [id, uri, bytes]]),
+    forgetPhotos: (ids: number[]) =>
+      write(['DELETE FROM photo WHERE id IN (SELECT value FROM json_each(?))', [JSON.stringify(ids)]]),
+    async photoUris(): Promise<Map<number, string>> {
+      const rows = await db.all<{ id: number; uri: string }>('SELECT id, uri FROM photo');
+      return new Map(rows.map((r) => [r.id, r.uri]));
+    },
+    async photoBytes(): Promise<number> {
+      const [row] = await db.all<{ bytes: number }>('SELECT total(bytes) AS bytes FROM photo');
+      return row?.bytes ?? 0;
+    },
+
+    saveTaxa: (taxa: Taxon[]) => write(saveTaxa(taxa)),
+    saveChecklist: (packId: string, entries: { taxon: Taxon; count: number }[]) =>
+      write(
+        saveTaxa(entries.map((e) => e.taxon)),
+        [`INSERT OR REPLACE INTO checklist (pack_id, taxon_id, count)
+          SELECT ?, value ->> 'id', value ->> 'count' FROM json_each(?)`,
+          [packId, JSON.stringify(entries.map((e) => ({ id: e.taxon.id, count: e.count })))]],
+      ),
+    namesReady: (packId: string) =>
+      write(['UPDATE pack SET names_ready = 1 WHERE id = ?', [packId]]),
+    async unknownAncestors(packId: string): Promise<number[]> {
+      const rows = await db.all<{ id: number }>(
+        `SELECT DISTINCT a.value AS id FROM checklist c JOIN taxon t ON t.id = c.taxon_id,
+           json_each(t.json, '$.ancestors') a
+         WHERE c.pack_id = ? AND a.value NOT IN (SELECT id FROM taxon)`, [packId]);
+      return rows.map((r) => r.id);
+    },
+    async taxa(ids: number[]): Promise<Taxon[]> {
+      const rows = await db.all<{ json: string }>(
+        `SELECT json FROM taxon WHERE id IN (SELECT value FROM json_each(?))
+         ORDER BY rank_level DESC`, [JSON.stringify(ids)]);
+      return rows.map((r) => JSON.parse(r.json));
+    },
+    async searchTaxa(query: string, packId: string | null, limit = 30): Promise<Taxon[]> {
+      const words = searchWords(query);
+      if (words.length === 0) return [];
+      const rows = await db.all<{ json: string }>(
+        `SELECT t.json FROM taxon t
+         LEFT JOIN checklist c ON c.taxon_id = t.id AND c.pack_id = ?
+         WHERE ${words.map(() => 't.search LIKE ?').join(' AND ')}
+         ORDER BY t.search LIKE ? DESC, c.count IS NULL AND t.rank_level <= 10, c.count DESC,
+           t.rank_level, t.search LIMIT ?`,
+        [packId, ...words.map((w) => `% ${w}%`), ` ${words.join(' ')}%`, limit]);
+      return rows.map((r) => JSON.parse(r.json));
+    },
+
+    async recentTaxa(limit = 12): Promise<Taxon[]> {
+      const rows = await db.all<{ json: string }>(
+        `SELECT json_extract(json, '$.taxon') AS json FROM decision
+         WHERE json ->> 'kind' = 'identify' GROUP BY json_extract(json, '$.taxon.id')
+         ORDER BY max(decided_at) DESC LIMIT ?`, [limit]);
+      return rows.map((r) => JSON.parse(r.json));
+    },
+    async observation(uuid: string): Promise<Observation | null> {
+      const [row] = await db.all<{ json: string }>('SELECT json FROM observation WHERE uuid = ?', [uuid]);
+      return row ? JSON.parse(row.json) : null;
+    },
+
+    /** Records or replaces a decision. One already on its way to iNaturalist is left alone. */
+    decide: (observation: Observation, decision: Decision) =>
+      write([
+        `INSERT INTO decision (observation_uuid, json, seen, state, decided_at) VALUES (?, ?, ?, 'pending', ?)
+         ON CONFLICT (observation_uuid) DO UPDATE SET json = excluded.json, seen = excluded.seen,
+           state = 'pending', reason = NULL, detail = NULL, sent_at = NULL, decided_at = excluded.decided_at
+         WHERE state != 'sending'`,
+        [observation.uuid, JSON.stringify(decision), JSON.stringify(snapshot(observation)), now()],
+      ]),
+    undo: (uuid: string) =>
+      write([`DELETE FROM decision WHERE observation_uuid = ? AND state IN ('pending', 'held')`, [uuid]]),
+    pending: () => decisions(`d.state = 'pending' ORDER BY d.decided_at`),
+    decisions: () => decisions(`true ORDER BY d.state = 'held' DESC, d.decided_at DESC`),
+    async decisionFor(uuid: string): Promise<DecisionRecord | null> {
+      return (await decisions('d.observation_uuid = ?', [uuid]))[0] ?? null;
+    },
+
+    /** A crash can leave decisions mid-send. They go back in line, and reconcile spots any that landed. */
+    recover: () => write([`UPDATE decision SET state = 'pending' WHERE state = 'sending'`]),
+    markSending: (uuid: string) =>
+      write([`UPDATE decision SET state = 'sending' WHERE observation_uuid = ?`, [uuid]]),
+    markPending: (uuid: string) =>
+      write([`UPDATE decision SET state = 'pending' WHERE observation_uuid = ?`, [uuid]]),
+    markSent: (uuid: string) =>
+      write([`UPDATE decision SET state = 'sent', sent_at = ? WHERE observation_uuid = ?`, [now(), uuid]]),
+    hold: (uuid: string, reason: HoldReason, live: Observation | null, detail: string | null = null) =>
+      write(
+        [`UPDATE decision SET state = 'held', reason = ?, detail = ? WHERE observation_uuid = ?`,
+          [reason, detail, uuid]],
+        ...(live ? [saveObservation(live)] : []),
+      ),
+
+    /** The first name given blind stands, whatever is sent afterwards. */
+    async pickBlind(observation: Observation, pick: Taxon): Promise<BlindPick> {
+      const existing = observation.taxon;
+      await write([
+        'INSERT OR IGNORE INTO blind_pick VALUES (?, ?, ?, ?, ?)',
+        [observation.uuid, JSON.stringify(pick), existing && JSON.stringify(existing),
+          existing && compare(pick, existing), now()],
+      ]);
+      return (await this.blindPick(observation.uuid))!;
+    },
+    async blindPick(uuid: string): Promise<BlindPick | null> {
+      const [r] = await db.all<{ pick: string; existing: string | null; agreement: Agreement | null }>(
+        'SELECT pick, existing, agreement FROM blind_pick WHERE observation_uuid = ?', [uuid]);
+      return r
+        ? { pick: JSON.parse(r.pick), existing: r.existing && JSON.parse(r.existing), agreement: r.agreement }
+        : null;
+    },
+
+    async blindPicked(): Promise<Set<string>> {
+      const rows = await db.all<{ uuid: string }>('SELECT observation_uuid AS uuid FROM blind_pick');
+      return new Set(rows.map((r) => r.uuid));
+    },
+    async blindTally(): Promise<Partial<Record<Agreement, number>>> {
+      const rows = await db.all<{ agreement: Agreement; n: number }>(
+        'SELECT agreement, count(*) AS n FROM blind_pick WHERE agreement IS NOT NULL GROUP BY agreement');
+      return Object.fromEntries(rows.map((r) => [r.agreement, r.n]));
+    },
+
+    async setting(key: string): Promise<string | null> {
+      const [row] = await db.all<{ value: string }>('SELECT value FROM setting WHERE key = ?', [key]);
+      return row?.value ?? null;
+    },
+    saveSetting: (key: string, value: string) =>
+      write(['INSERT OR REPLACE INTO setting VALUES (?, ?)', [key, value]]),
+  };
+}

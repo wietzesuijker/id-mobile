@@ -1,0 +1,144 @@
+import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
+import { Check, ChevronLeft, ChevronRight, PenLine, Undo2 } from '../../ui/icons';
+import { useCallback, useEffect, useState } from 'react';
+import { Platform, View } from 'react-native';
+import type { Decision, Observation } from '../../core/types';
+import type { Store } from '../../db/store';
+import { useApp, useLive } from '../../ui/app-state';
+import { ObservationView } from '../../ui/ObservationView';
+import { Page } from '../../ui/Page';
+import { Button, Empty, IconButton, Row, T } from '../../ui/primitives';
+import { plainName } from '../../ui/TaxonName';
+
+export const describe = (d: Decision) => (d.kind === 'pass' ? 'Passed' : plainName(d.taxon));
+
+export default function PackScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  const focused = useIsFocused();
+  const { last, decide, undo } = useApp();
+  const load = useCallback(async (store: Store) => {
+    const [packs, observations, decisions, stored, picked] = await Promise.all([
+      store.packs(), store.observations(id), store.decisions(), store.photoUris(),
+      store.blindPicked(),
+    ]);
+    return {
+      pack: packs.find((p) => p.id === id),
+      observations, stored, picked,
+      decided: new Map(decisions.map((d) => [d.observation.uuid, d])),
+    };
+  }, [id]);
+  const data = useLive(load);
+  const [at, setAt] = useState<string | null>(null);
+  const [handled, setHandled] = useState(last);
+
+  const observations = data?.observations ?? [];
+  const firstOpen = (from: number) => {
+    const order = [...observations.slice(from), ...observations.slice(0, from)];
+    return order.find((o) => !data?.decided.has(o.uuid) && o.uuid !== last?.uuid) ?? null;
+  };
+
+  // A new decision moves on to the next undecided observation. Undo comes back to the one undone.
+  if (data && last !== handled) {
+    setHandled(last);
+    if (last) setAt(firstOpen(observations.findIndex((o) => o.uuid === last.uuid) + 1)?.uuid ?? 'done');
+    else if (handled) setAt(handled.uuid);
+  }
+
+  const position = at ? observations.findIndex((o) => o.uuid === at) : -1;
+  const shown: Observation | null = at === 'done' ? null : (observations[position] ?? firstOpen(0));
+  const index = shown ? observations.indexOf(shown) : -1;
+  const uuid = shown?.uuid ?? '';
+
+  const go = (by: number) => {
+    const next = observations[index + by];
+    if (next) setAt(next.uuid);
+  };
+  const act = (decision: Decision) => {
+    if (!shown) return;
+    if (Platform.OS !== 'web') void Haptics.selectionAsync();
+    void decide(shown, decision);
+  };
+  const name = () => shown && router.push({ pathname: '/name/[uuid]', params: { uuid: shown.uuid, pack: id } });
+
+  const hidden = data?.pack?.blind === true && !data.picked.has(uuid) && !data.decided.has(uuid);
+  const canAgree = !hidden && shown?.taxon != null;
+  const agree = () => shown?.taxon && act({ kind: 'identify', taxon: shown.taxon, disagreement: null, body: null });
+  const pass = () => act({ kind: 'pass' });
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !focused) return;
+    const keys: Record<string, () => unknown> = {
+      a: () => canAgree && agree(), i: name, r: pass, ArrowLeft: () => go(-1), ArrowRight: () => go(1),
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.target instanceof HTMLInputElement) return;
+      const run = keys[e.key];
+      if (run) { e.preventDefault(); run(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  if (!data) return null;
+  if (!data.pack)
+    return <Page><Empty title="This pack is gone">It was deleted from this phone.</Empty></Page>;
+
+  const undoRow = last ? (
+    <Row accessibilityLiveRegion="polite">
+      <T as="small" style={{ flex: 1 }} numberOfLines={1}>{describe(last.decision)}. Saved, not sent.</T>
+      <Button kind="plain" label="Undo" icon={Undo2} testID="undo" onPress={() => void undo()} />
+    </Row>
+  ) : null;
+
+  if (!shown)
+    return (
+      <Page bar={undoRow}>
+        <Stack.Screen options={{ title: data.pack.label }} />
+        <Empty
+          title={`All ${data.pack.total} done`}
+          action={<Button label="Open the outbox" testID="to-outbox" onPress={() => router.replace('/outbox')} />}
+        >
+          Your names are saved on this phone. They go to iNaturalist when you send them.
+        </Empty>
+        <Button kind="tonal" label="Look through them again" onPress={() => setAt(observations[0]?.uuid ?? null)} />
+      </Page>
+    );
+
+  const mine = data.decided.get(shown.uuid);
+  return (
+    <View style={{ flex: 1 }}>
+      <Stack.Screen
+        options={{
+          title: `${index + 1} of ${observations.length}`,
+          headerRight: () => (
+            <Row>
+              <IconButton icon={ChevronLeft} label="Previous observation" disabled={index === 0} onPress={() => go(-1)} />
+              <IconButton
+                icon={ChevronRight} label="Next observation" testID="next" disabled={index === observations.length - 1}
+                onPress={() => go(1)}
+              />
+            </Row>
+          ),
+        }}
+      />
+      <ObservationView
+        observation={shown} stored={data.stored} hidden={hidden}
+        above={mine ? <T as="small" tone="accent">{mine.state === 'sent' ? 'You sent' : 'You chose'}: {describe(mine.decision)}</T> : null}
+      >
+        {undoRow}
+        <Row>
+          <Button kind="plain" label="Pass" testID="pass" onPress={pass} hint="Marks it reviewed without a name" />
+          <Button kind={canAgree ? 'tonal' : 'filled'} label="Name it" icon={PenLine} grow testID="name-it" onPress={name} />
+          {canAgree ? (
+            <Button
+              label="Agree" icon={Check} grow testID="agree" onPress={agree}
+              accessibilityLabel={`Agree with ${plainName(shown.taxon!)}`}
+            />
+          ) : null}
+        </Row>
+      </ObservationView>
+    </View>
+  );
+}
