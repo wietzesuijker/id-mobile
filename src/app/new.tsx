@@ -64,7 +64,9 @@ export default function NewPack() {
       const id = randomUUID();
       const found = await createPack(store, api, { id, label, filter, size, blind }, login !== null);
       if (found === 0) {
-        setProblem('Nothing needs a name there right now. Try a wider group or place.');
+        setProblem(filter.order === 'waited'
+          ? 'Nothing there has waited a week for a name. Try “Newest”, or a wider group or place.'
+          : 'Nothing needs a name there right now. Try a wider group or place.');
         return;
       }
       void fill(id);

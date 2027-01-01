@@ -113,7 +113,7 @@ export default function PackScreen() {
 
   if (data.pack.total === 0)
     return (
-      <Page bar={undoRow}>
+      <Page>
         <Stack.Screen options={{ title: data.pack.label }} />
         <Empty title="Nothing left in this pack">Its photos are no longer on iNaturalist.</Empty>
       </Page>
