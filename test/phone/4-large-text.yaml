@@ -9,9 +9,10 @@ name: Every control is still reachable with the largest text, in the dark theme
 - takeScreenshot: b-outbox-large
 - back
 - tapOn: { id: pack-Everything }
-- extendedWaitUntil: { visible: { id: name-it }, timeout: 15000 }
-- assertVisible: { id: pass }
+- extendedWaitUntil: { visible: 3 of .*, timeout: 15000 }
+- scrollUntilVisible: { element: { id: pass } }
 - takeScreenshot: c-photo-large
+- scrollUntilVisible: { element: { id: name-it } }
 - tapOn: { id: name-it }
 - waitForAnimationToEnd
 - takeScreenshot: d-search-large
