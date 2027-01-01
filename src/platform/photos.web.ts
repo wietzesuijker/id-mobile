@@ -5,6 +5,15 @@ const open = () => caches.open('photos');
 /** Mean sizes of 30 and 40 sampled photos, used when the browser will not say how big one is. */
 const TYPICAL_BYTES = { large: 290_000, medium: 99_000 };
 
+/** An answer that may not be read can still be an error page. Only showing it tells. */
+const shows = (url: string) =>
+  new Promise<boolean>((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve(true);
+    image.onerror = () => resolve(false);
+    image.src = url;
+  });
+
 /** public/sw.js serves these copies back to the page. */
 export const photoFiles: PhotoFiles = {
   async save({ photo, size }) {
@@ -13,7 +22,12 @@ export const photoFiles: PhotoFiles = {
     const unreadable = response.type === 'opaque';
     if (!unreadable && !response.ok) throw new Error(`Photo ${photo.id}: ${response.status}`);
     const bytes = unreadable ? TYPICAL_BYTES[size] : (await response.clone().blob()).size;
-    await (await open()).put(url, response);
+    const photos = await open();
+    await photos.put(url, response);
+    if (unreadable && !(await shows(url))) {
+      await photos.delete(url);
+      throw new Error(`Photo ${photo.id}: not an image`);
+    }
     return { uri: url, bytes };
   },
   async remove(url) {

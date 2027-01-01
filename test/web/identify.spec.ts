@@ -42,6 +42,23 @@ test('opens and shows photos with no connection after a reload', async ({ page, 
   await expect.poll(loaded).toBe(true);
 });
 
+test('an error answer is not kept as a photo', async ({ page, context }) => {
+  let down = true;
+  // Photos without an open licence may be shown but not read. Playwright allows all sites unless told otherwise.
+  const headers = { 'Access-Control-Allow-Origin': 'https://www.inaturalist.org' };
+  await context.route(/photos\/10\//, (route) => route.fulfill(down
+    ? { status: 503, headers, contentType: 'text/html', body: 'busy' }
+    : { headers, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"/>' }));
+  await page.goto('./');
+  await page.getByTestId('new-pack').click();
+  await page.getByTestId('download').click();
+  await expect(page.getByText('1 photo not on this phone yet')).toBeVisible();
+
+  down = false;
+  await page.getByRole('button', { name: 'Finish the download' }).click();
+  await expect(page.getByText('Ready offline')).toBeVisible();
+});
+
 test('asks before sending a name the record has moved against', async ({ page, inat }) => {
   await signIn(page);
   await downloadPack(page);
