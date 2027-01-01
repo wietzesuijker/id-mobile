@@ -2,10 +2,10 @@ import { Image } from 'expo-image';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { Question } from '../core/question';
 import type { Photo, Taxon } from '../core/types';
-import type { Picture } from './questions';
+import { focus, type Picture } from './questions';
 import { T } from './primitives';
 import { plainName } from './TaxonName';
-import { HEAD, space, useLayout, useTheme } from './theme';
+import { space, useLayout, useTheme } from './theme';
 
 /** From here on the photos go small beside the names, so that the record stays on the screen with them. Next to the record there is room. */
 const MANY = 6;
@@ -31,7 +31,7 @@ export function Choices({ choices, picture, onPick }: {
         >
           {photo ? (
             <Image
-              source={picture(photo, beside ? 'large' : 'medium')} contentFit="cover" contentPosition={HEAD} cachePolicy="memory" accessible={false} accessibilityLabel=""
+              source={picture(photo, beside ? 'large' : 'medium')} contentFit="cover" contentPosition={focus(photo)} cachePolicy="memory" accessible={false} accessibilityLabel=""
               style={many ? styles.thumb : styles.large}
             />
           ) : null}

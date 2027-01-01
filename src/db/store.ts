@@ -136,9 +136,9 @@ export function createStore(db: Db, now: () => number = Date.now) {
       ),
     forgetPhotos: (uris: string[]) =>
       write(['DELETE FROM photo WHERE uri IN (SELECT value FROM json_each(?))', [JSON.stringify(uris)]]),
-    /** Of the photos to name. */
-    async photoUris(): Promise<Map<number, string>> {
-      const rows = await db.all<{ id: number; uri: string }>(`SELECT id, uri FROM photo WHERE size = 'large'`);
+    /** Of the photos to name, or with 'medium' of the species to compare them with. */
+    async photoUris(size: KeptSize = 'large'): Promise<Map<number, string>> {
+      const rows = await db.all<{ id: number; uri: string }>('SELECT id, uri FROM photo WHERE size = ?', [size]);
       return new Map(rows.map((r) => [r.id, r.uri]));
     },
     async photoBytes(): Promise<number> {

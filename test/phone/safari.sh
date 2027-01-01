@@ -21,7 +21,14 @@ flow() {
 }
 
 # On a busy runner the test tool can stop answering on its first try.
-flow safari-1-download || { echo "::warning::The Safari download needed a second try"; flow safari-1-download; }
+# The next try starts on a clean phone, because a tab left open would hold the saved data.
+flow safari-1-download || {
+  echo "::warning::The Safari download needed a second try"
+  xcrun simctl shutdown "$device"
+  xcrun simctl erase "$device"
+  xcrun simctl bootstatus "$device" -b
+  flow safari-1-download
+}
 kill $server
 xcrun simctl terminate "$device" com.apple.mobilesafari
 flow safari-2-site-down || {

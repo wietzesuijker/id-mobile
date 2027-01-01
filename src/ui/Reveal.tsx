@@ -5,10 +5,10 @@ import Animated, { cubicBezier, useReducedMotion } from 'react-native-reanimated
 import type { Asked } from '../core/round';
 import { credit } from '../core/photo';
 import type { ChecklistEntry, Photo, Taxon } from '../core/types';
-import type { Picture } from './questions';
+import { focus, type Picture } from './questions';
 import { T } from './primitives';
 import { plainName, TaxonName } from './TaxonName';
-import { HEAD, space, useLayout } from './theme';
+import { space, useLayout } from './theme';
 import { plural } from './words';
 
 /** A keyframe given as `entering` would keep the size it had on the web, also after the phone is turned. */
@@ -32,7 +32,7 @@ export const verdict = ({ question, matched }: Asked) =>
 /** What the answer was, with the species it is next to the one that was picked or could have been, both at the same size. */
 export function Reveal({ asked, picture }: { asked: Asked; picture: Pictures }) {
   const { question, pick, matched } = asked;
-  const { stack, beside } = useLayout();
+  const { stack } = useLayout();
   const still = useReducedMotion();
   const said = verdict(asked);
   useEffect(() => {
@@ -49,7 +49,7 @@ export function Reveal({ asked, picture }: { asked: Asked; picture: Pictures }) 
         <T as="title">{said}</T>
         <T>{community}</T>
       </View>
-      <Animated.View style={[styles.halves, (stack || beside) && styles.stacked, !still && rise]}>
+      <Animated.View style={[styles.halves, stack && styles.stacked, !still && rise]}>
         <Half entry={photoOf(species)} taxon={species} picture={picture} />
         {other ? <Half entry={photoOf(other)} taxon={other} picture={picture} /> : null}
       </Animated.View>
@@ -57,23 +57,23 @@ export function Reveal({ asked, picture }: { asked: Asked; picture: Pictures }) 
   );
 }
 
-/** Words on top and the photo at the bottom, so that two of these have their photos at the same height whatever the words need. */
+/** The photo on top, so that two of these have their photos at the same height whatever the words need. */
 function Half({ entry, taxon, picture }: { entry: ChecklistEntry | undefined; taxon: Taxon; picture: Pictures }) {
   const { height } = useWindowDimensions();
-  const { beside, short } = useLayout();
+  const { beside } = useLayout();
   const photo = entry?.photo ?? undefined;
   return (
     <View style={styles.half}>
+      {photo ? (
+        <Image
+          source={picture(photo, beside ? 'large' : 'medium')} style={{ width: '100%', height: height * (beside ? 0.5 : 0.36) }}
+          contentFit="cover" contentPosition={focus(photo)} cachePolicy="memory" accessibilityLabel={`Another photo of ${plainName(taxon)}`}
+        />
+      ) : null}
       <View style={styles.caption}>
         <TaxonName taxon={taxon} large />
         {photo ? <T as="small" tone="quiet">{credit(photo)}</T> : null}
       </View>
-      {photo ? (
-        <Image
-          source={picture(photo, beside ? 'large' : 'medium')} style={{ width: '100%', height: height * (beside ? 0.27 : short ? 0.22 : 0.25) }} contentFit="cover" contentPosition={HEAD} cachePolicy="memory"
-          accessibilityLabel={`Another photo of ${plainName(taxon)}`}
-        />
-      ) : null}
     </View>
   );
 }
@@ -84,5 +84,5 @@ const styles = StyleSheet.create({
   halves: { flexGrow: 1, flexDirection: 'row', gap: 2 },
   stacked: { flexDirection: 'column' },
   half: { flex: 1 },
-  caption: { flexGrow: 1, paddingHorizontal: space.l, paddingVertical: space.m, gap: 2 },
+  caption: { paddingHorizontal: space.l, paddingVertical: space.m, gap: 2 },
 });

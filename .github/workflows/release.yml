@@ -59,7 +59,7 @@ jobs:
         run: |
           options=(--generate-notes --verify-tag)
           if [ -z "$EXPO_PUBLIC_INAT_CLIENT_ID" ]; then
-            options+=(--prerelease --notes "This preview cannot sign in to iNaturalist yet. You can download packs and name them offline. Names stay on the phone.")
+            options+=(--prerelease --notes "This preview cannot sign in to iNaturalist yet. You can learn look-alikes, save records for a trip and name them offline. Names stay on the phone. It installs beside v0.1.0 as a new app, and does not take over names saved there.")
           fi
           gh release create "$GITHUB_REF_NAME" ./*.apk ./*.aab SHA256SUMS "${options[@]}"
       # The listing says that names can be sent, so a build that cannot sign in stays out of the stores.

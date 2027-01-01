@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 import { common, decide, downloaded, downloadPack, fillStorage, german, ground, hoverfly, named, nameIt, observation, openPack, save, saved, SETTLED_MS, signIn, startPack, test } from './inaturalist';
 
 test('names a whole feed with no connection, then sends it', async ({ page, context, inat }) => {
@@ -35,10 +35,16 @@ test('opens and shows photos with no connection after a reload', { tag: '@offlin
     return navigator.serviceWorker.controller && (await shell.keys()).some((r) => r.url.includes('/_expo/static/'));
   });
   await context.setOffline(true);
+  // The stand-in for the photo server would still answer.
+  await context.route(/inaturalist-open-data|static\.inaturalist/, (route) => route.abort());
   await page.reload();
   await openPack(page);
-  const loaded = () => page.locator('img').evaluateAll((all) => all.some((i) => (i as HTMLImageElement).naturalWidth === 800));
-  await expect.poll(loaded).toBe(true);
+  const choices = page.locator('[data-testid^=choice-]');
+  await expect(choices).not.toHaveCount(0);
+  const shown = (photos: Locator) => expect.poll(() =>
+    photos.evaluateAll((all) => all.length > 0 && all.every((i) => (i as HTMLImageElement).naturalWidth === 800))).toBe(true);
+  await shown(page.getByTestId('photo').locator('img'));
+  await shown(choices.locator('img'));
 });
 
 test('an error answer is not kept as a photo', async ({ page, context }) => {

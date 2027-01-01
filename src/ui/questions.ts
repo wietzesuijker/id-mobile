@@ -7,7 +7,7 @@ import type { Observation, Photo, Taxon } from '../core/types';
 import type { Store } from '../db/store';
 import { openPhoto } from '../platform/photos';
 import { photoUrl } from '../core/photo';
-import { starterAgain, starterColours, starterPhotos, starterQuestions, starterTaxa } from '../starter';
+import { starterAgain, starterColours, starterFocus, starterPhotos, starterQuestions, starterTaxa } from '../starter';
 import { useApp, useLive } from './app-state';
 import { BRAND, useMean } from './theme';
 
@@ -145,12 +145,14 @@ export function useRound(packId: string | undefined): Round {
 
 /** Finds the picture for a photo: in the app, on this phone, or on the web. Undefined until the store has answered. */
 export function usePictures(): ((photo: Photo, size: 'medium' | 'large') => Picture) | undefined {
-  const load = useCallback(async (s: Store) => s.photoUris(), []);
+  const { online } = useApp();
+  const load = useCallback(async (s: Store) => ({ large: await s.photoUris(), medium: await s.photoUris('medium') }), []);
   const stored = useLive(load);
   return stored && ((photo, size) => {
     const inApp = starterPhotos[photo.id];
     if (inApp !== undefined) return inApp;
-    const local = stored.get(photo.id);
+    // A small copy of a photo that should be large is better than none.
+    const local = stored[size].get(photo.id) ?? stored.large.get(photo.id) ?? (online ? undefined : stored.medium.get(photo.id));
     return (local && openPhoto(local)) || photoUrl(photo, size);
   });
 }
@@ -165,3 +167,9 @@ export function useGround(photo: Photo | undefined, picture: Picture | undefined
   if (colour !== last) setLast(colour);
   return colour;
 }
+
+/** Which part of a photo to keep when a cell cuts it. Animals mostly stand with their head in the upper half. */
+export const focus = ({ id }: Photo) => {
+  const [left, top] = starterFocus[id] ?? [50, 20];
+  return { left: `${left}%`, top: `${top}%` } as const;
+};

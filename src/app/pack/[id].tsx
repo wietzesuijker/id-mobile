@@ -34,12 +34,12 @@ export default function PackScreen() {
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const { beside, short, stack } = useLayout();
-  const { store, last, refused, sending, filling, online, decide, freshen, release, undo } = useApp();
+  const { store, last, refused, sending, filling, online, decide, freshen, release, naming, undo } = useApp();
   // Undo is only here, so the last answer may go once they leave. A sheet over the records is not leaving.
   const path = usePathname();
   const left = path !== `/pack/${id}` && !SHEET.test(path);
   useEffect(() => { if (left) release(); }, [left, release]);
-  useEffect(() => () => release(), [release]);
+  useEffect(() => naming(), [naming]);
   const picture = usePictures();
   const load = useCallback(async (s: Store) => {
     const [[pack], observations, decisions, stored, picked, so] = await Promise.all([

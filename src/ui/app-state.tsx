@@ -43,6 +43,8 @@ export type AppState = {
   send(): Promise<void>;
   /** The latest answer can no longer be undone here, so it may go. Call it when they leave the place to undo it. */
   release: () => void;
+  /** Call it while a screen with Undo is open. What it returns closes that again, and lets the last name go. */
+  naming: () => () => void;
   /** Asks what became of the sent names, except those read in the last hour. The app does so by itself when it opens and after a send. */
   readResults(): Promise<void>;
   last: LastDecision | null;
@@ -203,6 +205,14 @@ export function AppProvider({ store, initialLogin, children }: {
 
   const ended = useCallback(() => setRefused(null), []);
   const { keep, release, landed, ...sends } = useSending({ store, api, login, online, leave, ended });
+  const undoScreens = useRef(0);
+  const naming = useCallback(() => {
+    undoScreens.current += 1;
+    return () => {
+      undoScreens.current -= 1;
+      release();
+    };
+  }, [release]);
 
   const look = useCallback(async () => {
     // The last results stay when iNaturalist cannot answer, and the next time reads on.
@@ -223,7 +233,7 @@ export function AppProvider({ store, initialLogin, children }: {
 
   const value: AppState = {
     store, api, online, login, filling, fill, freshen, ...sends, last, refused,
-    release,
+    release, naming,
     async signIn() {
       const login = await signIn();
       if (login) setLogin(login);
@@ -248,7 +258,8 @@ export function AppProvider({ store, initialLogin, children }: {
       });
       if (!taken) return false;
       setLast({ uuid: observation.uuid, decision, replaced });
-      release(observation.uuid);
+      // They may have left while it was being saved, and then nobody can undo it.
+      release(undoScreens.current > 0 ? observation.uuid : null);
       top.current(true);
       return true;
     },

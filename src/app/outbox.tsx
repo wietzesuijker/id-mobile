@@ -44,9 +44,9 @@ export default function YourNames() {
   const changing = new Set([...held, ...ready].map((d) => d.observation.uuid));
   const sent = names.filter((n) => !changing.has(n.uuid));
   const rest = sent.filter((n) => n.result?.kind !== 'disagreed' && n.result?.kind !== 'finer');
-  const finished = rest.filter((n) => n.finished);
-  const agreed = rest.filter((n) => !n.finished && n.result?.kind === 'agreed');
-  const quiet = rest.filter((n) => !n.finished && n.result?.kind !== 'agreed');
+  const finished = rest.filter((n) => n.finished && n.result?.kind !== 'withdrawn');
+  const agreed = rest.filter((n) => !finished.includes(n) && n.result?.kind === 'agreed');
+  const quiet = rest.filter((n) => !finished.includes(n) && n.result?.kind !== 'agreed');
 
   const review = (uuid: string) => () => router.push({ pathname: '/review/[uuid]', params: { uuid } });
   /** A record whose group was removed is only on iNaturalist. */

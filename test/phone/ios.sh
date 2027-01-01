@@ -10,16 +10,23 @@ mkdir -p "$out"
 device=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
 xcrun simctl boot "$device"
 xcrun simctl bootstatus "$device" -b
-trap 'xcrun simctl io "$device" screenshot "$out/last.png" || true' EXIT
+touch "$out/started"
+# A crash can end a step, or pass unseen between two.
+finish() {
+  local status=$?
+  xcrun simctl io "$device" screenshot "$out/last.png" || true
+  local crashes
+  crashes=$(find ~/Library/Logs/DiagnosticReports -name '*.ips' -newer "$out/started" -exec grep -l "$app" {} + 2> /dev/null || true)
+  if [ -n "$crashes" ]; then
+    echo "$crashes" | while IFS= read -r report; do cp "$report" "$out/"; done
+    echo "::error::The app crashed"
+    exit 1
+  fi
+  exit $status
+}
+trap finish EXIT
 xcrun simctl install "$device" build/Build/Products/Release-iphonesimulator/*.app
 for flow in 1-download 2-identify 3-restart; do
   maestro --device "$device" test --no-ansi --test-output-dir "$out/$flow" "test/phone/$flow.yaml"
   xcrun simctl terminate "$device" $app || true
 done
-
-# A crash between two steps can pass unseen.
-if grep -l "$app" ~/Library/Logs/DiagnosticReports/*.ips 2> /dev/null; then
-  cp ~/Library/Logs/DiagnosticReports/*.ips "$out/"
-  echo "The app crashed"
-  exit 1
-fi

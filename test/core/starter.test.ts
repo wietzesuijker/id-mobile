@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { starterAgain, starterColours, starterPhotos, starterQuestions, starterTaxa } from '../../src/starter';
+import { starterAgain, starterColours, starterFocus, starterPhotos, starterQuestions, starterTaxa } from '../../src/starter';
 import { memoryStore } from './helpers';
 
 const again = starterQuestions.map((q) => starterAgain[q.observation.uuid]!);
@@ -34,6 +34,11 @@ test('every photo is bundled, has a colour and is free to use', () => {
     expect(starterColours[id]).toMatch(/^#[0-9a-f]{6}$/);
     expect(attribution).toMatch(/no rights reserved|\(CC BY\)$/);
   }
+});
+
+test('every photo to compare says which part of it to keep', () => {
+  const compared = all.flatMap((q) => q.choices.map((c) => c.photo!.id));
+  expect(new Set(Object.keys(starterFocus).map(Number))).toEqual(new Set(compared));
 });
 
 test('only the right pick matches, and the answer counts for a family', async () => {

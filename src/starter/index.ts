@@ -2,6 +2,7 @@ import type { Question } from '../core/question';
 import type { ChecklistEntry, Observation, Photo, Taxon } from '../core/types';
 import data from './data.json';
 
+export { starterFocus } from './focus';
 export { starterPhotos } from './photos';
 
 type Set = { species: number; first: Observation; again: Observation; choices: { id: number; photo: Photo }[] };

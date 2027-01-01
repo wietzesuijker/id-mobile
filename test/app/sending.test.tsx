@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { ApiError, type Api } from '../../src/api/client';
 import type { Store } from '../../src/db/store';
@@ -36,8 +36,15 @@ beforeEach(async () => {
 });
 afterEach(() => { mockNetwork.isConnected = true; });
 
-const open = async (login: string | null = 'me') => {
-  const view = await renderHook(useApp, {
+/** The app with a screen open that has Undo. */
+const useNaming = () => {
+  const app = useApp();
+  const { naming } = app;
+  useEffect(() => naming(), [naming]);
+  return app;
+};
+const open = async (login: string | null = 'me', screen = useNaming) => {
+  const view = await renderHook(screen, {
     wrapper: ({ children }: { children: ReactNode }) => <AppProvider store={store} initialLogin={login}>{children}</AppProvider>,
   });
   return {
@@ -60,6 +67,12 @@ test('a name goes once the next one is given, and the last one when they leave',
   await act(async () => app().release());
   await expectStates({ 1: 'sent', 2: 'sent' });
   expect(server.mine()).toBe(2);
+});
+
+test('a name saved with no screen left to undo it goes at once', async () => {
+  const { name } = await open('me', useApp);
+  await name(1);
+  await expectStates({ 1: 'sent' });
 });
 
 test('a name that is undone is never sent, and one that was put back is', async () => {

@@ -49,8 +49,6 @@ export function useMean(uri: string | null | undefined): string | null | undefin
 
 export const space = { xs: 4, s: 8, m: 12, l: 16, xl: 24, xxl: 32 };
 export const radius = 2;
-/** Where a cropped photo of a species is cut: most animals have their head in the upper part. */
-export const HEAD = { top: '20%', left: '50%' } as const;
 export const TOUCH = 48;
 const WIDE = 840;
 

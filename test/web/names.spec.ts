@@ -59,6 +59,16 @@ test('names whose records became research grade stand together, each once', asyn
   await expect(page.getByText('Others agreed', { exact: true })).toHaveCount(0);
 });
 
+test('a name that was withdrawn says so, also when its record became research grade', async ({ page, inat }) => {
+  await sendAll(page);
+  const [record] = inat.observations;
+  record!.quality_grade = 'research';
+  for (const i of record!.identifications) if (i.user.login === 'me') i.current = false;
+  await page.goto('./outbox');
+  await expect(page.getByTestId('sent-withdrawn')).toContainText('No longer on the record');
+  await expect(page.getByText('Became research grade after your name', { exact: true })).toHaveCount(0);
+});
+
 test('removing every group keeps the names, sent or not', async ({ page }) => {
   await sendAll(page);
   await page.goto('./');

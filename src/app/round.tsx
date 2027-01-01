@@ -59,10 +59,10 @@ export default function RoundScreen() {
       </View>
       {question && photo && source ? (
         <View style={[styles.fill, beside && styles.beside]}>
-          {beside ? <View style={styles.record}><Record observation={question.observation} source={source} share={0.8} /></View> : null}
+          {beside ? <View style={[styles.record, answer && styles.smaller]}><Record observation={question.observation} source={source} share={0.8} /></View> : null}
           <View style={styles.fill}>
             <ScrollView ref={scroll} style={styles.fill} contentContainerStyle={styles.body} tabIndex={Platform.OS === 'web' ? 0 : undefined}>
-              {beside ? null : <Record observation={question.observation} source={source} share={short ? 0.32 : 0.4} />}
+              {beside ? null : <Record observation={question.observation} source={source} share={answer ? 0.25 : short ? 0.32 : 0.4} />}
               {words}
             </ScrollView>
             <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.m) }]}>
@@ -117,6 +117,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   beside: { flexDirection: 'row', gap: space.l },
   record: { flex: 1.5 },
+  smaller: { flex: 1 },
   bands: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 6, marginTop: space.xs, paddingHorizontal: space.l },
   band: { flex: 1 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xs },
