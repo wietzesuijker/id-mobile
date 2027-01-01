@@ -13,7 +13,7 @@ const SETTINGS = {
 
 async function check(page: Page, name: string, setting: string) {
   await page.waitForTimeout(400);
-  await page.screenshot({ path: `test-results/look/${setting}-${name}.png` });
+  await page.screenshot({ path: `test-results/look/${test.info().project.name}-${setting}-${name}.png` });
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
   expect.soft(violations.map((v) => `${name}: ${v.id} ${v.nodes.map((n) => n.target).join(' ')}`)).toEqual([]);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
