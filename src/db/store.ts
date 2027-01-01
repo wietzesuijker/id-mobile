@@ -1,26 +1,13 @@
 import type { Db, Statement } from './db';
+import { packQueries, saveObservation, type KeptSize } from './packs';
 import { compare, type Agreement } from '../core/compare';
-import type { PackFilter } from '../core/filter';
 import { snapshot, withName } from '../core/reconcile';
 import { searchable, searchWords } from '../core/search';
 import type {
   ChecklistEntry, Decision, DecisionState, HoldReason, Identification, Observation, Photo, Seen, Taxon,
 } from '../core/types';
 
-export type Pack = {
-  id: string;
-  label: string;
-  filter: PackFilter;
-  blind: boolean;
-  createdAt: number;
-  namesReady: boolean;
-  total: number;
-  decided: number;
-  /** Of the photos to name. */
-  photosMissing: number;
-  /** Photos to compare with that are still to come. Some never will, so a pack is ready without them. */
-  referencesMissing: number;
-};
+export type { KeptSize, Nearby, Pack, PracticeAnswer, WantedPhoto } from './packs';
 
 export type DecisionRecord = {
   observation: Observation;
@@ -35,9 +22,6 @@ export type DecisionRecord = {
   cutOff: { by: string; at: number } | null;
 };
 
-/** Photos to be named are kept large, the ones to compare them with medium. */
-export type KeptSize = 'large' | 'medium';
-export type WantedPhoto = { photo: Photo; size: KeptSize };
 export type Reference = { taxon: Taxon; photo: Photo; uri: string };
 
 export type BlindPick = { pick: Taxon; existing: Taxon | null; agreement: Agreement | null };
@@ -50,14 +34,6 @@ type DecisionRow = {
 
 /** How many sent names `decisions` goes back. */
 export const SENT_SHOWN = 100;
-
-const SAVE_OBSERVATION = `
-  INSERT INTO observation (uuid, id, json, fetched_at) VALUES (?, ?, ?, ?)
-  ON CONFLICT (uuid) DO UPDATE SET json = excluded.json, fetched_at = excluded.fetched_at`;
-
-const PHOTO_IDS = `
-  SELECT DISTINCT p.value ->> 'id' AS id, p.value AS json
-  FROM observation o, json_each(o.json, '$.photos') p`;
 
 const toRecord = (r: DecisionRow): DecisionRecord => ({
   observation: JSON.parse(r.observation),
@@ -90,9 +66,6 @@ export function createStore(db: Db, now: () => number = Date.now) {
     listeners.forEach((l) => l());
     return changed > 0;
   };
-  const saveObservation = (o: Observation): Statement => [
-    SAVE_OBSERVATION, [o.uuid, o.id, JSON.stringify(o), now()],
-  ];
   const saveTaxa = (taxa: Taxon[]): Statement => [
     `INSERT INTO taxon (id, json, rank_level, search)
      SELECT value ->> 'id', value ->> 'json', value ->> 'level', value ->> 'search' FROM json_each(?)
@@ -116,90 +89,7 @@ export function createStore(db: Db, now: () => number = Date.now) {
       return () => void listeners.delete(listener);
     },
 
-    async packs(only: string | null = null): Promise<Pack[]> {
-      const rows = await db.all<{
-        id: string; label: string; filter: string; blind: number; created_at: number;
-        names_ready: number; total: number; decided: number; photos_missing: number; references_missing: number;
-      }>(`
-        SELECT q.*,
-          (SELECT count(*) FROM pack_item i WHERE i.pack_id = q.id) AS total,
-          (SELECT count(*) FROM pack_item i JOIN decision d USING (observation_uuid)
-            WHERE i.pack_id = q.id) AS decided,
-          (SELECT count(DISTINCT p.value ->> 'id')
-            FROM pack_item i JOIN observation o ON o.uuid = i.observation_uuid, json_each(o.json, '$.photos') p
-            WHERE i.pack_id = q.id AND p.value ->> 'id' NOT IN (SELECT id FROM photo WHERE size = 'large')) AS photos_missing,
-          (SELECT count(DISTINCT c.photo ->> 'id') FROM checklist c
-            WHERE c.pack_id = q.id AND c.photo ->> 'id' NOT IN (SELECT id FROM photo WHERE size = 'medium')) AS references_missing
-        FROM pack q WHERE q.id = coalesce(?, q.id) ORDER BY q.created_at DESC`, [only]);
-      return rows.map((r) => ({
-        id: r.id, label: r.label, filter: JSON.parse(r.filter), blind: r.blind === 1,
-        createdAt: r.created_at, namesReady: r.names_ready === 1,
-        total: r.total, decided: r.decided, photosMissing: r.photos_missing, referencesMissing: r.references_missing,
-      }));
-    },
-
-    addPack: (
-      pack: { id: string; label: string; filter: PackFilter; blind: boolean },
-      observations: Observation[],
-    ) =>
-      write(
-        ['INSERT INTO pack (id, label, filter, blind, created_at) VALUES (?, ?, ?, ?, ?)',
-          [pack.id, pack.label, JSON.stringify(pack.filter), pack.blind ? 1 : 0, now()]],
-        // The checklist only covers common species, and a record may well be something rare.
-        saveTaxa(observations.flatMap((o) => [...(o.taxon ? [o.taxon] : []), ...o.identifications.map((i) => i.taxon)])),
-        ...observations.flatMap((o, i): Statement[] => [
-          saveObservation(o),
-          ['INSERT INTO pack_item (pack_id, observation_uuid, position) VALUES (?, ?, ?)',
-            [pack.id, o.uuid, i]],
-        ]),
-      ),
-
-    /** Returns the photo files nothing refers to any more, so the caller can delete them. */
-    async removePack(id: string): Promise<string[]> {
-      await write(
-        ['DELETE FROM pack WHERE id = ?', [id]],
-        [`DELETE FROM decision WHERE state = 'sent'
-          AND observation_uuid NOT IN (SELECT observation_uuid FROM pack_item)`],
-        [`DELETE FROM observation WHERE uuid NOT IN (SELECT observation_uuid FROM pack_item)
-          AND uuid NOT IN (SELECT observation_uuid FROM decision)`],
-      );
-      const rows = await db.all<{ uri: string }>(
-        `SELECT uri FROM photo WHERE iif(size = 'large', id NOT IN (SELECT id FROM (${PHOTO_IDS})),
-          id NOT IN (SELECT photo ->> 'id' FROM checklist WHERE photo IS NOT NULL))`);
-      return rows.map((r) => r.uri);
-    },
-
-    async observations(packId: string): Promise<Observation[]> {
-      const rows = await db.all<{ json: string }>(
-        `SELECT o.json FROM pack_item i JOIN observation o ON o.uuid = i.observation_uuid
-         WHERE i.pack_id = ? ORDER BY i.position`, [packId]);
-      return rows.map((r) => JSON.parse(r.json));
-    },
-
-    /** What a pack card shows: first photos already stored, undecided observations before decided ones. */
-    async packPhotos(packId: string, limit = 4): Promise<string[]> {
-      const rows = await db.all<{ uri: string }>(
-        `SELECT p.uri FROM pack_item i JOIN observation o ON o.uuid = i.observation_uuid
-         JOIN photo p ON p.id = o.json ->> '$.photos[0].id' AND p.size = 'large'
-         WHERE i.pack_id = ?
-         ORDER BY i.observation_uuid IN (SELECT observation_uuid FROM decision), i.position LIMIT ?`,
-        [packId, limit]);
-      return rows.map((r) => r.uri);
-    },
-
-    /** The photos to name come first, then the ones to compare with, commonest species first. */
-    async missingPhotos(packId: string): Promise<WantedPhoto[]> {
-      const toName = await db.all<{ json: string }>(
-        `${PHOTO_IDS} JOIN pack_item i ON i.observation_uuid = o.uuid
-         WHERE i.pack_id = ? AND p.value ->> 'id' NOT IN (SELECT id FROM photo WHERE size = 'large')
-         ORDER BY i.position`, [packId]);
-      const toCompare = await db.all<{ json: string }>(
-        `SELECT photo AS json FROM checklist
-         WHERE pack_id = ? AND photo IS NOT NULL AND photo ->> 'id' NOT IN (SELECT id FROM photo WHERE size = 'medium')
-         GROUP BY photo ->> 'id' ORDER BY max(count) DESC`, [packId]);
-      const want = (size: KeptSize) => (r: { json: string }): WantedPhoto => ({ photo: JSON.parse(r.json), size });
-      return [...toName.map(want('large')), ...toCompare.map(want('medium'))];
-    },
+    ...packQueries(db, { write, saveTaxa, now }),
     savePhoto: (id: number, size: KeptSize, uri: string, bytes: number) =>
       write(['INSERT OR REPLACE INTO photo (id, size, uri, bytes) VALUES (?, ?, ?, ?)', [id, size, uri, bytes]]),
     replacePhotos: (records: { uuid: string; photos: Photo[] }[]) =>
@@ -224,17 +114,21 @@ export function createStore(db: Db, now: () => number = Date.now) {
     saveChecklist: (packId: string, entries: ChecklistEntry[]) =>
       write(
         saveTaxa(entries.map((e) => e.taxon)),
-        [`INSERT OR REPLACE INTO checklist (pack_id, taxon_id, count, photo)
-          SELECT ?, value ->> 'id', value ->> 'count', value ->> 'photo' FROM json_each(?)`,
-          [packId, JSON.stringify(entries.map((e) => ({ id: e.taxon.id, count: e.count, photo: e.photo })))]],
+        [`INSERT OR REPLACE INTO checklist (pack_id, taxon_id, count)
+          SELECT ?, value ->> 'id', value ->> 'count' FROM json_each(?)`,
+          [packId, JSON.stringify(entries.map((e) => ({ id: e.taxon.id, count: e.count })))]],
       ),
     /** What these taxa look like, as far as a photo of them is on this phone, from any pack. */
     async references(taxonIds: number[]): Promise<Map<number, Reference>> {
+      // Packs from before photos came with the nearby species kept them on the checklist.
       const rows = await db.all<{ taxon: string; photo: string; uri: string }>(
-        `SELECT t.json AS taxon, c.photo, p.uri FROM checklist c
-         JOIN taxon t ON t.id = c.taxon_id
-         JOIN photo p ON p.id = c.photo ->> 'id' AND p.size = 'medium'
-         WHERE c.taxon_id IN (SELECT value FROM json_each(?))`, [JSON.stringify(taxonIds)]);
+        `WITH shown AS (
+           SELECT e.value ->> '$.taxon.id' AS taxon_id, e.value -> 'photo' AS photo FROM nearby n, json_each(n.json) e
+           UNION ALL SELECT taxon_id, photo FROM checklist WHERE photo IS NOT NULL)
+         SELECT t.json AS taxon, s.photo, p.uri FROM shown s
+         JOIN taxon t ON t.id = s.taxon_id
+         JOIN photo p ON p.id = s.photo ->> 'id' AND p.size = 'medium'
+         WHERE s.taxon_id IN (SELECT value FROM json_each(?))`, [JSON.stringify(taxonIds)]);
       return new Map(rows.map((r) => {
         const taxon: Taxon = JSON.parse(r.taxon);
         return [taxon.id, { taxon, photo: JSON.parse(r.photo), uri: r.uri }];
@@ -357,7 +251,7 @@ export function createStore(db: Db, now: () => number = Date.now) {
     ) =>
       write(
         [`UPDATE decision SET state = 'held', reason = ?, detail = ? WHERE observation_uuid = ?`, [reason, detail, uuid]],
-        ...(live ? [saveObservation(live)] : []),
+        ...(live ? [saveObservation(live, now())] : []),
         ...(settled ? [settle(uuid)] : []),
       ),
 

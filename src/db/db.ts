@@ -103,6 +103,30 @@ export const MIGRATIONS = [
   ALTER TABLE decision ADD COLUMN sender TEXT;
   UPDATE decision SET sender = '' WHERE state = 'sending';
   `,
+  // A pack is now a feed that goes on. The ones from before keep the size they were downloaded at.
+  // Practice answers have no foreign keys, because they outlive the feed and the record they were given on.
+  `
+  ALTER TABLE pack ADD COLUMN kind TEXT NOT NULL DEFAULT 'identify';
+  ALTER TABLE pack ADD COLUMN exhausted INTEGER NOT NULL DEFAULT 0;
+  UPDATE pack SET exhausted = 1;
+  CREATE TABLE nearby (
+    observation_uuid TEXT PRIMARY KEY,
+    json TEXT NOT NULL,
+    radius INTEGER NOT NULL,
+    fetched_at INTEGER NOT NULL
+  ) WITHOUT ROWID;
+  CREATE TABLE practice (
+    observation_uuid TEXT PRIMARY KEY,
+    pick TEXT,
+    matched INTEGER NOT NULL,
+    at INTEGER NOT NULL,
+    species_id INTEGER NOT NULL,
+    species TEXT NOT NULL,
+    family_id INTEGER,
+    choices INTEGER NOT NULL
+  ) WITHOUT ROWID;
+  CREATE INDEX practice_family ON practice(family_id);
+  `,
 ];
 
 /** One connection, one operation at a time, so no read ever lands inside another caller's transaction. */
