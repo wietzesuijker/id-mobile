@@ -21,6 +21,14 @@ test('a name goes once the next one is given, and one taken back before that nev
   await page.getByTestId('close-pack').click();
   await expect.poll(() => sent(inat)).toEqual([1, 2]);
   await expect(page.getByTestId('outbox')).toHaveText('See what happened');
+  await expect(page.getByText('me', { exact: true })).toBeVisible();
+});
+
+test('Home offers the sign-in until someone is signed in', async ({ page }) => {
+  await downloadPack(page);
+  await page.goto('./');
+  await page.getByTestId('account').click();
+  await expect(page.getByTestId('sign-in')).toBeVisible();
 });
 
 test('names given without a connection go by themselves when it is back', async ({ page, context, inat }) => {

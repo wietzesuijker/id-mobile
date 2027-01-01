@@ -1,6 +1,7 @@
 import { Redirect, useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CLIENT_ID } from '../api/session';
 import { useApp, useLive, useSentNames, useWaits } from '../ui/app-state';
 import { Feed } from '../ui/Feed';
 import { GROUP_KEYS, GroupTile } from '../ui/Groups';
@@ -21,7 +22,7 @@ export default function Home() {
   const home = useLive(loadHome);
   const names = useSentNames();
   const waits = useWaits();
-  const { online } = useApp();
+  const { online, login } = useApp();
   const picture = usePictures();
   const hero = home?.hero;
   const photo = hero && (hero.kind === 'name' ? hero.observation : hero.question.observation).photos[0];
@@ -54,7 +55,11 @@ export default function Home() {
         <View>
           <View style={styles.top}>
             <Button label="I know a group" icon={Search} kind="plain" onPress={() => router.push('/new')} testID="new-pack" />
-            <IconButton icon={Settings} label="Settings" onPress={() => router.push('/settings')} />
+            <View style={styles.account}>
+              {login ? <T as="small" numberOfLines={1} style={styles.login}>{login}</T>
+                : CLIENT_ID ? <Button label="Sign in" kind="plain" onPress={() => router.push('/settings')} testID="account" /> : null}
+              <IconButton icon={Settings} label="Settings" onPress={() => router.push('/settings')} />
+            </View>
           </View>
           {hero && source ? <Hero hero={hero} source={source} /> : null}
         </View>
@@ -90,7 +95,9 @@ export default function Home() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   page: { gap: space.xxl, width: '100%', maxWidth: 1080, alignSelf: 'center' },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xs, minHeight: 56 },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', paddingHorizontal: space.xs, minHeight: 56 },
+  account: { flexDirection: 'row', alignItems: 'center', marginLeft: 'auto' },
+  login: { maxWidth: 120 },
   section: { gap: space.m, paddingHorizontal: space.l, maxWidth: 640 },
   wall: { gap: space.l },
   groups: { gap: space.l },

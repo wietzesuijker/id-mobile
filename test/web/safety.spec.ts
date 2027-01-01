@@ -145,7 +145,7 @@ test('the name on the send button is the account the names go out under', async 
   await page.goto('./settings');
   await page.evaluate(fillStorage);
   await page.getByTestId('sign-in').click();
-  await expect(page.getByText('other', { exact: false }).first()).toBeVisible();
+  await expect(page.getByText('Signed in as other')).toBeVisible();
   await page.goto('./outbox');
   await expect(page.getByTestId('send')).toContainText('as other');
   await page.getByTestId('send').click();
