@@ -37,11 +37,15 @@ jobs:
             -Pandroid.injected.signing.key.alias=id-mobile \
             -Pandroid.injected.signing.key.password="$PASSWORD"
       - name: Check the signature
+        shell: bash
+        env: { CERTIFICATE: 4df528e0cf6474bbeb117b1130cf8825ec053c1facbce14af23d0171f0ea3976 }
         run: |
           mv android/app/build/outputs/apk/release/app-release.apk "id-mobile-$GITHUB_REF_NAME.apk"
           mv android/app/build/outputs/bundle/release/app-release.aab "id-mobile-$GITHUB_REF_NAME.aab"
           "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --print-certs ./*.apk | tee certificate.txt
-          if grep -q "Android Debug" certificate.txt; then echo "::error::Signed with the debug key"; exit 1; fi
+          grep -q "certificate SHA-256 digest: $CERTIFICATE" certificate.txt || { echo "::error::The APK is not signed with the release key"; exit 1; }
+          keytool -printcert -jarfile ./*.aab | tr -d : | tr A-F a-f | tee bundle.txt
+          grep -q "$CERTIFICATE" bundle.txt || { echo "::error::The app bundle is not signed with the release key"; exit 1; }
           sha256sum ./*.apk ./*.aab > SHA256SUMS
       - name: Publish, as a preview if this build cannot sign in
         env: { GH_TOKEN: '${{ github.token }}' }

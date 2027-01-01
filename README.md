@@ -2,7 +2,7 @@
 
 Identify iNaturalist observations with no connection. Download a pack on wifi, name what you see on the train or at the field station, and send the names when you are back online.
 
-**[Open the web version](https://wietzesuijker.github.io/id-mobile/)** or **[download the Android app](https://github.com/wietzesuijker/id-mobile/releases/latest)**. On an iPhone, open the web version in Safari and add it to the home screen.
+**[Open the web version](https://wietzesuijker.github.io/id-mobile/)** or **[download the Android app](https://github.com/wietzesuijker/id-mobile/releases)**. On an iPhone, open the web version in Safari and add it to the home screen.
 
 <p>
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1-pack.jpg" width="24%" alt="A moth photo filling the screen, the name on record below it, and the buttons Pass, Name it and Agree">
