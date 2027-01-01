@@ -41,7 +41,7 @@ export default function NameScreen() {
     const before = record?.decision.kind === 'identify' ? record.decision : null;
     return {
       observation, stored,
-      blind: !blindPick && from?.blind === true,
+      blind: !blindPick && !record && from?.blind === true,
       preset: pick ? before : null,
       comment: before?.body ?? '',
     };

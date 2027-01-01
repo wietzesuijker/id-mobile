@@ -31,7 +31,7 @@ export default function Outbox() {
         lastSend.sent > 0 ? `${lastSend.sent} sent.` : null,
         lastSend.held > 0 ? `${plural(lastSend.held, 'name')} held back for you to check.` : null,
         lastSend.unsure > 0
-          ? `${plural(lastSend.unsure, 'name')} not sent yet, because an earlier try may still arrive. Send again in a few minutes.` : null,
+          ? `${plural(lastSend.unsure, 'name')} not sent yet, because an earlier one may still arrive. Send again in a few minutes.` : null,
         lastSend.stopped ? STOPPED[lastSend.stopped] : null,
       ].filter(Boolean).join(' ')
     : '';

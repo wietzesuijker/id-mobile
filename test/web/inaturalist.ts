@@ -89,8 +89,14 @@ export class INaturalist {
         return route.fulfill({ status: 204, headers: CORS });
       }
       await this.beforeAccept();
-      this.identified.push(request.postDataJSON().identification);
-      return json(route, { results: [{ id: 1 }] });
+      const sent = request.postDataJSON().identification;
+      this.identified.push(sent);
+      const mine = named('me', TAXA.find((t) => t.id === sent.taxon_id)!, 50 + this.identified.length, sent.body);
+      mine.disagreement = sent.disagreement ?? false;
+      const names = this.observations.find((o) => o.uuid === sent.observation_id)?.identifications;
+      for (const i of names ?? []) if (i.user.login === 'me') i.current = false;
+      names?.push(mine);
+      return json(route, { results: [{ id: 1, uuid: mine.uuid, taxon: { id: sent.taxon_id } }] });
     }
     const ids = url.searchParams.get('id')?.split(',').map(Number);
     if (path === '/observations') return page(route, this.observations.filter((o) => !ids || ids.includes(o.id)));

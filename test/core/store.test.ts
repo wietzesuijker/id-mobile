@@ -153,7 +153,7 @@ test('deleting a pack keeps unsent work and anything another pack uses', async (
   for (const o of [a, b, c, d]) await store.savePhoto(o.photos[0]!.id, 'large', `file://${o.id}`, 1);
   await store.decide(c, identify(germanica));
   await store.decide(d, identify(germanica));
-  await store.markSent(d.uuid, true);
+  await store.markSent(d.uuid, null, true);
 
   const orphans = await store.removePack('q');
   expect(orphans.sort()).toEqual(['file://1', 'file://4']);
@@ -174,7 +174,7 @@ test('undoing a change to a sent name leaves it sent', async () => {
   const o = observation(1);
   await store.addPack(pack, [o]);
   await store.decide(o, identify(germanica));
-  await store.markSent(o.uuid, true);
+  await store.markSent(o.uuid, null, true);
   const sent = (await store.decisionFor(o.uuid))!;
   await store.decide(o, identify(vulgaris));
   await store.restore(sent);
@@ -197,7 +197,7 @@ test('the outbox keeps every unsent name and only the latest sent ones', async (
   const all = Array.from({ length: SENT_SHOWN + 2 }, (_, i) => observation(i + 1));
   await store.addPack(pack, all);
   for (const o of all) await store.decide(o, identify(germanica));
-  for (const o of all.slice(1).reverse()) await store.markSent(o.uuid, true);
+  for (const o of all.slice(1).reverse()) await store.markSent(o.uuid, null, true);
 
   const shown = (await store.decisions()).map((d) => d.observation.id);
   expect(shown).toHaveLength(SENT_SHOWN + 1);

@@ -139,14 +139,17 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
       if (!user) throw new ApiError('auth', 'No user for this sign-in');
       return user;
     },
-    /** `onPost` runs right before the request leaves, after any wait. If it throws, nothing is sent. */
-    async send(observationUuid: string, decision: Decision, onPost?: () => void) {
+    /**
+     * The uuid of the new identification, if the answer has it.
+     * `onPost` runs right before the request leaves, after any wait. If it throws, nothing is sent.
+     */
+    async send(observationUuid: string, decision: Decision, onPost?: () => void): Promise<string | null> {
       if (decision.kind === 'pass') {
         await call('POST', `/observations/${observationUuid}/review`, undefined, onPost);
-        return;
+        return null;
       }
       const answer = await call('POST', '/identifications', {
-        fields: { id: true },
+        fields: { id: true, uuid: true, taxon: { id: true } },
         identification: {
           observation_id: observationUuid,
           taxon_id: decision.taxon.id,
@@ -155,7 +158,10 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
         },
       }, onPost);
       // A network's own sign-in page can answer 200 as well.
-      if (!identified.safeParse(answer).success) throw new ApiError('unreadable', 'No identification in the answer');
+      const posted = identified.safeParse(answer).data?.results[0];
+      if (!posted) throw new ApiError('unreadable', 'No identification in the answer');
+      // iNaturalist saves the accepted name in place of an inactive one. Then it is not the name that was sent.
+      return posted.taxon?.id === decision.taxon.id ? (posted.uuid ?? null) : null;
     },
   };
 }

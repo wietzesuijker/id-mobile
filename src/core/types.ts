@@ -62,6 +62,8 @@ export type Seen = {
   identifications: string[];
   /** Names that were already withdrawn. Missing from decisions made in early builds. */
   withdrawn?: string[];
+  /** The latest name sent from here, by any account. A screen or a download can hold an older copy of the record, without it. */
+  sent?: { uuid: string; at: number };
   photos: number[];
 };
 

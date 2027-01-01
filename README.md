@@ -37,6 +37,7 @@ The app stores what you saw along with what you decided. When you send, it fetch
 | Your account gave another name elsewhere | Held |
 | The observation is gone | Held |
 | The answer to an earlier try got lost | Nothing is posted for two minutes. Then the record is read again, which shows whether the name arrived |
+| iNaturalist does not show the last name sent from here yet | The change waits for up to two minutes. After that, the name counts as deleted there |
 
 The rules are one pure function in [`src/core/reconcile.ts`](src/core/reconcile.ts).
 

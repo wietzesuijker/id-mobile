@@ -155,7 +155,7 @@ export default function PackScreen() {
           <Slip tone={held ? 'warnTint' : 'tint'}>
             <T as="strong">{describe(mine.decision)}</T>
             <T as="small">
-              {held ? HELD[held].title : mine.state === 'sent' ? 'You sent this'
+              {held ? HELD[held].title : mine.state === 'sent' ? 'Sent to iNaturalist'
                 : lostAnswer(mine, sending)?.title ?? 'You chose this. Not sent yet'}
             </T>
           </Slip>

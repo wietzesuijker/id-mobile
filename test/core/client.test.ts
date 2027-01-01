@@ -1,5 +1,5 @@
 import { createApi } from '../../src/api/client';
-import { germanica, identify, pack } from './helpers';
+import { germanica, identify, pack, vulgaris } from './helpers';
 
 const answering = (status: number, body: unknown = null) => {
   const fetch = jest.fn(async () => new Response(body === null ? null : JSON.stringify(body), { status }));
@@ -94,6 +94,14 @@ test('the disagreement answer is sent only when it was asked', async () => {
   expect(await sent(null)).toEqual({ observation_id: 'obs-1', taxon_id: 4 });
   expect(await sent(false)).toMatchObject({ disagreement: false });
   expect(await sent(true)).toMatchObject({ disagreement: true });
+});
+
+const UUID = '0e1c2b3a-0000-4000-8000-000000000009';
+test.each([
+  [UUID, germanica, UUID], ['../users/me', germanica, null], [undefined, germanica, null],
+  [UUID, vulgaris, null], [UUID, undefined, null],
+])('a name is sent, and known by its uuid only when the answer has that name, %s %j', async (uuid, taxon, kept) => {
+  expect(await answering(200, { results: [{ id: 9, uuid, taxon }] }).api.send('obs-1', identify(germanica))).toBe(kept);
 });
 
 test.each([[null], [{}], [{ results: [] }]])('a name counts as sent only when the answer has it, unlike %j', async (body) => {
