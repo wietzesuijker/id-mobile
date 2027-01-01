@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLive, useSentNames } from '../ui/app-state';
 import { Feed } from '../ui/Feed';
+import { GROUP_KEYS, GroupTile } from '../ui/Groups';
 import { Hero } from '../ui/Hero';
 import { loadHome } from '../ui/home';
 import { ArrowRight, Search, Settings } from '../ui/icons';
@@ -28,15 +29,14 @@ export default function Home() {
   if (!home || !names || !picture) return null;
   if (home.fresh) return <Redirect href="/round" />;
 
-  const settled = names.filter((n) => n.record?.grade === 'research' && n.result?.kind !== 'disagreed' && n.result?.kind !== 'withdrawn').length;
+  const settled = names.filter((n) => n.finished).length;
   const differ = names.filter((n) => n.unseen && n.result?.kind === 'disagreed').length;
   const news = [
+    differ > 0 && `Someone disagrees on ${plural(differ, 'record')}. Look again`,
     home.held > 0 && `${plural(home.held, 'name needs', 'names need')} another look`,
     home.ready > 0 && `${plural(home.ready, 'name')} ready to send`,
-    differ > 0 && `${plural(differ, 'person', 'people')} disagreed with you`,
-    settled > 0 && `${plural(settled, 'record')} you named ${settled === 1 ? 'is' : 'are'} now research grade`,
+    settled > 0 && `${plural(settled, 'record')} became research grade after your name`,
   ].filter((line) => line !== false);
-  const naming = home.feeds.some((f) => f.pack.kind === 'identify');
   const met = home.species.filter((s) => home.matched.has(s.taxon.id)).length;
 
   return (
@@ -60,14 +60,16 @@ export default function Home() {
             <Button label={home.held > 0 ? 'Look again' : home.ready > 0 ? 'Check and send' : 'See what happened'} icon={ArrowRight} kind="tonal" onPress={() => router.push('/outbox')} testID="outbox" />
           </View>
         ) : null}
-        {naming ? null : (
-          <View style={styles.section}>
-            <T as="heading">Some records need one more name</T>
-            <T>When a second person names the same species, iNaturalist usually counts a record as research grade, and researchers can use it. Find the ones you can settle.</T>
-            <Button label="Find records to settle" kind={hero ? 'tonal' : 'filled'} onPress={() => router.push('/new')} testID="settle" />
-          </View>
-        )}
         {home.feeds.map(({ pack, photos }) => <Feed key={pack.id} pack={pack} photos={photos} />)}
+        <View style={styles.groups}>
+          <View style={styles.section}>
+            <T as="heading">Real records wait for a second name</T>
+            <T>Most already have one. If you reach the same species on your own, the record will probably become research grade. Start with what you know.</T>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+            {GROUP_KEYS.map((g) => <GroupTile key={g} group={g} width={132} onPress={() => router.push({ pathname: '/new', params: { group: g } })} />)}
+          </ScrollView>
+        </View>
         <View style={styles.wall}>
           <View style={styles.section}>
             <T as="heading">{met === 0 ? 'Species to meet' : `You have matched ${met} of ${home.species.length}`}</T>
@@ -86,4 +88,6 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xs, minHeight: 56 },
   section: { gap: space.m, paddingHorizontal: space.l, maxWidth: 640 },
   wall: { gap: space.l },
+  groups: { gap: space.l },
+  strip: { gap: space.s, paddingHorizontal: space.l },
 });

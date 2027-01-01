@@ -103,7 +103,7 @@ export default function Layout() {
         >
           <Stack.Screen name="index" options={{ title: 'ID Mobile', headerShown: false }} />
           <Stack.Screen name="round" options={{ headerShown: false }} />
-          <Stack.Screen name="new" options={{ title: 'I know a group' }} />
+          <Stack.Screen name="new" options={{ title: '' }} />
           <Stack.Screen name="pack/[id]" options={{ title: '' }} />
           <Stack.Screen name="name/[uuid]" options={sheet('Name it')} />
           <Stack.Screen name="photos/[uuid]" options={sheet('Photos')} />

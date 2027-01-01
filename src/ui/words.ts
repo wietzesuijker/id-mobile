@@ -1,7 +1,7 @@
 import type { ApiErrorKind } from '../api/client';
 import type { Question } from '../core/question';
 import type { Since } from '../core/since';
-import type { Decision, HoldReason, Identification, Taxon } from '../core/types';
+import type { Decision, HoldReason, Identification, Observation, Taxon } from '../core/types';
 import type { DecisionRecord } from '../db/store';
 import { plainName } from './TaxonName';
 
@@ -10,6 +10,10 @@ export const describe = (d: Decision) => (d.kind === 'pass' ? 'Reviewed, no name
 
 export const askFor = ({ choices: [a, b, ...more] }: Question) =>
   (a && b && more.length === 0 ? `${plainName(a.taxon)} or ${plainName(b.taxon)}?` : 'Which of these is it?');
+
+/** What to ask about a record that waits, without giving away what others called it. */
+export const waitingFor = ({ taxon }: Observation) =>
+  (taxon ? 'Someone has named this. What do you see?' : 'Nobody has named this yet. What do you see?');
 
 /** What someone else did with a name after it was sent. */
 export const heard = (mine: Taxon, { kind, other }: Extract<Since, { other: Identification }>) => ({

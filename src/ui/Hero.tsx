@@ -7,7 +7,7 @@ import { Button, T } from './primitives';
 import type { Picture } from './questions';
 import { space, useLayout } from './theme';
 import { WholePhoto } from './WholePhoto';
-import { askFor } from './words';
+import { askFor, waitingFor } from './words';
 
 /** The next photo that waits for this person, and the one thing to do with it. */
 export function Hero({ hero, source }: { hero: HeroState; source: Picture }) {
@@ -27,8 +27,7 @@ export function Hero({ hero, source }: { hero: HeroState; source: Picture }) {
         </View>
       </View>
       <View style={[styles.words, beside && styles.half]}>
-        <T as={beside ? 'display' : 'title'}>{hero.kind === 'practise' ? askFor(hero.question)
-          : hero.pack.filter.focus ? 'One more name could settle this' : 'What would you call this?'}</T>
+        <T as={beside ? 'display' : 'title'}>{hero.kind === 'practise' ? askFor(hero.question) : waitingFor(hero.observation)}</T>
         <Button label={label} onPress={open} testID="start" />
       </View>
     </View>
