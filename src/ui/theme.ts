@@ -31,14 +31,16 @@ export const useTheme = (): Theme => themeOf(useContext(Ground), useColorScheme(
 const means = new Map<string, string>();
 /** The mean colour of a photo on this phone, undefined until it is known and null when it cannot be read. */
 export function useMean(uri: string | null | undefined): string | null | undefined {
-  const [, known] = useState(0);
-  const mean = uri ? means.get(uri) : null;
+  const [found, setFound] = useState<{ uri: string; colour: string }>();
+  // React Compiler remembers what `means` said for an address, so a colour that comes later has to come through state.
+  const mean = uri ? (found?.uri === uri ? found.colour : means.get(uri)) : null;
   useEffect(() => {
     if (!uri || means.has(uri)) return;
     let gone = false;
-    meanColour(uri).catch(() => null).then((colour) => {
-      means.set(uri, colour ?? '');
-      if (!gone) known((n) => n + 1);
+    meanColour(uri).catch(() => null).then((read) => {
+      const colour = read ?? '';
+      means.set(uri, colour);
+      if (!gone) setFound({ uri, colour });
     });
     return () => { gone = true; };
   }, [uri]);

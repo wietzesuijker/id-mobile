@@ -21,7 +21,8 @@ export const photoFiles: PhotoFiles = {
   async save({ photo, size }) {
     const url = photoUrl(photo, size);
     const signal = AbortSignal.timeout(PATIENCE_MS);
-    const response = await fetch(url, { signal }).catch(() => fetch(url, { mode: 'no-cors', signal }));
+    // Without no-cache, a photo already on screen would be saved as a copy that the page cannot read.
+    const response = await fetch(url, { cache: 'no-cache', signal }).catch(() => fetch(url, { mode: 'no-cors', signal }));
     const unreadable = response.type === 'opaque';
     if (!unreadable && !response.ok) throw new Error(`Photo ${photo.id}: ${response.status}`);
     const bytes = unreadable ? TYPICAL_BYTES[size] : (await response.clone().blob()).size;

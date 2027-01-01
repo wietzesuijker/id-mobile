@@ -96,3 +96,18 @@ for (const [setting, use] of Object.entries(SETTINGS))
       await check(page, 'j-failed', setting);
     });
   });
+
+test('the page takes its colour from the photo as soon as the photo has been read', async ({ page, context }) => {
+  const green = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNQaDAAAAGUANHragfEAAAAAElFTkSuQmCC';
+  await context.route(/\/photos\/\d+\//, (route) =>
+    route.fulfill({ contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: Buffer.from(green, 'base64') }));
+  await page.goto('./new?group=any');
+  await page.getByTestId('download').click();
+  await expect(page).toHaveURL(/\/pack\//);
+  await expect.poll(() => page.getByText(/^1 of \d+$/).evaluate((text) => {
+    let at: Element | null = text;
+    while (at && getComputedStyle(at).backgroundColor === 'rgba(0, 0, 0, 0)') at = at.parentElement;
+    const [red, grass, blue] = getComputedStyle(at!).backgroundColor.match(/\d+/g)!.map(Number);
+    return grass! > red! && grass! > blue!;
+  })).toBe(true);
+});
