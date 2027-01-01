@@ -68,10 +68,10 @@ const EARLIER_MAYBE_SENT = {
 };
 
 /** What to say when the answer from iNaturalist was lost. `sending` is whether a send is running now. */
-export const lostAnswer = ({ state, cutOffAt, decidedAt }: DecisionRecord, sending: boolean) => {
+export const lostAnswer = ({ state, cutOff, decidedAt }: DecisionRecord, sending: boolean) => {
   if (state === 'sending') return sending ? null : MAYBE_SENT;
-  if (state !== 'pending' || cutOffAt === null) return null;
-  return cutOffAt < decidedAt ? EARLIER_MAYBE_SENT : MAYBE_SENT;
+  if (state !== 'pending' || cutOff === null) return null;
+  return cutOff.at < decidedAt ? EARLIER_MAYBE_SENT : MAYBE_SENT;
 };
 
 /** Why a decision was not taken. */

@@ -111,19 +111,19 @@ export function AppProvider({ store, initialLogin, children }: {
   useEffect(() => {
     if (!onWifi) return;
     void store.packs().then((packs) =>
-      packs.filter((p) => p.photosMissing > 0 || !p.namesReady).forEach((p) => void fill(p.id)),
+      packs.filter((p) => p.photosMissing + p.referencesMissing > 0 || !p.namesReady).forEach((p) => void fill(p.id)),
     );
   }, [store, onWifi, fill]);
 
   const leave = useCallback(async () => {
     await signOut();
-    await store.saveSetting('login', '');
     setLogin(null);
-  }, [store]);
+  }, []);
 
-  const follow = useCallback(async (send: Promise<SyncResult>) => {
+  const follow = useCallback(async (send: Promise<SyncResult> | null) => {
     try {
       const result = await send;
+      if (!result) return;
       setLastSend(result);
       if (result.stopped === 'auth') await leave();
     } finally {
@@ -134,8 +134,7 @@ export function AppProvider({ store, initialLogin, children }: {
 
   // Android can rebuild the screens in the middle of a send.
   useEffect(() => {
-    const send = sendUnderWay();
-    if (send) void follow(send);
+    void follow(sendUnderWay());
   }, [follow]);
 
   const take = async (uuid: string, write: () => Promise<boolean>) => {
@@ -147,18 +146,8 @@ export function AppProvider({ store, initialLogin, children }: {
   const value: AppState = {
     store, api, online, login, filling, fill, sending, lastSend, last, refused,
     async signIn() {
-      if (!(await signIn())) return;
-      // Until iNaturalist says who this is, nothing may be sent under the previous name.
-      await store.saveSetting('login', '');
-      setLogin(null);
-      try {
-        const me = await api.me();
-        await store.saveSetting('login', me.login);
-        setLogin(me.login);
-      } catch (e) {
-        await leave();
-        throw e;
-      }
+      const login = await signIn();
+      if (login) setLogin(login);
     },
     signOut: leave,
     remove: (packId) => removePack(store, photoFiles, packId),

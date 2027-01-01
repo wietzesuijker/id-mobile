@@ -11,6 +11,7 @@ test.each([
   [403, 'rejected'],
   [404, 'rejected'],
   [422, 'rejected'],
+  [408, 'busy'],
   [429, 'busy'],
   [503, 'busy'],
 ])('status %i is %s', async (status, kind) => {
@@ -73,7 +74,7 @@ test('an identification whose name was deleted is left out', async () => {
 });
 
 test('the disagreement answer is sent only when it was asked', async () => {
-  const { api, fetch } = answering(200, {});
+  const { api, fetch } = answering(200, { results: [{ id: 9 }] });
   const sent = async (disagreement: boolean | null) => {
     await api.send('obs-1', identify(germanica, disagreement));
     const [, init] = fetch.mock.lastCall as unknown as [string, RequestInit];
@@ -82,4 +83,8 @@ test('the disagreement answer is sent only when it was asked', async () => {
   expect(await sent(null)).toEqual({ observation_id: 'obs-1', taxon_id: 4 });
   expect(await sent(false)).toMatchObject({ disagreement: false });
   expect(await sent(true)).toMatchObject({ disagreement: true });
+});
+
+test.each([[null], [{}], [{ results: [] }]])('a name counts as sent only when the answer has it, unlike %j', async (body) => {
+  await expect(answering(200, body).api.send('obs-1', identify(germanica))).rejects.toMatchObject({ kind: 'unreadable' });
 });

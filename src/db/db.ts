@@ -15,7 +15,7 @@ export type Db = {
   write(...statements: Statement[]): Promise<number>;
 };
 
-const MIGRATIONS = [
+export const MIGRATIONS = [
   `
   CREATE TABLE pack (
     id TEXT PRIMARY KEY,
@@ -90,6 +90,16 @@ const MIGRATIONS = [
   DROP TABLE photo;
   ALTER TABLE sized_photo RENAME TO photo;
   ALTER TABLE checklist ADD COLUMN photo TEXT;
+  `,
+  // On its own, because a name that may still arrive outlives the decision it came from.
+  `
+  CREATE TABLE cut_off (
+    observation_uuid TEXT PRIMARY KEY,
+    login TEXT NOT NULL,
+    at INTEGER NOT NULL
+  ) WITHOUT ROWID;
+  ALTER TABLE decision DROP COLUMN cut_off_at;
+  ALTER TABLE decision ADD COLUMN sender TEXT;
   `,
 ];
 

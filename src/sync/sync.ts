@@ -36,7 +36,8 @@ async function run(store: Store, api: Api, me: string): Promise<SyncResult> {
     let live = new Map<number, Observation | 'unreadable'>();
     let readAt = 0;
     let readTo = 0;
-    const readIsOld = () => Date.now() - readAt > READ_LASTS_MS;
+    // A clock can also be set back.
+    const readIsOld = () => Math.abs(Date.now() - readAt) > READ_LASTS_MS;
     for (let i = 0; i < pending.length; i++) {
       const record = pending[i]!;
       if (i >= readTo || readIsOld()) {
@@ -45,22 +46,23 @@ async function run(store: Store, api: Api, me: string): Promise<SyncResult> {
         readTo = i + BATCH;
         live = await api.observations(batch.map((p) => p.observation.id));
       }
-      const { observation: { id, uuid }, decision, seen, cutOffAt } = record;
-      if (!(await store.claim(record))) continue;
+      const { observation: { id, uuid }, decision, seen, cutOff } = record;
+      if (!(await store.claim(record, me))) continue;
       const now = live.get(id) ?? null;
       if (now === 'unreadable') {
-        await store.hold(uuid, 'unreadable', null);
+        await store.hold(uuid, 'unreadable', null, false);
         result.held++;
         continue;
       }
-      const outcome = reconcile(decision, seen, now, me, cutOffAt !== null);
+      const canStillLand = cutOff !== null && Math.abs(readAt - cutOff.at) < CAN_STILL_LAND_MS;
+      const outcome = reconcile(decision, seen, now, me, cutOff?.by ?? null);
       if (outcome.action === 'hold') {
-        await store.hold(uuid, outcome.reason, now);
+        await store.hold(uuid, outcome.reason, now, now !== null && (!canStillLand || outcome.reason === 'withdrawn'));
         result.held++;
         continue;
       }
       if (outcome.action === 'send') {
-        if (cutOffAt !== null && decision.kind === 'identify' && Math.abs(Date.now() - cutOffAt) < CAN_STILL_LAND_MS) {
+        if (canStillLand && decision.kind === 'identify') {
           await store.markPending(uuid, false);
           result.unsure++;
           continue;
@@ -79,16 +81,18 @@ async function run(store: Store, api: Api, me: string): Promise<SyncResult> {
             continue;
           }
           if (posted && e instanceof ApiError && e.kind === 'rejected') {
-            await store.hold(uuid, 'rejected', now, e.message);
+            await store.hold(uuid, 'rejected', now, !canStillLand, e.message);
             result.held++;
             continue;
           }
-          // Only an answer below 500 proves that it did not land.
-          await store.markPending(uuid, posted && !(e instanceof ApiError && e.status > 0 && e.status < 500));
+          // Only an answer below 500 proves that it did not land, except 408, where the server stopped waiting.
+          const refused = e instanceof ApiError && e.status > 0 && e.status < 500 && e.status !== 408;
+          await store.markPending(uuid, posted && !refused);
           throw e;
         }
       }
-      await store.markSent(uuid);
+      // Passing a record says nothing about an earlier name for it.
+      await store.markSent(uuid, decision.kind === 'identify');
       result.sent++;
     }
   } catch (e) {

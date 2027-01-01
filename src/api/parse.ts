@@ -24,7 +24,7 @@ const taxon = rawTaxon.transform(toTaxon);
 const rawPhoto = z.object({ id: z.number(), url: z.string(), attribution: z.string().nullish() });
 const toPhoto = (p: z.output<typeof rawPhoto>): Photo => ({
   id: p.id,
-  template: p.url.replace(/\/square\.(\w+)/, '/{size}.$1'),
+  template: p.url.replace(/\/square\.(\w*)/, '/{size}.$1'),
   attribution: p.attribution ?? '',
 });
 const photo = rawPhoto.transform(toPhoto);
@@ -113,6 +113,7 @@ export const checklistPage = results(
 export const placesPage = results(
   z.object({ place: z.object({ id: z.number(), display_name: z.string() }).nullish() }),
 );
+export const identified = z.object({ results: z.array(z.object({ id: z.number() })).min(1) });
 export const mePage = results(z.object({ id: z.number(), login: z.string() }));
 
 const TAXON_FIELDS = 'id:!t,name:!t,rank:!t,rank_level:!t,preferred_common_name:!t,ancestor_ids:!t';

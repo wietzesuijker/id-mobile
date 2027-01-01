@@ -16,7 +16,10 @@ export type Pack = {
   namesReady: boolean;
   total: number;
   decided: number;
+  /** Of the photos to name. */
   photosMissing: number;
+  /** Photos to compare with that are still to come. Some never will, so a pack is ready without them. */
+  referencesMissing: number;
 };
 
 export type DecisionRecord = {
@@ -28,8 +31,8 @@ export type DecisionRecord = {
   detail: string | null;
   decidedAt: number;
   sentAt: number | null;
-  /** When a send was last cut off before iNaturalist answered. Null once the record has shown what happened. */
-  cutOffAt: number | null;
+  /** The last name posted for this record without an answer, as whom and when. Null once the record has shown what happened. */
+  cutOff: { by: string; at: number } | null;
 };
 
 /** Photos to be named are kept large, the ones to compare them with medium. */
@@ -41,7 +44,8 @@ export type BlindPick = { pick: Taxon; existing: Taxon | null; agreement: Agreem
 
 type DecisionRow = {
   observation: string; json: string; seen: string; state: DecisionState;
-  reason: HoldReason | null; detail: string | null; decided_at: number; sent_at: number | null; cut_off_at: number | null;
+  reason: HoldReason | null; detail: string | null; decided_at: number; sent_at: number | null;
+  cut_off_by: string | null; cut_off_at: number | null;
 };
 
 /** How many sent names `decisions` goes back. */
@@ -64,8 +68,14 @@ const toRecord = (r: DecisionRow): DecisionRecord => ({
   detail: r.detail,
   decidedAt: r.decided_at,
   sentAt: r.sent_at,
-  cutOffAt: r.cut_off_at,
+  cutOff: r.cut_off_by === null || r.cut_off_at === null ? null : { by: r.cut_off_by, at: r.cut_off_at },
 });
+
+/** Notes the names being sent as cut off. Runs before they leave the state `sending`. */
+const CUT_OFF = `
+  INSERT INTO cut_off SELECT observation_uuid, sender, ? FROM decision
+  WHERE state = 'sending' AND json ->> 'kind' = 'identify' AND observation_uuid = coalesce(?, observation_uuid)
+  ON CONFLICT (observation_uuid) DO UPDATE SET login = excluded.login, at = excluded.at`;
 
 export type Store = ReturnType<typeof createStore>;
 
@@ -88,10 +98,12 @@ export function createStore(db: Db, now: () => number = Date.now) {
       id: t.id, json: JSON.stringify(t), level: t.rankLevel, search: searchable(t.common, t.name),
     })))],
   ];
+  const settle = (uuid: string): Statement => ['DELETE FROM cut_off WHERE observation_uuid = ?', [uuid]];
   const decisions = async (where: string, params: (string | number)[] = []) =>
     (await db.all<DecisionRow>(
-      `SELECT o.json AS observation, d.* FROM decision d
-       JOIN observation o ON o.uuid = d.observation_uuid WHERE ${where}`, params,
+      `SELECT o.json AS observation, d.*, c.login AS cut_off_by, c.at AS cut_off_at FROM decision d
+       JOIN observation o ON o.uuid = d.observation_uuid
+       LEFT JOIN cut_off c ON c.observation_uuid = d.observation_uuid WHERE ${where}`, params,
     )).map(toRecord);
 
   return {
@@ -103,7 +115,7 @@ export function createStore(db: Db, now: () => number = Date.now) {
     async packs(only: string | null = null): Promise<Pack[]> {
       const rows = await db.all<{
         id: string; label: string; filter: string; blind: number; created_at: number;
-        names_ready: number; total: number; decided: number; photos_missing: number;
+        names_ready: number; total: number; decided: number; photos_missing: number; references_missing: number;
       }>(`
         SELECT q.*,
           (SELECT count(*) FROM pack_item i WHERE i.pack_id = q.id) AS total,
@@ -111,14 +123,14 @@ export function createStore(db: Db, now: () => number = Date.now) {
             WHERE i.pack_id = q.id) AS decided,
           (SELECT count(DISTINCT p.value ->> 'id')
             FROM pack_item i JOIN observation o ON o.uuid = i.observation_uuid, json_each(o.json, '$.photos') p
-            WHERE i.pack_id = q.id AND p.value ->> 'id' NOT IN (SELECT id FROM photo WHERE size = 'large'))
-          + (SELECT count(DISTINCT c.photo ->> 'id') FROM checklist c
-            WHERE c.pack_id = q.id AND c.photo ->> 'id' NOT IN (SELECT id FROM photo WHERE size = 'medium')) AS photos_missing
+            WHERE i.pack_id = q.id AND p.value ->> 'id' NOT IN (SELECT id FROM photo WHERE size = 'large')) AS photos_missing,
+          (SELECT count(DISTINCT c.photo ->> 'id') FROM checklist c
+            WHERE c.pack_id = q.id AND c.photo ->> 'id' NOT IN (SELECT id FROM photo WHERE size = 'medium')) AS references_missing
         FROM pack q WHERE q.id = coalesce(?, q.id) ORDER BY q.created_at DESC`, [only]);
       return rows.map((r) => ({
         id: r.id, label: r.label, filter: JSON.parse(r.filter), blind: r.blind === 1,
         createdAt: r.created_at, namesReady: r.names_ready === 1,
-        total: r.total, decided: r.decided, photosMissing: r.photos_missing,
+        total: r.total, decided: r.decided, photosMissing: r.photos_missing, referencesMissing: r.references_missing,
       }));
     },
 
@@ -281,7 +293,7 @@ export function createStore(db: Db, now: () => number = Date.now) {
     /** Everything unsent, and the latest of what was sent. */
     decisions: () =>
       decisions(`d.state != 'sent' OR d.observation_uuid IN
-        (SELECT observation_uuid FROM decision WHERE state = 'sent' ORDER BY decided_at DESC LIMIT ?)
+        (SELECT observation_uuid FROM decision WHERE state = 'sent' ORDER BY sent_at DESC LIMIT ?)
         ORDER BY d.state = 'held' DESC, d.decided_at DESC`, [SENT_SHOWN]),
     packDecisions: (packId: string) =>
       decisions('d.observation_uuid IN (SELECT observation_uuid FROM pack_item WHERE pack_id = ?)', [packId]),
@@ -295,23 +307,31 @@ export function createStore(db: Db, now: () => number = Date.now) {
     },
 
     /** A crash can leave decisions mid-send. They go back in line, and reconcile spots any that landed. */
-    recover: () => write([`UPDATE decision SET state = 'pending', cut_off_at = ? WHERE state = 'sending'`, [now()]]),
+    recover: () => write([CUT_OFF, [now(), null]], [`UPDATE decision SET state = 'pending' WHERE state = 'sending'`]),
     /** Takes a decision out of the identifier's hands. False if they changed or undid it since it was read. */
-    claim: (r: DecisionRecord) =>
+    claim: (r: DecisionRecord, me: string) =>
       write([
-        `UPDATE decision SET state = 'sending' WHERE observation_uuid = ? AND state = 'pending' AND decided_at = ?`,
-        [r.observation.uuid, r.decidedAt],
+        `UPDATE decision SET state = 'sending', sender = ? WHERE observation_uuid = ? AND state = 'pending' AND decided_at = ?`,
+        [me, r.observation.uuid, r.decidedAt],
       ]),
     markPending: (uuid: string, cutOff: boolean) =>
-      write([`UPDATE decision SET state = 'pending', cut_off_at = coalesce(?, cut_off_at) WHERE observation_uuid = ?`,
-        [cutOff ? now() : null, uuid]]),
-    markSent: (uuid: string) =>
-      write([`UPDATE decision SET state = 'sent', sent_at = ?, cut_off_at = NULL WHERE observation_uuid = ?`, [now(), uuid]]),
-    hold: (uuid: string, reason: HoldReason, live: Observation | null, detail: string | null = null) =>
       write(
-        [`UPDATE decision SET state = 'held', reason = ?, detail = ?, cut_off_at = iif(?, NULL, cut_off_at) WHERE observation_uuid = ?`,
-          [reason, detail, live ? 1 : 0, uuid]],
+        ...(cutOff ? [[CUT_OFF, [now(), uuid]] satisfies Statement] : []),
+        [`UPDATE decision SET state = 'pending' WHERE observation_uuid = ?`, [uuid]],
+      ),
+    /** `settled` means that no earlier name of theirs can still arrive unseen. */
+    markSent: (uuid: string, settled: boolean) =>
+      write(
+        [`UPDATE decision SET state = 'sent', sent_at = ? WHERE observation_uuid = ?`, [now(), uuid]],
+        ...(settled ? [settle(uuid)] : []),
+      ),
+    hold: (
+      uuid: string, reason: HoldReason, live: Observation | null, settled: boolean, detail: string | null = null,
+    ) =>
+      write(
+        [`UPDATE decision SET state = 'held', reason = ?, detail = ? WHERE observation_uuid = ?`, [reason, detail, uuid]],
         ...(live ? [saveObservation(live)] : []),
+        ...(settled ? [settle(uuid)] : []),
       ),
 
     /** The first name given blind stands, whatever is sent afterwards. */

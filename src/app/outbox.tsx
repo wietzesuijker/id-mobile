@@ -18,12 +18,12 @@ export default function Outbox() {
   const insets = useSafeAreaInsets();
   const { login, online, sending, send, lastSend } = useApp();
   const load = useCallback(async (store: Store) => {
-    const [all, stored] = await Promise.all([store.decisions(), store.photoUris()]);
-    return { all, stored };
+    const [all, stored, tally] = await Promise.all([store.decisions(), store.photoUris(), store.decisionTally()]);
+    return { all, stored, tally };
   }, []);
   const data = useLive(load);
   if (!data) return null;
-  const { all, stored } = data;
+  const { all, stored, tally } = data;
   const waiting = all.filter((d) => d.state === 'pending' || d.state === 'sending').length;
 
   const outcome = lastSend && !sending
@@ -40,7 +40,7 @@ export default function Outbox() {
     <View style={styles.page}>
       <FlatList
         data={all} keyExtractor={(d) => d.observation.uuid} contentContainerStyle={styles.list}
-        ListFooterComponent={all.filter((d) => d.state === 'sent').length === SENT_SHOWN
+        ListFooterComponent={(tally.sent ?? 0) > SENT_SHOWN
           ? <T as="small" tone="quiet">Older sent names are not shown.</T> : undefined}
         ListEmptyComponent={<Empty title="Nothing here yet">Names you give are kept here until you send them.</Empty>}
         renderItem={({ item }) => <Line record={item} photo={stored.get(item.observation.photos[0]?.id ?? 0)} />}

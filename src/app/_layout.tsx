@@ -12,7 +12,7 @@ import { maybeCompleteAuthSession } from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { isSignedIn } from '../api/session';
+import { signedInAs } from '../api/session';
 import { openAppDb } from '../db/open';
 import { createStore, type Store } from '../db/store';
 import { start } from '../platform/start';
@@ -51,8 +51,7 @@ export default function Layout() {
   useEffect(() => {
     (async () => {
       const store = await openStore();
-      // A browser forgets the sign-in when the tab closes, while the store remembers who it was.
-      setBoot({ store, login: (await isSignedIn()) ? (await store.setting('login')) || null : null });
+      setBoot({ store, login: await signedInAs() });
     })().catch((e: unknown) => setBoot({ error: e instanceof Error ? e.message : String(e) }));
   }, []);
 

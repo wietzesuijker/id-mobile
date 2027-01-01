@@ -88,7 +88,7 @@ export class INaturalist {
         await this.beforeAccept();
         this.identified.push(request.postDataJSON().identification);
       }
-      return json(route, { results: [] });
+      return json(route, { results: [{ id: 1 }] });
     }
     const ids = url.searchParams.get('id')?.split(',').map(Number);
     if (path === '/observations') return page(route, this.observations.filter((o) => !ids || ids.includes(o.id)));
@@ -145,3 +145,10 @@ export async function signIn(p: Page) {
   await popup;
   await expect(p.getByText('Signed in as me')).toBeVisible();
 }
+
+/** Runs in the page. */
+export const fillStorage = () => {
+  const put = IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put = function () { throw new DOMException('Full', 'QuotaExceededError'); };
+  Object.assign(window, { makeRoom: () => { IDBObjectStore.prototype.put = put; } });
+};

@@ -27,7 +27,8 @@ export const observation = (id: number, over: Partial<Observation> = {}): Observ
 
 /** Takes a database back to how the first version made it. */
 export const FIRST_VERSION = `
-  ALTER TABLE decision DROP COLUMN cut_off_at;
+  DROP TABLE cut_off;
+  ALTER TABLE decision DROP COLUMN sender;
   ALTER TABLE checklist DROP COLUMN photo;
   DROP TABLE photo;
   CREATE TABLE photo (id INTEGER PRIMARY KEY, uri TEXT NOT NULL, bytes INTEGER NOT NULL);

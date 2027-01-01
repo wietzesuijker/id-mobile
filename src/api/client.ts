@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import {
-  checklistPage, FIELDS, mePage, observation, observationsPage, packPage, placesPage, taxaPage,
+  checklistPage, FIELDS, identified, mePage, observation, observationsPage, packPage, placesPage, taxaPage,
 } from './parse';
 import { checklistParams, observationParams, type PackFilter } from '../core/filter';
 import { AGENT } from '../platform/agent';
@@ -27,7 +27,7 @@ export class ApiError extends Error {
 }
 
 const kindOf = (status: number): ApiErrorKind =>
-  status === 401 ? 'auth' : status === 429 || status >= 500 ? 'busy' : 'rejected';
+  status === 401 ? 'auth' : status === 408 || status === 429 || status >= 500 ? 'busy' : 'rejected';
 
 /** One request, with every way it can go wrong turned into an ApiError. */
 export async function request(url: string, init: RequestInit, doFetch: typeof fetch = fetch): Promise<unknown> {
@@ -139,7 +139,7 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
         await call('POST', `/observations/${observationUuid}/review`, undefined, onPost);
         return;
       }
-      await call('POST', '/identifications', {
+      const answer = await call('POST', '/identifications', {
         fields: { id: true },
         identification: {
           observation_id: observationUuid,
@@ -148,6 +148,8 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
           ...(decision.body ? { body: decision.body } : {}),
         },
       }, onPost);
+      // A network's own sign-in page can answer 200 as well.
+      if (!identified.safeParse(answer).success) throw new ApiError('unreadable', 'No identification in the answer');
     },
   };
 }

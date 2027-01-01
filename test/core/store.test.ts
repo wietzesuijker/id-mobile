@@ -30,7 +30,7 @@ test('a name given in the first version survives the update', async () => {
   sqlite.exec(`INSERT INTO photo VALUES (10, 'file://10', 7)`);
 
   const updated = createStore(await openDb(connection(sqlite)));
-  expect(await updated.pending()).toMatchObject([{ decision: { taxon: { id: 4 } }, cutOffAt: null }]);
+  expect(await updated.pending()).toMatchObject([{ decision: { taxon: { id: 4 } }, cutOff: null }]);
   expect(await updated.photoUris()).toEqual(new Map([[10, 'file://10']]));
   expect(await updated.packs()).toMatchObject([{ photosMissing: 0 }]);
 });
@@ -106,7 +106,7 @@ test('a decision can be changed and undone until it is being sent', async () => 
   await store.decide(o, identify(vulgaris));
   expect((await store.pending()).map((d) => d.decision)).toEqual([identify(vulgaris)]);
 
-  await store.claim((await store.decisionFor(o.uuid))!);
+  await store.claim((await store.decisionFor(o.uuid))!, 'me');
   await store.decide(o, identify(germanica));
   await store.undo(o.uuid);
   expect(await store.decisionFor(o.uuid)).toMatchObject({ state: 'sending', decision: identify(vulgaris) });
@@ -124,7 +124,7 @@ test('deleting a pack keeps unsent work and anything another pack uses', async (
   for (const o of [a, b, c, d]) await store.savePhoto(o.photos[0]!.id, 'large', `file://${o.id}`, 1);
   await store.decide(c, identify(germanica));
   await store.decide(d, identify(germanica));
-  await store.markSent(d.uuid);
+  await store.markSent(d.uuid, true);
 
   const orphans = await store.removePack('q');
   expect(orphans.sort()).toEqual(['file://1', 'file://4']);
@@ -145,7 +145,7 @@ test('undoing a change to a sent name leaves it sent', async () => {
   const o = observation(1);
   await store.addPack(pack, [o]);
   await store.decide(o, identify(germanica));
-  await store.markSent(o.uuid);
+  await store.markSent(o.uuid, true);
   const sent = (await store.decisionFor(o.uuid))!;
   await store.decide(o, identify(vulgaris));
   await store.restore(sent);
@@ -168,12 +168,13 @@ test('the outbox keeps every unsent name and only the latest sent ones', async (
   const all = Array.from({ length: SENT_SHOWN + 2 }, (_, i) => observation(i + 1));
   await store.addPack(pack, all);
   for (const o of all) await store.decide(o, identify(germanica));
-  for (const o of all.slice(1)) await store.markSent(o.uuid);
+  for (const o of all.slice(1).reverse()) await store.markSent(o.uuid, true);
 
   const shown = (await store.decisions()).map((d) => d.observation.id);
   expect(shown).toHaveLength(SENT_SHOWN + 1);
   expect(shown).toContain(1);
-  expect(shown).not.toContain(2);
+  expect(shown).toContain(2);
+  expect(shown).not.toContain(SENT_SHOWN + 2);
   expect(await store.decisionTally()).toEqual({ pending: 1, sent: SENT_SHOWN + 1 });
 });
 

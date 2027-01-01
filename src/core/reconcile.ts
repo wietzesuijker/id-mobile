@@ -1,4 +1,4 @@
-import type { Decision, HoldReason, Observation, Seen, Taxon } from './types';
+import type { Decision, HoldReason, Identification, Observation, Seen, Taxon } from './types';
 
 export type Outcome =
   | { action: 'send' }
@@ -33,7 +33,8 @@ export function reconcile(
   seen: Seen,
   live: Observation | null,
   me: string,
-  maybeSent = false,
+  /** Who last posted a name for this record without getting an answer. */
+  sentBy: string | null = null,
 ): Outcome {
   if (decision.kind === 'pass') return { action: live ? 'send' : 'done' };
   if (!live) return { action: 'hold', reason: 'gone' };
@@ -43,14 +44,16 @@ export function reconcile(
 
   const mine = current.find((i) => i.login === me);
   const said = (body: string | null | undefined) => body?.trim() ?? '';
-  const landed = mine?.taxon.id === pick.id
-    && (!decision.body || said(decision.body) === said(mine.body))
-    && (decision.disagreement === null || decision.disagreement === mine.disagreement);
-  if (landed) return { action: 'done' };
+  const landed = (i: Identification) => i.taxon.id === pick.id
+    && (!decision.body || said(decision.body) === said(i.body))
+    && (decision.disagreement === null || decision.disagreement === i.disagreement);
+  // Someone may have signed in with another account since.
+  if (current.some((i) => landed(i) && (i.login === me || (i.login === sentBy && !seen.identifications.includes(i.uuid)))))
+    return { action: 'done' };
   if (mine && !seen.identifications.includes(mine.uuid))
     return { action: 'hold', reason: 'own-id-differs' };
-  if (maybeSent && live.identifications.some((i) =>
-    !i.current && i.login === me && i.taxon.id === pick.id && !seen.withdrawn?.includes(i.uuid)))
+  if (sentBy !== null && live.identifications.some((i) =>
+    !i.current && i.login === sentBy && i.taxon.id === pick.id && !seen.withdrawn?.includes(i.uuid)))
     return { action: 'hold', reason: 'withdrawn' };
 
   const livePhotos = new Set(live.photos.map((p) => p.id));

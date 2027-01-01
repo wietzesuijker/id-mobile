@@ -27,7 +27,7 @@ test.beforeEach(async ({ context }) => {
   });
   await context.route('https://api.inaturalist.org/**', async (route) => {
     const request = route.request();
-    if (request.method() !== 'GET') return route.fulfill({ status: 200, headers: CORS, json: { results: [] } });
+    if (request.method() !== 'GET') return route.fulfill({ status: 200, headers: CORS, json: { results: [{ id: 1 }] } });
     const url = new URL(request.url());
     if (url.pathname.endsWith('/users/me'))
       return route.fulfill({ headers: CORS, json: { total_results: 1, results: [{ id: 1, login: 'your_name' }] } });
