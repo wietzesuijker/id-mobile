@@ -135,6 +135,24 @@ export const MIGRATIONS = [
     PRIMARY KEY (pack_id, observation_uuid)
   ) WITHOUT ROWID;
   `,
+  // What became of the names sent. On its own, because it outlives the feed, and with it the decision and the record.
+  `
+  CREATE TABLE sent_name (
+    observation_uuid TEXT PRIMARY KEY,
+    observation_id INTEGER NOT NULL,
+    taxon TEXT NOT NULL,
+    login TEXT,
+    photo TEXT,
+    sent_at INTEGER NOT NULL,
+    read_at INTEGER,
+    result TEXT,
+    unseen INTEGER NOT NULL DEFAULT 0
+  ) WITHOUT ROWID;
+  INSERT INTO sent_name (observation_uuid, observation_id, taxon, login, photo, sent_at)
+    SELECT o.uuid, o.id, d.json -> '$.taxon', nullif(d.sender, ''), o.json -> '$.photos[0]', coalesce(d.sent_at, d.decided_at)
+    FROM decision d JOIN observation o ON o.uuid = d.observation_uuid
+    WHERE d.state = 'sent' AND d.json ->> 'kind' = 'identify' ORDER BY d.sent_at DESC LIMIT 100;
+  `,
 ];
 
 /** One connection, one operation at a time, so no read ever lands inside another caller's transaction. */

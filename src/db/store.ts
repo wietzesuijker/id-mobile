@@ -3,6 +3,7 @@ import { packQueries, saveObservation, type KeptSize } from './packs';
 import { compare, type Agreement } from '../core/compare';
 import { snapshot, withName } from '../core/reconcile';
 import { searchable, searchWords } from '../core/search';
+import type { Since } from '../core/since';
 import type {
   ChecklistEntry, Decision, DecisionState, HoldReason, Identification, Observation, Photo, Seen, Taxon,
 } from '../core/types';
@@ -22,6 +23,27 @@ export type DecisionRecord = {
   cutOff: { by: string; at: number } | null;
 };
 
+/** A name on iNaturalist, which outlives its feed. */
+export type SentName = {
+  uuid: string;
+  id: number;
+  /** The name that was sent. */
+  taxon: Taxon;
+  /** Who sent it. Null for some from before this was kept. */
+  login: string | null;
+  /** The first photo of the record, with its credit. */
+  photo: Photo | null;
+  sentAt: number;
+  /** When the record was last read, or the name sent. */
+  readAt: number | null;
+  /** Null once the record is no longer stored. */
+  record: Observation | null;
+  /** What became of it when the record was last read. Null until then. */
+  result: Since | null;
+  /** The result changed since the person last looked. */
+  unseen: boolean;
+};
+
 export type Reference = { taxon: Taxon; photo: Photo; uri: string };
 
 export type BlindPick = { pick: Taxon; existing: Taxon | null; agreement: Agreement | null };
@@ -32,8 +54,11 @@ type DecisionRow = {
   cut_off_by: string | null; cut_off_at: number | null;
 };
 
-/** How many sent names `decisions` goes back. */
+/** How many sent names `decisions` goes back, and how many are kept with what became of them. */
 export const SENT_SHOWN = 100;
+/** What needs a look comes first. */
+const ORDER: Since['kind'][] = ['disagreed', 'finer', 'agreed', 'waiting', 'withdrawn'];
+const rank = (n: SentName) => ORDER.indexOf(n.result?.kind ?? 'waiting');
 
 const toRecord = (r: DecisionRow): DecisionRecord => ({
   observation: JSON.parse(r.observation),
@@ -252,9 +277,41 @@ export function createStore(db: Db, now: () => number = Date.now) {
           `UPDATE observation SET json = json_set(json, '$.identifications', json(?), '$.taxon', json(?)) WHERE uuid = ?`,
           [JSON.stringify(named.identifications), JSON.stringify(named.taxon), uuid],
         ] satisfies Statement] : []),
+        // `cut_off` knows whose name it was when an earlier one turned out to have landed.
+        [`INSERT OR REPLACE INTO sent_name (observation_uuid, observation_id, taxon, login, photo, sent_at, read_at)
+          SELECT o.uuid, o.id, d.json -> '$.taxon', coalesce(?, d.sender, nullif(c.login, '')), o.json -> '$.photos[0]', d.sent_at, d.sent_at
+          FROM decision d JOIN observation o ON o.uuid = d.observation_uuid LEFT JOIN cut_off c ON c.observation_uuid = o.uuid
+          WHERE o.uuid = ? AND d.json ->> 'kind' = 'identify'`, [mine?.login ?? null, uuid]],
+        [`DELETE FROM sent_name WHERE observation_uuid NOT IN
+          (SELECT observation_uuid FROM sent_name ORDER BY sent_at DESC LIMIT ?)`, [SENT_SHOWN]],
         ...(settled ? [settle(uuid)] : []),
       );
     },
+    /** The latest sent names, what needs a look first, and the newest first within each. */
+    async sentNames(): Promise<SentName[]> {
+      const rows = await db.all<{
+        observation_uuid: string; observation_id: number; taxon: string; login: string | null; photo: string | null;
+        sent_at: number; read_at: number | null; record: string | null; result: string | null; unseen: number;
+      }>(`SELECT s.*, o.json AS record FROM sent_name s LEFT JOIN observation o ON o.uuid = s.observation_uuid
+          ORDER BY s.sent_at DESC`);
+      return rows.map((r): SentName => ({
+        uuid: r.observation_uuid, id: r.observation_id, taxon: JSON.parse(r.taxon), login: r.login,
+        photo: r.photo && JSON.parse(r.photo), sentAt: r.sent_at, readAt: r.read_at,
+        record: r.record && JSON.parse(r.record), result: r.result && JSON.parse(r.result), unseen: r.unseen === 1,
+      })).sort((a, b) => rank(a) - rank(b));
+    },
+    /** Notes that these names were read. Without a `result` the last one stays. One sent again meanwhile is left alone. */
+    saveResults: (read: { name: SentName; result: Since | null; changed: boolean }[]) =>
+      write(...read.map(({ name, result, changed }): Statement => [
+        `UPDATE sent_name SET read_at = ?, result = coalesce(?, result), unseen = unseen OR ?
+         WHERE observation_uuid = ? AND sent_at = ?`,
+        [now(), result && JSON.stringify(result), changed ? 1 : 0, name.uuid, name.sentAt],
+      ])),
+    async unseenResults(): Promise<number> {
+      const [row] = await db.all<{ n: number }>('SELECT count(*) AS n FROM sent_name WHERE unseen');
+      return row?.n ?? 0;
+    },
+    resultsSeen: () => write(['UPDATE sent_name SET unseen = 0 WHERE unseen']),
     hold: (
       uuid: string, reason: HoldReason, live: Observation | null, settled: boolean, detail: string | null = null,
     ) =>
