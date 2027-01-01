@@ -115,7 +115,7 @@ function PackCard({ pack: p }: { pack: Pack }) {
             {[0, 1, 2, 3].map((i) => <Thumb key={i} uri={photos[i]} />)}
           </View>
           <View style={[styles.track, { backgroundColor: theme.line }]}>
-            <View style={[styles.done, { backgroundColor: theme.accent, width: `${(100 * p.decided) / p.total}%` }]} />
+            <View style={[styles.done, { backgroundColor: theme.accent, width: `${(100 * p.decided) / (p.total || 1)}%` }]} />
           </View>
           <View style={styles.facts}>
             <Row>

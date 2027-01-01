@@ -71,6 +71,10 @@ const toRecord = (r: DecisionRow): DecisionRecord => ({
   cutOff: r.cut_off_by === null || r.cut_off_at === null ? null : { by: r.cut_off_by, at: r.cut_off_at },
 });
 
+/** A record left without photos leaves its packs, unless it has been decided on. */
+const DROP_BARE = `DELETE FROM pack_item WHERE observation_uuid NOT IN (SELECT observation_uuid FROM decision)
+  AND observation_uuid IN (SELECT uuid FROM observation WHERE json_array_length(json, '$.photos') = 0)`;
+
 /** Notes the names being posted as cut off. Runs before they leave the state `sending`. */
 const CUT_OFF = `
   INSERT INTO cut_off SELECT observation_uuid, sender, ? FROM decision
@@ -198,6 +202,12 @@ export function createStore(db: Db, now: () => number = Date.now) {
     },
     savePhoto: (id: number, size: KeptSize, uri: string, bytes: number) =>
       write(['INSERT OR REPLACE INTO photo (id, size, uri, bytes) VALUES (?, ?, ?, ?)', [id, size, uri, bytes]]),
+    replacePhotos: (records: { uuid: string; photos: Photo[] }[]) =>
+      write(
+        ...records.map(({ uuid, photos }): Statement =>
+          [`UPDATE observation SET json = json_set(json, '$.photos', json(?)) WHERE uuid = ?`, [JSON.stringify(photos), uuid]]),
+        [DROP_BARE],
+      ),
     forgetPhotos: (uris: string[]) =>
       write(['DELETE FROM photo WHERE uri IN (SELECT value FROM json_each(?))', [JSON.stringify(uris)]]),
     /** Of the photos to name. */
@@ -280,7 +290,7 @@ export function createStore(db: Db, now: () => number = Date.now) {
         [observation.uuid, JSON.stringify(decision), JSON.stringify(snapshot(observation)), now()],
       ]),
     undo: (uuid: string) =>
-      write([`DELETE FROM decision WHERE observation_uuid = ? AND state IN ('pending', 'held')`, [uuid]]),
+      write([`DELETE FROM decision WHERE observation_uuid = ? AND state IN ('pending', 'held')`, [uuid]], [DROP_BARE]),
     /** Puts back what a later decision replaced. */
     restore: (r: DecisionRecord) =>
       write([
