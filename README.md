@@ -36,6 +36,7 @@ The app stores what you saw along with what you decided. When you send, it fetch
 | A photo was added, removed or replaced | Held |
 | Your account gave another name elsewhere | Held |
 | The observation is gone | Held |
+| The answer to an earlier try got lost | Nothing is posted for two minutes. Then the record is read again, which shows whether the name arrived |
 
 The rules are one pure function in [`src/core/reconcile.ts`](src/core/reconcile.ts).
 
