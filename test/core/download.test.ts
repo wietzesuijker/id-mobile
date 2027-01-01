@@ -12,6 +12,7 @@ const located = (id: number, over: Partial<Observation> = {}) => observation(id,
 const entry = (t: Taxon, count: number, photo: number | null = t.id + 70): ChecklistEntry =>
   ({ taxon: t, count, photo: photo === null ? null : { id: photo, template: `https://photos.test/${photo}/{size}.jpg`, attribution: '' } });
 const others = [6, 7, 8, 9, 10].map((id) => entry(taxon(id, `Vespula ${id}`, [insects, vespidae, vespula]), 1, null));
+const pictured = [entry(germanica, 9), ...[6, 7, 8].map((id) => entry(taxon(id, `Vespula ${id}`, [insects, vespidae, vespula]), 3))];
 const wifi = { signedIn: false, cellular: false };
 const practice = { ...pack, id: 'p', kind: 'practice' as const };
 
@@ -267,7 +268,7 @@ test('a practice feed keeps only records whose species can be picked among enoug
   const store = await memoryStore();
   const settled = (id: number, t: Taxon) => located(id, { grade: 'research', taxon: t });
   const server = fakeServer([settled(1, germanica), settled(2, vulgaris), settled(3, germanica)]);
-  server.near = [entry(germanica, 9), ...[6, 7, 8].map((id) => entry(taxon(id, `Vespula ${id}`, [insects, vespidae, vespula]), 3))];
+  server.near = pictured;
   await store.addPack(practice);
   await fillPack(store, server.api, fakeFiles().files, 'p', wifi);
   expect((await store.observations('p')).map((o) => o.id)).toEqual([3, 1]);
@@ -367,4 +368,55 @@ describe('a record whose lookup always fails', () => {
     'stops the fill at once after %s', async (_, error) => {
       expect(await fillWith([4], error)).toMatchObject({ ended: error, tried: [5, 4] });
     });
+});
+
+test('practice leaves nothing behind of a record it rejects, never gets it again, and draws on for others', async () => {
+  const store = await memoryStore();
+  const settled = (id: number, t: Taxon) => located(id, { grade: 'research', taxon: t });
+  const unfit = Array.from({ length: 20 }, (_, i) => settled(i + 100, vulgaris));
+  const fit = Array.from({ length: 15 }, (_, i) => settled(i + 1, germanica));
+  const server = fakeServer([...unfit, ...fit]);
+  server.near = pictured;
+  let draw = 0;
+  const api = { ...server.api, pack: async () => ({ found: draw++ === 0 ? unfit : [...unfit.slice(5), ...fit], ended: false }) } as unknown as Api;
+  const { files, saved, removed } = fakeFiles();
+  await store.addPack(practice);
+  expect(await fillPack(store, api, files, 'p', wifi)).toBe(0);
+
+  expect(draw).toBe(2);
+  expect(server.asked.radius.filter((r) => r === 50)).toHaveLength(35);
+  expect((await store.observations('p')).map((o) => o.id)).toEqual(fit.map((o) => o.id));
+  expect(removed.sort()).toEqual(unfit.map((o) => `file://${o.id * 10}-large`).sort());
+  expect(saved).toHaveLength(20 + 15 + pictured.length);
+  expect(await store.photoBytes()).toBe((15 + pictured.length) * 100);
+});
+
+test.each([['that feed', 'q'], ['every feed', null]])('removing %s during its fill leaves no photos behind', async (_, which) => {
+  const store = await memoryStore();
+  const server = fakeServer([located(1), located(2)]);
+  const { files, saved, removed } = fakeFiles();
+  const save = files.save;
+  let once: Promise<void> | null = null;
+  files.save = async (w) => {
+    await (once ??= removePack(store, files, which));
+    return save(w);
+  };
+  await store.addPack(pack);
+  expect(await fillPack(store, server.api, files, 'q', wifi)).toBe(0);
+  expect(saved.length).toBeGreaterThan(0);
+  expect(removed).toHaveLength(saved.length);
+  expect(await store.photoBytes()).toBe(0);
+});
+
+test('a feed removed while its records are on their way ends its fill quietly', async () => {
+  const store = await memoryStore();
+  const server = fakeServer([located(1)]);
+  const { files } = fakeFiles();
+  const api = { ...server.api, pack: async (...a: Parameters<Api['pack']>) => {
+    await removePack(store, files, 'q');
+    return server.api.pack(...a);
+  } } as Api;
+  await store.addPack(pack);
+  expect(await fillPack(store, api, files, 'q', wifi)).toBe(0);
+  expect(await store.packs()).toEqual([]);
 });

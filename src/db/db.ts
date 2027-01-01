@@ -127,6 +127,14 @@ export const MIGRATIONS = [
   ) WITHOUT ROWID;
   CREATE INDEX practice_family ON practice(family_id);
   `,
+  // Records a practice feed turned down, so that it does not draw them again.
+  `
+  CREATE TABLE rejected (
+    pack_id TEXT NOT NULL REFERENCES pack(id) ON DELETE CASCADE,
+    observation_uuid TEXT NOT NULL,
+    PRIMARY KEY (pack_id, observation_uuid)
+  ) WITHOUT ROWID;
+  `,
 ];
 
 /** One connection, one operation at a time, so no read ever lands inside another caller's transaction. */

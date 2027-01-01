@@ -65,7 +65,11 @@ const inTurn = <T>(size: KeptSize, job: () => Promise<T>): Promise<T> => {
  * Throws what stopped it, and then leaves the records not yet looked up for the next call. So does one whose lookup fails alone.
  */
 export const fillPack = (store: Store, api: Api, files: PhotoFiles, packId: string, options: FillOptions) =>
-  join(filling, packId, () => fill(store, api, files, packId, options));
+  join(filling, packId, () => fill(store, api, files, packId, options).catch(async (e: unknown) => {
+    // A feed removed during its fill refuses what is still written to it.
+    if ((await store.packs(packId)).length > 0) throw e;
+    return 0;
+  }).finally(async () => discard(store, files, await store.sweep())));
 
 async function fill(store: Store, api: Api, files: PhotoFiles, packId: string, { signedIn, cellular }: FillOptions) {
   let failed = 0;
@@ -182,8 +186,11 @@ async function dropGonePhotos(store: Store, api: Api, packId: string, failing: S
 
 /** Removes one feed, or every feed for null. Names still to send and practice answers stay. */
 export async function removePack(store: Store, files: PhotoFiles, packId: string | null) {
-  const orphans = await store.removePack(packId);
+  await discard(store, files, await store.removePack(packId));
+}
+
+async function discard(store: Store, files: PhotoFiles, uris: string[]) {
   // First forgotten, then deleted, so the store never counts on a file that is gone.
-  await store.forgetPhotos(orphans);
-  await Promise.allSettled(orphans.map((uri) => files.remove(uri)));
+  await store.forgetPhotos(uris);
+  await Promise.allSettled(uris.map((uri) => files.remove(uri)));
 }

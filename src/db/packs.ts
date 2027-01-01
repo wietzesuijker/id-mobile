@@ -112,11 +112,12 @@ export function packQueries(db: Db, { write, saveTaxa, now }: Tools) {
         ...observations.flatMap((o) => append(pack.id, o)),
       ),
 
-    /** Puts records at the end of a feed and returns how many were new to it. Practice never asks the same one twice. */
+    /** Puts records at the end of a feed and returns how many were new to it. Practice never asks or rejects the same one twice. */
     async addRecords(packId: string, observations: Observation[]): Promise<number> {
       const known = await db.all<{ uuid: string }>(
         `SELECT observation_uuid AS uuid FROM pack_item WHERE pack_id = ?
-         UNION SELECT observation_uuid FROM practice WHERE (SELECT kind FROM pack WHERE id = ?) = 'practice'`, [packId, packId]);
+         UNION SELECT observation_uuid FROM rejected WHERE pack_id = ?
+         UNION SELECT observation_uuid FROM practice WHERE (SELECT kind FROM pack WHERE id = ?) = 'practice'`, [packId, packId, packId]);
       const have = new Set(known.map((k) => k.uuid));
       const fresh = observations.filter((o) => !have.has(o.uuid) && o.photos.length > 0);
       if (fresh.length > 0) await write(saveTaxa(fresh.flatMap(namesOn)), ...fresh.flatMap((o) => append(packId, o)));
@@ -131,7 +132,11 @@ export function packQueries(db: Db, { write, saveTaxa, now }: Tools) {
     },
     exhaust: (packId: string) => write(['UPDATE pack SET exhausted = 1 WHERE id = ?', [packId]]),
     dropRecord: (packId: string, uuid: string) =>
-      write(['DELETE FROM pack_item WHERE pack_id = ? AND observation_uuid = ?', [packId, uuid]]),
+      write(
+        ['DELETE FROM pack_item WHERE pack_id = ? AND observation_uuid = ?', [packId, uuid]],
+        // The feed can have been removed meanwhile.
+        ['INSERT OR IGNORE INTO rejected SELECT id, ? FROM pack WHERE id = ?', [uuid, packId]],
+      ),
 
     /** Removes one pack, or all of them for null. Names still to send and practice answers stay. Returns the photo files nothing refers to any more, so the caller can delete them. */
     async removePack(id: string | null): Promise<string[]> {
@@ -139,6 +144,12 @@ export function packQueries(db: Db, { write, saveTaxa, now }: Tools) {
         ['DELETE FROM pack WHERE id = coalesce(?, id)', [id]],
         [`DELETE FROM decision WHERE state = 'sent'
           AND observation_uuid NOT IN (SELECT observation_uuid FROM pack_item)`],
+      );
+      return this.sweep();
+    },
+    /** Forgets records that no feed or name needs any more, and returns the photo files nothing refers to. */
+    async sweep(): Promise<string[]> {
+      await write(
         [`DELETE FROM observation WHERE uuid NOT IN (SELECT observation_uuid FROM pack_item)
           AND uuid NOT IN (SELECT observation_uuid FROM decision)`],
         ['DELETE FROM nearby WHERE observation_uuid NOT IN (SELECT observation_uuid FROM pack_item)'],
