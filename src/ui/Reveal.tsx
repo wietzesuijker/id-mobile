@@ -38,6 +38,8 @@ export function Reveal({ asked, picture }: { asked: Asked; picture: Pictures }) 
   useEffect(() => {
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(said);
   }, [said]);
+  // Only a wrong answer leaves two species to tell apart. Otherwise the title has the name already.
+  const two = pick !== null && !matched;
   const people = namedBy(asked);
   const photoOf = (t: Taxon) => question.choices.find((c) => c.taxon.id === t.id);
   const community = people > 0 ? `${plural(people, 'person', 'people')} gave it this name on iNaturalist.` : 'The name it has on iNaturalist.';
@@ -48,9 +50,9 @@ export function Reveal({ asked, picture }: { asked: Asked; picture: Pictures }) 
         <T>{community}</T>
       </View>
       <Animated.View entering={rise} style={[styles.halves, stack && styles.stacked]}>
-        {pick && !matched ? <Half entry={photoOf(pick)} taxon={pick} picture={picture}><TaxonName taxon={pick} large /></Half> : null}
-        <Half entry={photoOf(question.species)} taxon={question.species} picture={picture}>
-          {matched ? <T style={styles.latin}>{question.species.name}</T> : <TaxonName taxon={question.species} large />}
+        {two ? <Half entry={photoOf(pick)} taxon={pick} picture={picture}><TaxonName taxon={pick} large /></Half> : null}
+        <Half entry={photoOf(question.species)} taxon={question.species} picture={picture} whole={!two}>
+          {two ? <TaxonName taxon={question.species} large /> : <T style={styles.latin}>{question.species.name}</T>}
         </Half>
       </Animated.View>
     </View>
@@ -58,8 +60,8 @@ export function Reveal({ asked, picture }: { asked: Asked; picture: Pictures }) 
 }
 
 /** Words on top and the photo at the bottom, so that two of these have their photos at the same height whatever the words need. */
-function Half({ entry, taxon, picture, children }: {
-  entry: ChecklistEntry | undefined; taxon: Taxon; picture: Pictures; children: ReactNode;
+function Half({ entry, taxon, picture, whole = false, children }: {
+  entry: ChecklistEntry | undefined; taxon: Taxon; picture: Pictures; whole?: boolean; children: ReactNode;
 }) {
   const { height } = useWindowDimensions();
   const { beside, short } = useLayout();
@@ -74,7 +76,7 @@ function Half({ entry, taxon, picture, children }: {
       </View>
       {source ? (
         <Image
-          source={source} style={{ width: '100%', height: height * (beside ? 0.5 : short ? 0.22 : 0.25) }} contentFit="cover" cachePolicy="memory"
+          source={source} style={{ width: '100%', height: height * (beside ? 0.5 : short ? 0.22 : 0.25) }} contentFit={whole ? 'contain' : 'cover'} cachePolicy="memory"
           accessibilityLabel={`Another photo of ${plainName(taxon)}`}
         />
       ) : null}
