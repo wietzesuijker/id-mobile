@@ -5,7 +5,8 @@ import type { ReactNode } from 'react';
 import { signOut } from '../../src/api/session';
 import type { Pack, Store } from '../../src/db/store';
 import { fillPack } from '../../src/sync/download';
-import { sendUnderWay, type SyncResult } from '../../src/sync/sync';
+import { readResults } from '../../src/sync/results';
+import { sendUnderWay, sync, type SyncResult } from '../../src/sync/sync';
 import { AppProvider, useApp, useLive } from '../../src/ui/app-state';
 import { ScreenFailed } from '../../src/ui/Failed';
 import { germanica, identify, observation } from '../core/helpers';
@@ -15,6 +16,7 @@ jest.mock('expo-network', () => ({ NetworkStateType: { CELLULAR: 'CELLULAR' }, u
 jest.mock('../../src/platform/photos', () => ({ photoFiles: {} }));
 jest.mock('../../src/api/session', () => ({ signOut: jest.fn(async () => {}) }));
 jest.mock('../../src/sync/sync');
+jest.mock('../../src/sync/results', () => ({ readResults: jest.fn(async () => {}) }));
 jest.mock('../../src/sync/download', () => ({ ...jest.requireActual<object>('../../src/sync/download'), fillPack: jest.fn() }));
 
 const wrapper = ({ children }: { children: ReactNode }) =>
@@ -107,5 +109,42 @@ describe('a feed that runs low', () => {
     await act(async () => fail());
     await act(() => result.current.decide(observation(2), identify(germanica)));
     expect(fills).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('what became of the sent names', () => {
+  const reads = jest.mocked(readResults);
+  const store = { subscribe: () => () => {}, packs: async () => [] } as unknown as Store;
+  const open = (login: string | null) => renderHook(useApp, {
+    wrapper: ({ children }: { children: ReactNode }) => <AppProvider store={store} initialLogin={login}>{children}</AppProvider>,
+  });
+  beforeEach(() => {
+    jest.mocked(sendUnderWay).mockReturnValue(null);
+    reads.mockReset().mockResolvedValue();
+  });
+  afterEach(() => { mockNetwork.isConnected = true; });
+
+  test('is read once when the app opens, and once after a send', async () => {
+    jest.mocked(sync).mockResolvedValue({ sent: 1, held: 0, unsure: 0, stopped: null });
+    const { result } = await open('ann');
+    expect(reads.mock.calls.map(([, , me]) => me)).toEqual(['ann']);
+    await act(() => result.current.send());
+    expect(reads).toHaveBeenCalledTimes(2);
+  });
+
+  test('is read once there is a connection, and a reading that fails is left for later', async () => {
+    mockNetwork.isConnected = false;
+    reads.mockRejectedValue(new Error('busy'));
+    const { rerender } = await open('ann');
+    expect(reads).not.toHaveBeenCalled();
+    mockNetwork.isConnected = true;
+    await rerender(undefined);
+    expect(reads).toHaveBeenCalledTimes(1);
+  });
+
+  test('is not read by someone who is signed out', async () => {
+    const { result } = await open(null);
+    await act(() => result.current.readResults());
+    expect(reads).not.toHaveBeenCalled();
   });
 });

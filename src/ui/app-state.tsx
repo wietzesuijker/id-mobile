@@ -9,6 +9,7 @@ import type { Decision, Observation, Taxon } from '../core/types';
 import type { DecisionRecord, Store } from '../db/store';
 import { photoFiles } from '../platform/photos';
 import { fillPack, removePack, runsLow, wantsFill } from '../sync/download';
+import { readResults } from '../sync/results';
 import { sendUnderWay, sync, type SyncResult } from '../sync/sync';
 import type { REFUSED } from './words';
 
@@ -25,11 +26,13 @@ export type AppState = {
   /** Fetches what a feed lacks. The app does so by itself when a feed runs low, this is for a new feed or a retry. */
   fill(packId: string): Promise<void>;
   remove(packId: string): Promise<void>;
-  /** Removes every feed and its photos. Names still to send and practice answers stay. */
+  /** Removes every feed and its photos. Names still to send, practice answers and what became of the sent names stay. */
   clear(): Promise<void>;
   sending: boolean;
   lastSend: SyncResult | null;
   send(): Promise<void>;
+  /** Asks what became of the sent names, except those read in the last hour. The app does so by itself when it opens and after a send. */
+  readResults(): Promise<void>;
   last: LastDecision | null;
   /** The latest decision or undo, if it was not taken. */
   refused: { uuid: string; why: keyof typeof REFUSED } | null;
@@ -91,6 +94,13 @@ export function useLive<T>(query: (store: Store) => Promise<T>): T | undefined {
   if (failed) throw failed;
   return value;
 }
+
+/** The latest sent names and what became of them, in the order to show them in. Undefined until loaded. */
+export const useSentNames = () => useLive(sentNames);
+const sentNames = (store: Store) => store.sentNames();
+/** How many results changed since `store.resultsSeen()` was last called. */
+export const useUnseenResults = () => useLive(unseenResults) ?? 0;
+const unseenResults = (store: Store) => store.unseenResults();
 
 export function AppProvider({ store, initialLogin, children }: {
   store: Store; initialLogin: string | null; children: ReactNode;
@@ -176,6 +186,14 @@ export function AppProvider({ store, initialLogin, children }: {
     void follow(sendUnderWay());
   }, [follow]);
 
+  const look = useCallback(async () => {
+    // The last results stay when iNaturalist cannot answer, and the next time reads on.
+    if (online && login) await readResults(store, api, login).catch(() => {});
+  }, [store, api, online, login]);
+  useEffect(() => {
+    void look();
+  }, [look, lastSend]);
+
   const take = async (uuid: string, write: () => Promise<boolean>) => {
     const why = await write().then((done) => (done ? null : 'sending'), () => 'unsaved' as const);
     setRefused(why && { uuid, why });
@@ -189,6 +207,7 @@ export function AppProvider({ store, initialLogin, children }: {
       if (login) setLogin(login);
     },
     signOut: leave,
+    readResults: look,
     remove: (packId) => removePack(store, photoFiles, packId),
     clear: () => removePack(store, photoFiles, null),
     async practise(observation, pick, choices) {
