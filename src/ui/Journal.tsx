@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import type { ReactElement, ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { credit } from '../core/photo';
-import type { Photo } from '../core/types';
+import type { Photo, Taxon } from '../core/types';
 import { Button, T } from './primitives';
 import { useGround, type Picture } from './questions';
 import { Stand } from './Stand';
@@ -12,12 +12,12 @@ import { WholePhoto } from './WholePhoto';
 type Shown = { photo: Photo | undefined; picture: (photo: Photo, size: 'medium' | 'large') => Picture };
 
 /** One photo in full and what happened to its name, on the colour of the photo. */
-export function Entry({ photo, picture, where, title, label, action, onPress, testID, children }: Shown & {
-  where?: string; title: string; label: string; action: string; onPress: (() => void) | undefined; testID: string; children: ReactNode;
+export function Entry({ photo, picture, taxon, where, title, label, action, onPress, testID, children }: Shown & {
+  taxon: Taxon | null; where?: string; title: string; label: string; action: string; onPress: (() => void) | undefined; testID: string; children: ReactNode;
 }) {
   const { beside, short } = useLayout();
   const source = photo && picture(photo, 'large');
-  const ground = useGround(photo, source);
+  const ground = useGround(photo, source, taxon);
   return (
     <Stand colour={ground} testID={testID}>
       {/* A press anywhere does what the button says. Only the button is there for a keyboard or a screen reader. */}

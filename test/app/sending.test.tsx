@@ -103,6 +103,21 @@ test('names given without a connection go when it is back', async () => {
   await expectStates({ 1: 'sent', 2: 'sent' });
 });
 
+test('a name waits while they are back at its Undo, also when the connection returns', async () => {
+  mockNetwork.isConnected = false;
+  const { app, name, rerender } = await open('me', useApp);
+  const leave = app().naming();
+  await name(1);
+  await act(async () => leave());
+  const leaveAgain = app().naming();
+  mockNetwork.isConnected = true;
+  await rerender(undefined);
+  await settle();
+  expect(server.mine()).toBe(0);
+  await act(async () => leaveAgain());
+  await expectStates({ 1: 'sent' });
+});
+
 test('names left when the app was closed go when it opens, also the one that could be undone', async () => {
   for (const o of records.slice(0, 2)) await store.decide(o, identify(germanica), 'me');
   await store.claim((await store.decisionFor('obs-1'))!, 'me');

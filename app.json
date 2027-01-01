@@ -15,7 +15,8 @@
     "ios": {
       "bundleIdentifier": "io.github.wietzesuijker.namelywild",
       "supportsTablet": true,
-      "config": { "usesNonExemptEncryption": false }
+      "config": { "usesNonExemptEncryption": false },
+      "infoPlist": { "UIViewControllerBasedStatusBarAppearance": true }
     },
     "web": { "output": "single", "bundler": "metro", "favicon": "./assets/favicon.png" },
     "experiments": { "baseUrl": "/namely-wild", "typedRoutes": true, "reactCompiler": true },

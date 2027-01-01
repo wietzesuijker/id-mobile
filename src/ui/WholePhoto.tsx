@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { Pressable, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { Picture } from './questions';
 import { useTheme } from './theme';
 
@@ -16,9 +16,11 @@ export function WholePhoto({ picture, label, share, onPress }: {
       accessibilityRole={onPress ? 'button' : 'image'} accessibilityLabel={label} disabled={!onPress} onPress={onPress}
       testID="photo"
     >
-      <View aria-hidden style={{ width: '100%', alignSelf: 'center', aspectRatio: ratio, maxHeight: height * share, backgroundColor: theme.tint }}>
+      <View aria-hidden style={{ maxHeight: height * share, overflow: 'hidden', backgroundColor: theme.tint }}>
+        {/* Holds the height. With both limits on one box, an iPhone makes it narrower and leaves it at the left. */}
+        <View style={{ aspectRatio: ratio }} />
         <Image
-          source={picture} style={{ flex: 1 }} contentFit="contain" cachePolicy="memory" accessible={false} accessibilityLabel=""
+          source={picture} style={StyleSheet.absoluteFill} contentFit="contain" cachePolicy="memory" accessible={false} accessibilityLabel=""
           onLoad={(e) => setRatio(e.source.width / e.source.height)}
         />
       </View>

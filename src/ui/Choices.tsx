@@ -15,9 +15,10 @@ export function Choices({ choices, picture, onPick }: {
   choices: Question['choices']; picture: (photo: Photo, size: 'medium' | 'large') => Picture; onPick: (taxon: Taxon) => void;
 }) {
   const theme = useTheme();
-  const { stack, beside } = useLayout();
+  const { stack, beside, short } = useLayout();
   const many = stack || (!beside && choices.length >= MANY);
-  const basis = stack || (beside && choices.length === 2) ? '100%' : beside && choices.length >= MANY ? '30%' : '46%';
+  // A phone on its side has no height for two photos above each other.
+  const basis = stack || (beside && !short && choices.length === 2) ? '100%' : beside && choices.length >= MANY ? '30%' : '46%';
   return (
     <View style={styles.grid}>
       {choices.map(({ taxon, photo }) => (

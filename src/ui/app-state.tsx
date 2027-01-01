@@ -206,13 +206,17 @@ export function AppProvider({ store, initialLogin, children }: {
   const ended = useCallback(() => setRefused(null), []);
   const { keep, release, landed, ...sends } = useSending({ store, api, login, online, leave, ended });
   const undoScreens = useRef(0);
+  const lastNamed = useRef<string | null>(null);
+  useEffect(() => { lastNamed.current = last?.uuid ?? null; }, [last]);
   const naming = useCallback(() => {
     undoScreens.current += 1;
+    // Whoever comes back before it went can undo it again.
+    if (lastNamed.current) keep(lastNamed.current);
     return () => {
       undoScreens.current -= 1;
       release();
     };
-  }, [release]);
+  }, [keep, release]);
 
   const look = useCallback(async () => {
     // The last results stay when iNaturalist cannot answer, and the next time reads on.

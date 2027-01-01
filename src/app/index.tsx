@@ -25,9 +25,10 @@ export default function Home() {
   const { online, login } = useApp();
   const picture = usePictures();
   const hero = home?.hero;
-  const photo = hero && (hero.kind === 'name' ? hero.observation : hero.question.observation).photos[0];
+  const shown = hero && (hero.kind === 'name' ? hero.observation : hero.question.observation);
+  const photo = shown?.photos[0];
   const source = photo && picture?.(photo, 'large');
-  const ground = useGround(photo ?? undefined, source ?? undefined);
+  const ground = useGround(photo, source ?? undefined, shown?.taxon);
 
   if (!home || !names || !waits || !picture) return null;
   if (home.fresh) return <Redirect href="/round" />;

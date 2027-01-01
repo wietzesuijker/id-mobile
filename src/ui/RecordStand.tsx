@@ -27,7 +27,7 @@ export function RecordStand({ observation: o, title, right, small, children }: {
   const [at, setAt] = useState(0);
   const photo = o.photos[at];
   const source = photo && picture?.(photo, 'large');
-  const ground = useGround(photo, source);
+  const ground = useGround(photo, source, o.taxon);
   const tight = small && !beside;
   const share = beside ? (short ? 0.6 : 0.76) : tight || stack ? (short ? 0.16 : 0.2) : short ? 0.28 : 0.36;
   return (

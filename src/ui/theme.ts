@@ -50,7 +50,6 @@ export function useMean(uri: string | null | undefined): string | null | undefin
 export const space = { xs: 4, s: 8, m: 12, l: 16, xl: 24, xxl: 32 };
 export const radius = 2;
 export const TOUCH = 48;
-const WIDE = 840;
 
 /** A name in letters the fonts lack falls back to the system's. Native does this alone, a browser has to be told. */
 const family = (name: string) => (Platform.OS === 'web' ? `${name}, system-ui, sans-serif` : name);
@@ -67,5 +66,5 @@ export const font = {
 /** `beside` puts the photo next to the words, `stack` gives every button its own line. */
 export const useLayout = () => {
   const { width, height, fontScale } = useWindowDimensions();
-  return { beside: width >= WIDE || width > height, stack: fontScale > 1.3, short: height < 760 };
+  return { beside: width > height, stack: fontScale > 1.3, short: height < 760 };
 };

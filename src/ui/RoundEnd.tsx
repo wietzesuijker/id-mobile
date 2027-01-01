@@ -35,7 +35,7 @@ export function RoundEnd({ asked, picture, feed, again }: {
   const { from, family } = live;
   const matched = asked.filter((a) => a.matched).length;
   const shown = [...asked].sort((a, b) => Number(a.matched) - Number(b.matched));
-  const choose = () => router.replace('/new');
+  const choose = () => router.replace(feed ? '/new' : { pathname: '/new', params: { learn: '1' } });
   const nameFamily = async () => {
     if (!from || !family) return;
     setBusy(true);
@@ -61,14 +61,14 @@ export function RoundEnd({ asked, picture, feed, again }: {
         ) : feed ? (
           <T>{matched < asked.length ? 'Look again at the ones you missed below, then take eight more.' : 'Take eight more, or name real records.'}</T>
         ) : (
-          <T>Photos like these wait on iNaturalist until someone names them. Pick a group you like and a place, and name what you can.</T>
+          <T>Next, pick a group you like and learn it eight photos at a time. Once you know it, name photos that still wait for a name.</T>
         )}
         {problem ? <T tone="warn" accessibilityRole="alert">{problem}</T> : null}
       </View>
       <View style={styles.actions}>
         {family && !problem ? <Button label="Name real ones" onPress={nameFamily} busy={busy} testID="name-family" /> : null}
         {feed ? <Button label="Eight more photos" kind={family ? 'tonal' : 'filled'} onPress={again} testID="eight-more" /> : null}
-        {family && !problem ? null : <Button label="Choose real records to name" kind={feed ? 'tonal' : 'filled'} onPress={choose} testID="see-waiting" />}
+        {family && !problem ? null : <Button label={feed ? 'Choose real records to name' : 'Choose a group to learn'} kind={feed ? 'tonal' : 'filled'} onPress={choose} testID="choose-group" />}
       </View>
       <View style={styles.wall}>
         {shown.map((a) => (

@@ -25,7 +25,7 @@ export default function RoundScreen() {
   const { question, waiting, answer, asked, unsaved, pick, next, again } = useRound(feed);
   const photo = question?.observation.photos[0];
   const source = photo && picture?.(photo, 'large');
-  const ground = useGround(photo, source);
+  const ground = useGround(photo, source, question?.species);
   const over = question === null && !waiting;
   const { store, online } = useApp();
   useEffect(() => { if (!feed) void store.saveSetting('welcomed', '1').catch(() => {}); }, [feed, store]);
@@ -59,7 +59,7 @@ export default function RoundScreen() {
       </View>
       {question && photo && source ? (
         <View style={[styles.fill, beside && styles.beside]}>
-          {beside ? <View style={[styles.record, answer && styles.smaller]}><Record observation={question.observation} source={source} share={0.8} /></View> : null}
+          {beside ? <View style={[styles.record, answer && styles.smaller]}><Record observation={question.observation} source={source} share={short ? 0.66 : 0.8} /></View> : null}
           <View style={styles.fill}>
             <ScrollView ref={scroll} style={styles.fill} contentContainerStyle={styles.body} tabIndex={Platform.OS === 'web' ? 0 : undefined}>
               {beside ? null : <Record observation={question.observation} source={source} share={answer ? 0.25 : short ? 0.32 : 0.4} />}

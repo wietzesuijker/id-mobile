@@ -71,7 +71,7 @@ export default function YourNames() {
   const rows: ReactElement[] = [
     ...held.map((d) => (
       <Entry
-        key={d.observation.uuid} testID="decision-held" photo={d.observation.photos[0]} picture={picture} where={placeAndDate(d.observation)}
+        key={d.observation.uuid} testID="decision-held" photo={d.observation.photos[0]} picture={picture} taxon={d.observation.taxon} where={placeAndDate(d.observation)}
         title={HELD[d.reason!].title} label="Photo to look at again" action="Look again" onPress={review(d.observation.uuid)}
       >
         <T>{d.decision.kind === 'pass' ? 'You gave it no name.' : `You said ${describe(d.decision)}.`} It is not sent yet.</T>
@@ -87,7 +87,7 @@ export default function YourNames() {
       const { other } = since;
       return (
         <Entry
-          key={n.uuid} testID={`sent-${since.kind}`} photo={n.photo ?? undefined} picture={picture}
+          key={n.uuid} testID={`sent-${since.kind}`} photo={n.photo ?? undefined} picture={picture} taxon={n.taxon}
           where={n.record ? placeAndDate(n.record) : undefined} title={heard(n.taxon, since)} label={`Photo you named ${plainName(n.taxon)}`}
           action={n.record ? 'See the record' : 'See it on iNaturalist'} onPress={open(n)}
         >

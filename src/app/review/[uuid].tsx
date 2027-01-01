@@ -29,7 +29,7 @@ export default function Review() {
   const waits = useWaits();
   const picture = usePictures();
   const photo = data?.observation?.photos[0];
-  const ground = useGround(photo, photo && picture?.(photo, 'large'));
+  const ground = useGround(photo, photo && picture?.(photo, 'large'), data?.observation?.taxon);
   if (!data || !waits || !picture) return null;
   const { record, observation, sent, stored } = data;
   const since = !record || record.state === 'sent' ? sent?.result : null;

@@ -21,7 +21,7 @@ export default function Photos() {
   const data = useLive(load);
   const picture = usePictures();
   const first = data?.observation?.photos[0];
-  const ground = useGround(first, first && picture?.(first, 'large'));
+  const ground = useGround(first, first && picture?.(first, 'large'), data?.observation?.taxon);
   if (!data?.observation) return null;
   return (
     <Stand colour={ground} screen style={{ flex: 1, paddingBottom: insets.bottom }}>

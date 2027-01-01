@@ -16,7 +16,7 @@ import { Page } from '../ui/Page';
 import { Actions, Button, Chip, T } from '../ui/primitives';
 import { Stand } from '../ui/Stand';
 import { plainName } from '../ui/TaxonName';
-import { BRAND, space, useTheme } from '../ui/theme';
+import { BRAND, radius, space, useTheme } from '../ui/theme';
 import { couldNot } from '../ui/words';
 
 const TRIPS = [null, 50, 100, 200];
@@ -62,7 +62,7 @@ const nameOf = (what: NonNullable<What>) => ('taxon' in what ? what.taxon.label 
 
 /** Someone says what they know, and gets photos of exactly that to put a name to. */
 export default function KnowAGroup() {
-  const { group } = useLocalSearchParams<{ group?: string }>();
+  const { group, learn } = useLocalSearchParams<{ group?: string; learn?: string }>();
   const { store } = useApp();
   const [setup, setSetup] = useState<Setup | null>(null);
 
@@ -77,12 +77,16 @@ export default function KnowAGroup() {
   const { what } = setup;
   return (
     <Stand colour={what && 'group' in what ? rich(GROUP[what.group].mean) : BRAND} screen style={styles.fill}>
-      <Form setup={setup} change={(part) => setSetup({ ...setup, ...part })} />
+      <Form setup={setup} change={(part) => setSetup({ ...setup, ...part })} learn={learn === '1'} />
     </Stand>
   );
 }
 
-function Form({ setup, change }: { setup: Setup; change: (part: Partial<Setup>) => void }) {
+function Form({ setup, change, learn }: {
+  setup: Setup; change: (part: Partial<Setup>) => void;
+  /** Someone comes from the first round, so learning is the next step for them. */
+  learn: boolean;
+}) {
   const theme = useTheme();
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -143,7 +147,7 @@ function Form({ setup, change }: { setup: Setup; change: (part: Partial<Setup>) 
       <>
         {header}
         <Page>
-          <T as="title">What do you know?</T>
+          <T as="title">{learn ? 'What do you want to learn?' : 'What do you know?'}</T>
           <Finder label="Search for a family, a genus or a species" chosen={null} finder={taxa} onChoose={(taxon) => { if (taxon) set({ what: { taxon } }); }} />
           <View style={[styles.wrap, { gap: space.m }]}>
             {GROUP_KEYS.map((g) => <GroupTile key={g} group={g} width={tile} onPress={() => set({ what: { group: g } })} />)}
@@ -162,9 +166,9 @@ function Form({ setup, change }: { setup: Setup; change: (part: Partial<Setup>) 
             {online ? null : <T as="small">Connect to get new photos.</T>}
             <Actions>
               {unnamed(what) ? null : (
-                <Button label="Learn them first" kind="tonal" grow busy={busy === 'practice'} disabled={busy !== null} onPress={() => void begin('practice')} testID="learn" />
+                <Button label="Learn them first" kind={learn ? 'filled' : 'tonal'} grow busy={busy === 'practice'} disabled={busy !== null} onPress={() => void begin('practice')} testID="learn" />
               )}
-              <Button label="Name photos" icon={ArrowRight} grow busy={busy === 'identify'} disabled={busy !== null} onPress={() => void begin('identify')} testID="download" />
+              <Button label="Name photos" icon={ArrowRight} kind={learn && !unnamed(what) ? 'tonal' : 'filled'} grow busy={busy === 'identify'} disabled={busy !== null} onPress={() => void begin('identify')} testID="download" />
             </Actions>
           </>
         }
@@ -234,7 +238,7 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   what: { flexDirection: 'row', gap: space.l, alignItems: 'center' },
-  photo: { width: 132, height: 132, borderRadius: 2 },
+  photo: { width: 132, height: 132, borderRadius: radius },
   names: { flex: 1, gap: space.m },
   part: { gap: space.m, paddingTop: space.s },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },

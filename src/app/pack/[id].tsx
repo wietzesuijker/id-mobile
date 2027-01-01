@@ -34,12 +34,11 @@ export default function PackScreen() {
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const { beside, short, stack } = useLayout();
-  const { store, last, refused, sending, filling, online, decide, freshen, release, naming, undo } = useApp();
+  const { store, last, refused, sending, filling, online, decide, freshen, naming, undo } = useApp();
   // Undo is only here, so the last answer may go once they leave. A sheet over the records is not leaving.
   const path = usePathname();
   const left = path !== `/pack/${id}` && !SHEET.test(path);
-  useEffect(() => { if (left) release(); }, [left, release]);
-  useEffect(() => naming(), [naming]);
+  useEffect(() => (left ? undefined : naming()), [left, naming]);
   const picture = usePictures();
   const load = useCallback(async (s: Store) => {
     const [[pack], observations, decisions, stored, picked, so] = await Promise.all([
@@ -74,7 +73,7 @@ export default function PackScreen() {
   const stage = shown ?? observations.find((o) => o.uuid === last?.uuid) ?? observations.at(-1);
   const photo = stage?.photos[turn];
   const source = photo && picture?.(photo, 'large');
-  const ground = useGround(photo, source);
+  const ground = useGround(photo, source, stage?.taxon);
   // A photo that is neither in the app nor on the phone comes over the network.
   const visible = photo && (online || data?.stored.has(photo.id) || typeof source === 'number') ? source : undefined;
 

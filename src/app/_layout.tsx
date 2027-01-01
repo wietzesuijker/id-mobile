@@ -102,7 +102,7 @@ export default function Layout() {
           }}
         >
           <Stack.Screen name="index" options={{ title: 'Namely Wild', headerShown: false }} />
-          <Stack.Screen name="round" options={{ headerShown: false }} />
+          <Stack.Screen name="round" options={{ title: 'Look-alikes', headerShown: false }} />
           <Stack.Screen name="new" options={{ title: '' }} />
           <Stack.Screen name="pack/[id]" options={{ title: '' }} />
           <Stack.Screen name="name/[uuid]" options={sheet('Name it')} />

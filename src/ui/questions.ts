@@ -9,6 +9,7 @@ import { openPhoto } from '../platform/photos';
 import { photoUrl } from '../core/photo';
 import { starterAgain, starterColours, starterFocus, starterPhotos, starterQuestions, starterTaxa } from '../starter';
 import { useApp, useLive } from './app-state';
+import { GROUP, groupOf } from './Groups';
 import { BRAND, useMean } from './theme';
 
 export type Picture = number | string;
@@ -157,13 +158,13 @@ export function usePictures(): ((photo: Photo, size: 'medium' | 'large') => Pict
   });
 }
 
-/** The flat colour a photo gives to what stands around it. The last one stays until the next is known. */
-export function useGround(photo: Photo | undefined, picture: Picture | undefined): string {
+/** The flat colour a photo gives to what stands around it, or its group where the photo cannot be read. The last one stays until the next is known. */
+export function useGround(photo: Photo | undefined, picture: Picture | undefined, taxon: Taxon | null | undefined): string {
   const known = photo && starterColours[photo.id];
   const read = useMean(known || typeof picture !== 'string' ? null : picture);
   const mean = known ?? read;
   const [last, setLast] = useState(BRAND);
-  const colour = mean ? rich(mean) : mean === null && photo ? BRAND : last;
+  const colour = mean ? rich(mean) : mean === null && photo && picture !== undefined ? rich(GROUP[groupOf(taxon)].mean) : last;
   if (colour !== last) setLast(colour);
   return colour;
 }
