@@ -9,6 +9,8 @@ mkdir -p "$out"
 trap 'adb logcat -d > "$out/logcat.txt"; adb exec-out screencap -p > "$out/last.png"' EXIT
 flow() { maestro test --no-ansi --test-output-dir "$out/$1" "test/phone/$1.yaml"; }
 
+# The launcher can freeze on a slow emulator, and its dialog would cover the app.
+adb shell settings put global hide_error_dialogs 1
 adb install -r android/app/build/outputs/apk/release/app-release.apk
 flow 1-download
 
