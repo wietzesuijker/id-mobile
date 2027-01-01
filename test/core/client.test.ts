@@ -84,6 +84,25 @@ test('an identification whose name was deleted is left out', async () => {
   expect((await api.observations([1])).get(1)).toMatchObject({ identifications: [] });
 });
 
+test('comments come with a record, and one that cannot be read does not cost the record', async () => {
+  const comment = { uuid: 'c', created_at: '2026-08-02T10:00:00Z', body: 'See photo 2', user: { login: 'bo' } };
+  const read = async (comments: unknown) =>
+    (await answering(200, { total_results: 1, results: [raw(1, { comments })] }).api.observations([1])).get(1);
+  expect(await read([comment, { ...comment, body: null }, { uuid: 'x' }, { ...comment, uuid: 'd', hidden: true }])).toMatchObject({
+    comments: [{ uuid: 'c', login: 'bo', createdAt: '2026-08-02T10:00:00Z', body: 'See photo 2' }],
+  });
+  for (const none of [null, undefined]) expect(await read(none)).toMatchObject({ comments: [] });
+  const earlier = { ...comment, uuid: 'b', created_at: '2026-08-02T11:00:00+09:00' };
+  expect(await read([comment, earlier])).toMatchObject({ comments: [{ uuid: 'b' }, { uuid: 'c' }] });
+});
+
+test('a comment is asked for with whether a moderator hid it', async () => {
+  const { api, fetch } = answering(200, { total_results: 0, results: [] });
+  await api.observations([1]);
+  const [url] = fetch.mock.calls[0] as unknown as [string];
+  expect(new URL(url).searchParams.get('fields')).toContain('comments:(uuid:!t,hidden:!t,');
+});
+
 test('the disagreement answer is sent only when it was asked', async () => {
   const { api, fetch } = answering(200, { results: [{ id: 9 }] });
   const sent = async (disagreement: boolean | null) => {

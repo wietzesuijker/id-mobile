@@ -6,6 +6,7 @@ export { default as ChevronLeft } from 'lucide-react-native/icons/chevron-left';
 export { default as ChevronRight } from 'lucide-react-native/icons/chevron-right';
 export { default as ChevronUp } from 'lucide-react-native/icons/chevron-up';
 export { default as Download } from 'lucide-react-native/icons/download';
+export { default as ExternalLink } from 'lucide-react-native/icons/external-link';
 export { default as EyeOff } from 'lucide-react-native/icons/eye-off';
 export { default as Globe } from 'lucide-react-native/icons/globe';
 export { default as MessageSquare } from 'lucide-react-native/icons/message-square';
