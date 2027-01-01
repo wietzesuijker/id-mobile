@@ -159,7 +159,7 @@ test('the names of a pack get a minute, and a search gives up after twenty secon
   const names = expect(api.checklist(pack.filter)).resolves.toEqual([]);
   await jest.advanceTimersByTimeAsync(50_000);
   await names;
-  const search = expect(api.searchTaxa('vespula')).rejects.toMatchObject({ kind: 'offline' });
+  const search = expect(api.searchTaxa('vespula')).rejects.toMatchObject({ kind: 'offline', status: 408 });
   await jest.advanceTimersByTimeAsync(20_000);
   await search;
   jest.useRealTimers();

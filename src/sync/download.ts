@@ -62,7 +62,7 @@ const inTurn = <T>(size: KeptSize, job: () => Promise<T>): Promise<T> => {
 /**
  * Fetches whatever a feed still lacks: more records if it runs low, photos, the species near each record, names.
  * Call it again to resume, it does nothing twice. Returns how many photos failed.
- * Throws what stopped it, and then leaves the records not yet looked up for the next call.
+ * Throws what stopped it, and then leaves the records not yet looked up for the next call. So does one whose lookup fails alone.
  */
 export const fillPack = (store: Store, api: Api, files: PhotoFiles, packId: string, options: FillOptions) =>
   join(filling, packId, () => fill(store, api, files, packId, options));
@@ -133,8 +133,16 @@ async function complete(store: Store, api: Api, files: PhotoFiles, packId: strin
     // The family of a record is among its ancestors, and only a known taxon tells which one it is.
     await learn(store, api, todo.flatMap((o) => o.taxon?.ancestors ?? []));
     // Each record gets its species photos before the next is looked up, so the first is complete early.
+    let skipped = false;
     for (const o of todo) {
-      await lookUp(store, api, pack, o);
+      try {
+        await lookUp(store, api, pack, o);
+        skipped = false;
+      } catch (e) {
+        // One record can be too much for iNaturalist every time. Two in a row means that it is down.
+        if (skipped || !(e instanceof ApiError && (e.status === 408 || e.status >= 500))) throw e;
+        skipped = true;
+      }
       await photos('medium');
     }
     await photos('medium');

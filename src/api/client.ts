@@ -47,7 +47,7 @@ export async function request(
   } catch (e) {
     if (e instanceof ApiError) throw e;
     if (e instanceof SyntaxError) throw new ApiError('unreadable', e.message);
-    throw new ApiError('offline', e instanceof Error ? e.message : String(e));
+    throw new ApiError('offline', e instanceof Error ? e.message : String(e), abort.signal.aborted ? 408 : 0);
   } finally {
     clearTimeout(timer);
   }
