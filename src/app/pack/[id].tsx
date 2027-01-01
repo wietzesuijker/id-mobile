@@ -3,7 +3,6 @@ import * as Haptics from 'expo-haptics';
 import { Check, ChevronLeft, ChevronRight, PenLine, Undo2 } from '../../ui/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
-import Animated, { FadeInUp } from 'react-native-reanimated';
 import type { Decision, Observation } from '../../core/types';
 import type { Store } from '../../db/store';
 import { useApp, useLive } from '../../ui/app-state';
@@ -99,12 +98,12 @@ export default function PackScreen() {
   const undoRow = refused && [uuid, last?.uuid].includes(refused.uuid) ? (
     <T as="small" tone="warn" accessibilityLiveRegion="polite" testID="refused">{REFUSED[refused.why]}</T>
   ) : last && data.decided.get(last.uuid)?.state === 'pending' ? (
-    <Animated.View key={last.uuid} entering={FadeInUp.duration(200)} accessibilityLiveRegion="polite">
+    <View accessibilityLiveRegion="polite">
       <Row>
         <T as="small" style={{ flex: 1 }} numberOfLines={2}>Last one: {describe(last.decision)}. Not sent.</T>
         <Button kind="plain" label="Undo" icon={Undo2} testID="undo" onPress={() => void undo()} />
       </Row>
-    </Animated.View>
+    </View>
   ) : null;
 
   if (!shown)

@@ -2,6 +2,7 @@ import {
   AtkinsonHyperlegibleNext_400Regular, AtkinsonHyperlegibleNext_400Regular_Italic,
   AtkinsonHyperlegibleNext_600SemiBold, AtkinsonHyperlegibleNext_700Bold, useFonts,
 } from '@expo-google-fonts/atkinson-hyperlegible-next';
+import { reloadAppAsync } from 'expo';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -14,7 +15,7 @@ import { openAppDb } from '../db/open';
 import { createStore, type Store } from '../db/store';
 import { start } from '../platform/start';
 import { AppProvider } from '../ui/app-state';
-import { Empty } from '../ui/primitives';
+import { Button, Empty } from '../ui/primitives';
 import { font, space, useTheme } from '../ui/theme';
 
 maybeCompleteAuthSession();
@@ -37,6 +38,8 @@ export default function Layout() {
   useEffect(() => {
     (async () => {
       const store = createStore(await openAppDb());
+      // A name caught mid-send by a crash belongs to the person again until they press Send.
+      await store.recover();
       // A browser forgets the sign-in when the tab closes, while the store remembers who it was.
       setBoot({ store, login: (await isSignedIn()) ? (await store.setting('login')) || null : null });
     })().catch((e: unknown) => setBoot({ error: e instanceof Error ? e.message : String(e) }));
@@ -51,7 +54,12 @@ export default function Layout() {
   if ('error' in boot)
     return (
       <View style={[styles.error, { backgroundColor: theme.page }]}>
-        <Empty title="Your data could not be opened">{boot.error}</Empty>
+        <Empty
+          title="Your data could not be opened"
+          action={<Button label="Try again" testID="reload" onPress={() => void reloadAppAsync()} />}
+        >
+          {boot.error}
+        </Empty>
       </View>
     );
 

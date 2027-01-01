@@ -10,6 +10,8 @@ const BASE = 'https://api.inaturalist.org/v2';
 const TIMEOUT_MS = 20_000;
 /** iNaturalist asks clients to stay near 60 requests a minute. */
 const MIN_GAP_MS = 1_000;
+/** Observations are otherwise served from caches for five minutes, which hides names given since. */
+const FRESH = { ttl: '-1' };
 
 export type ApiErrorKind = 'offline' | 'auth' | 'busy' | 'rejected' | 'unreadable';
 
@@ -32,7 +34,7 @@ export async function request(url: string, init: RequestInit, doFetch: typeof fe
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
   try {
-    const res = await doFetch(url, { ...init, headers: { ...AGENT, ...init.headers }, signal: abort.signal });
+    const res = await doFetch(url, { ...init, cache: 'no-store', headers: { ...AGENT, ...init.headers }, signal: abort.signal });
     const text = await res.text();
     if (!res.ok) throw new ApiError(kindOf(res.status), text.slice(0, 300), res.status);
     return text ? JSON.parse(text) : null;
@@ -87,7 +89,7 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
   return {
     async pack(filter: PackFilter, size: number, signedIn: boolean) {
       const page = await get(observationsPage, '/observations', {
-        ...observationParams(filter, signedIn), per_page: String(size), fields: FIELDS.observation,
+        ...FRESH, ...observationParams(filter, signedIn), per_page: String(size), fields: FIELDS.observation,
       });
       const read = page.results.flatMap((raw) => observation.safeParse(raw).data ?? []);
       if (read.length === 0 && page.results.length > 0)
@@ -97,7 +99,7 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
     /** By id. One that is missing is no longer on iNaturalist. */
     async observations(ids: number[]): Promise<Map<number, Observation | 'unreadable'>> {
       const page = await get(observationsPage, '/observations', {
-        id: ids.join(','), per_page: String(ids.length), fields: FIELDS.observation,
+        ...FRESH, id: ids.join(','), per_page: String(ids.length), fields: FIELDS.observation,
       });
       return new Map(page.results.map((raw) => [raw.id, observation.safeParse(raw).data ?? 'unreadable']));
     },

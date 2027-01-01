@@ -107,7 +107,8 @@ export function AppProvider({ store, initialLogin, children }: {
     }
   }, [store, api]);
 
-  const onWifi = online && network.type !== undefined && network.type !== NetworkStateType.CELLULAR;
+  // A browser only says it is online, and that may be over mobile data.
+  const onWifi = online && (network.type === NetworkStateType.WIFI || network.type === NetworkStateType.ETHERNET);
   useEffect(() => {
     if (!onWifi) return;
     void store.packs().then((packs) =>
@@ -156,11 +157,15 @@ export function AppProvider({ store, initialLogin, children }: {
       } finally {
         sendLock.current = false;
         setSending(false);
+        setRefused(null);
       }
     },
     async decide(observation, decision) {
-      const replaced = await store.decisionFor(observation.uuid);
-      const taken = await take(observation.uuid, () => store.decide(observation, decision));
+      let replaced: DecisionRecord | null = null;
+      const taken = await take(observation.uuid, async () => {
+        replaced = await store.decisionFor(observation.uuid);
+        return store.decide(observation, decision);
+      });
       if (taken) setLast({ uuid: observation.uuid, decision, replaced });
       return taken;
     },
@@ -170,7 +175,8 @@ export function AppProvider({ store, initialLogin, children }: {
       if (await take(uuid, () => (replaced ? store.restore(replaced) : store.undo(uuid)))) setLast(null);
     },
     async drop(uuid) {
-      const taken = await take(uuid, () => store.undo(uuid));
+      const taken = await take(uuid, async () =>
+        (await store.undo(uuid)) || (await store.decisionFor(uuid)) === null);
       if (taken && last?.uuid === uuid) setLast(null);
       return taken;
     },

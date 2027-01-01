@@ -116,6 +116,8 @@ export function createStore(db: Db, now: () => number = Date.now) {
       write(
         ['INSERT INTO pack (id, label, filter, blind, created_at) VALUES (?, ?, ?, ?, ?)',
           [pack.id, pack.label, JSON.stringify(pack.filter), pack.blind ? 1 : 0, now()]],
+        // The checklist only covers common species, and a record may well be something rare.
+        saveTaxa(observations.flatMap((o) => [...(o.taxon ? [o.taxon] : []), ...o.identifications.map((i) => i.taxon)])),
         ...observations.flatMap((o, i): Statement[] => [
           saveObservation(o),
           ['INSERT INTO pack_item (pack_id, observation_uuid, position) VALUES (?, ?, ?)',
@@ -183,11 +185,10 @@ export function createStore(db: Db, now: () => number = Date.now) {
       ),
     namesReady: (packId: string) =>
       write(['UPDATE pack SET names_ready = 1 WHERE id = ?', [packId]]),
-    async unknownAncestors(packId: string): Promise<number[]> {
+    async unknownAncestors(): Promise<number[]> {
       const rows = await db.all<{ id: number }>(
-        `SELECT DISTINCT a.value AS id FROM checklist c JOIN taxon t ON t.id = c.taxon_id,
-           json_each(t.json, '$.ancestors') a
-         WHERE c.pack_id = ? AND a.value NOT IN (SELECT id FROM taxon)`, [packId]);
+        `SELECT DISTINCT a.value AS id FROM taxon t, json_each(t.json, '$.ancestors') a
+         WHERE a.value NOT IN (SELECT id FROM taxon)`);
       return rows.map((r) => r.id);
     },
     async taxa(ids: number[]): Promise<Taxon[]> {

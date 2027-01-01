@@ -3,7 +3,7 @@ import { createPack, fillPack, removePack } from '../../src/sync/download';
 import { sync } from '../../src/sync/sync';
 import type { Decision, Observation } from '../../src/core/types';
 import {
-  germanica, identification, identify, insects, memoryStore, observation, pack, vespidae, vespula, vulgaris,
+  germanica, identification, identify, insects, memoryStore, observation, pack, taxon, vespidae, vespula, vulgaris,
 } from './helpers';
 
 /** Behaves like iNaturalist for the calls the app makes, and can fail on cue. */
@@ -141,6 +141,19 @@ test('a download that fails to get names still finishes its photos first', async
   const files = { save: async (p: { id: number }) => ({ uri: `${p.id}`, bytes: 1 }), remove: async () => {} };
   await expect(fillPack(store, api, files, 'q')).rejects.toMatchObject({ kind: 'busy' });
   expect(await store.packs()).toMatchObject([{ photosMissing: 0, namesReady: false }]);
+});
+
+test('a name given to a record, and its genus, can be found offline even if the area checklist lacks them', async () => {
+  const polistes = taxon(6, 'Polistes', [insects, vespidae]);
+  const rare = taxon(7, 'Polistes dominula', [insects, vespidae, polistes]);
+  const rival = taxon(8, 'Polistes gallicus', [insects, vespidae, polistes]);
+  const store = await memoryStore();
+  const server = fakeServer([observation(1, { taxon: rare, identifications: [identification('ann', rival)] })]);
+  const api = { ...server.api, taxa: async (ids: number[]) => [insects, vespidae, vespula, polistes].filter((t) => ids.includes(t.id)) };
+  await createPack(store, api, { ...pack, size: 20 }, false);
+  await fillPack(store, api, { save: async () => ({ uri: 'x', bytes: 1 }), remove: async () => {} }, 'q');
+  expect((await store.searchTaxa('polistes', 'q')).map((t) => t.name).sort())
+    .toEqual(['Polistes', 'Polistes dominula', 'Polistes gallicus']);
 });
 
 test('a download resumes where it stopped, and deleting the pack deletes its files', async () => {

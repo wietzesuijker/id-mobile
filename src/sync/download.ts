@@ -31,7 +31,7 @@ export async function fillPack(
   const names = async () => {
     if (pack.namesReady) return;
     await store.saveChecklist(packId, await api.checklist(pack.filter));
-    const unknown = await store.unknownAncestors(packId);
+    const unknown = await store.unknownAncestors();
     for (let i = 0; i < unknown.length; i += TAXA_PER_REQUEST)
       await store.saveTaxa(await api.taxa(unknown.slice(i, i + TAXA_PER_REQUEST)));
     await store.namesReady(packId);

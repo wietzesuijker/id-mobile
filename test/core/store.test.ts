@@ -54,11 +54,11 @@ test('offline name search matches word starts in either name, ignoring accents, 
 
 test('names still to fetch are the ancestors nobody has yet', async () => {
   const store = await memoryStore();
-  await store.addPack(pack, [observation(1)]);
+  await store.addPack(pack, [observation(1, { taxon: null, identifications: [] })]);
   await store.saveChecklist('q', [{ taxon: germanica, count: 5 }]);
-  expect((await store.unknownAncestors('q')).sort()).toEqual([1, 2, 3]);
+  expect((await store.unknownAncestors()).sort()).toEqual([1, 2, 3]);
   await store.saveTaxa([insects, vespidae, vespula]);
-  expect(await store.unknownAncestors('q')).toEqual([]);
+  expect(await store.unknownAncestors()).toEqual([]);
 });
 
 test('a decision can be changed and undone until it is being sent', async () => {

@@ -46,6 +46,12 @@ test('a comment is not dropped when the same name is already there', () => {
   expect(reconcile(commented, seen, landed, 'me')).toEqual({ action: 'done' });
 });
 
+test('a changed answer about the finer name is not dropped when the same name is already there', () => {
+  const unsure = observation(1, { identifications: [identification('me', vespula)], taxon: germanica });
+  expect(reconcile(identify(vespula, true), snapshot(unsure), unsure, 'me')).toEqual({ action: 'send' });
+  expect(reconcile(identify(vespula, false), snapshot(unsure), unsure, 'me')).toEqual({ action: 'done' });
+});
+
 test('a pass is sent whatever changed, and is finished if the record is gone', () => {
   const live = withIds(identification('ann', vulgaris));
   expect(reconcile({ kind: 'pass' }, seen, live, 'me')).toEqual({ action: 'send' });

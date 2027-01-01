@@ -41,8 +41,10 @@ export function reconcile(
 
   const mine = current.find((i) => i.login === me);
   const said = (body: string | null | undefined) => body?.trim() ?? '';
-  if (mine?.taxon.id === pick.id && (!decision.body || said(decision.body) === said(mine.body)))
-    return { action: 'done' };
+  const landed = mine?.taxon.id === pick.id
+    && (!decision.body || said(decision.body) === said(mine.body))
+    && (decision.disagreement === null || decision.disagreement === mine.disagreement);
+  if (landed) return { action: 'done' };
   if (mine && !seen.identifications.includes(mine.uuid))
     return { action: 'hold', reason: 'own-id-differs' };
 

@@ -45,7 +45,7 @@ export default function Review() {
           {reason ? <T as="heading" testID="held-reason">{HELD[reason].title}</T> : null}
           <T as="strong">{decision.kind === 'pass' ? name : `Yours: ${name}`}</T>
           {decision.kind === 'identify' && decision.body ? <T as="small">{decision.body}</T> : null}
-          {unseen.map((i, at) => <Given key={i.uuid} identification={i} at={at} />)}
+          {unseen.map((i) => <Given key={i.uuid} identification={i} />)}
           {reason ? <T as="small">{HELD[reason].text}</T> : null}
           {detail ? <T as="small">iNaturalist said: {detail}</T> : null}
         </Slip>

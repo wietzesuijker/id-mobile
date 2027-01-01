@@ -37,6 +37,14 @@ test('one observation that cannot be read does not hide the others', async () =>
   expect(found.has(3)).toBe(false);
 });
 
+test('records are read fresh, past the five minutes that iNaturalist lets caches keep them', async () => {
+  const { api, fetch } = answering(200, { total_results: 0, results: [] });
+  await api.observations([1]);
+  const [url, init] = fetch.mock.lastCall as unknown as [string, RequestInit];
+  expect(new URL(url).searchParams.get('ttl')).toBe('-1');
+  expect(init.cache).toBe('no-store');
+});
+
 test('an identification whose name was deleted is left out', async () => {
   const gone = { uuid: 'x', current: true, created_at: '', user: { login: 'bo' }, taxon: null };
   const { api } = answering(200, { total_results: 1, results: [raw(1, { identifications: [gone] })] });

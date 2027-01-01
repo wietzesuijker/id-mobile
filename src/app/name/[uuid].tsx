@@ -50,9 +50,12 @@ export default function NameScreen() {
   const [step, setStep] = useState<Step | null>(null);
   const [typed, setTyped] = useState(() => drafts.get(uuid));
   const chosen = useRef(false);
+  // A send can replace the record meanwhile. The name is judged against the one this screen showed.
+  const [observation, setObservation] = useState<Observation | null>(null);
+  if (!observation && data?.observation) setObservation(data.observation);
 
-  if (!data?.observation) return null;
-  const { observation, stored, blind, preset } = data;
+  if (!data || !observation) return null;
+  const { stored, blind, preset } = data;
   // Coming from a held decision, only the comment shown with it is sent, never a draft from somewhere else.
   const body = step === null && preset ? (preset.body ?? '') : (typed ?? data.comment);
   const setBody = (text: string) => {

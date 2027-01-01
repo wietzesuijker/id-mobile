@@ -269,6 +269,42 @@ test('a second tab is refused instead of overwriting the first', async ({ page, 
   await expect(second.getByTestId('pack-Everything')).toBeVisible();
 });
 
+test('a name that could not be saved is not kept or sent', async ({ page }) => {
+  await downloadPack(page);
+  await openPack(page);
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function () { throw new DOMException('Full', 'QuotaExceededError'); };
+    Object.assign(window, { makeRoom: () => { IDBObjectStore.prototype.put = put; } });
+  });
+  await decide(page, 'agree');
+  await expect(page.getByTestId('refused')).toContainText('could not be saved');
+  await expect(page.getByText('1 of 4', { exact: true })).toBeVisible();
+  await page.evaluate(() => (window as unknown as { makeRoom(): void }).makeRoom());
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await decide(page, 'pass');
+  await expect(page.getByText('3 of 4', { exact: true })).toBeVisible();
+  await page.goto('./outbox');
+  await expect(page.getByTestId('decision-pending')).toHaveCount(1);
+});
+
+test('a name caught mid-send by a reload can be taken back', async ({ page, inat }) => {
+  await signIn(page);
+  await downloadPack(page);
+  await openPack(page);
+  await decide(page, 'agree');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  inat.beforeAccept = () => new Promise(() => {});
+  await page.goto('./outbox');
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('decision-sending')).toBeVisible();
+  await page.reload();
+  await page.getByTestId('decision-pending').click();
+  await page.getByTestId('drop').click();
+  await expect(page.getByText('Nothing here yet')).toBeVisible();
+});
+
 test('holding a key down decides one observation', async ({ page }) => {
   await downloadPack(page);
   await openPack(page);

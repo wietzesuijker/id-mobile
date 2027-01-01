@@ -9,6 +9,7 @@ name: Pass one observation and name the next
 - takeScreenshot: 4-photo
 - tapOn: { id: pass }
 - extendedWaitUntil: { visible: 2 of .*, timeout: 15000 }
+- extendedWaitUntil: { visible: { id: undo }, timeout: 15000 }
 - tapOn: { id: name-it }
 - tapOn: { id: name-search }
 - inputText: plant

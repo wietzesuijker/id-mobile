@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
-import Animated, { FadeInUp } from 'react-native-reanimated';
 import type { Identification, Observation } from '../core/types';
 import { ChevronDown, ChevronUp } from './icons';
 import { PhotoPanel } from './PhotoPanel';
@@ -65,23 +64,21 @@ function Record({ observation: o }: { observation: Observation }) {
           </Row>
         </Slip>
       </Pressable>
-      {open ? given.map((i, at) => <Given key={i.uuid} identification={i} at={at} style={styles.given} />) : null}
+      {open ? given.map((i) => <Given key={i.uuid} identification={i} style={styles.given} />) : null}
     </View>
   );
 }
 
 /** One name as its giver wrote it. */
-export function Given({ identification: i, at, style }: {
-  identification: Identification; at: number; style?: ViewStyle;
+export function Given({ identification: i, style }: {
+  identification: Identification; style?: ViewStyle;
 }) {
   return (
-    <Animated.View entering={FadeInUp.duration(180).delay(Math.min(at, 4) * 30)}>
-      <Slip style={style}>
-        <TaxonName taxon={i.taxon} />
-        <T as="small">{i.login}, {day(i.createdAt)}{i.disagreement ? '. Disagrees with the name before' : ''}</T>
-        {i.body ? <T as="small" tone="quiet">{i.body}</T> : null}
-      </Slip>
-    </Animated.View>
+    <Slip style={style}>
+      <TaxonName taxon={i.taxon} />
+      <T as="small">{i.login}, {day(i.createdAt)}{i.disagreement ? '. Disagrees with the name before' : ''}</T>
+      {i.body ? <T as="small" tone="quiet">{i.body}</T> : null}
+    </Slip>
   );
 }
 
