@@ -88,3 +88,21 @@ test('the disagreement answer is sent only when it was asked', async () => {
 test.each([[null], [{}], [{ results: [] }]])('a name counts as sent only when the answer has it, unlike %j', async (body) => {
   await expect(answering(200, body).api.send('obs-1', identify(germanica))).rejects.toMatchObject({ kind: 'unreadable' });
 });
+
+test('the names of a pack get a minute, and a search gives up after twenty seconds', async () => {
+  jest.useFakeTimers();
+  const api = createApi({
+    gapMs: 0,
+    fetch: (_, init) => new Promise((answer, fail) => {
+      init?.signal?.addEventListener('abort', () => fail(new Error('aborted')));
+      setTimeout(() => answer(new Response('{"total_results":0,"results":[]}')), 50_000);
+    }),
+  });
+  const names = expect(api.checklist(pack.filter)).resolves.toEqual([]);
+  await jest.advanceTimersByTimeAsync(50_000);
+  await names;
+  const search = expect(api.searchTaxa('vespula')).rejects.toMatchObject({ kind: 'offline' });
+  await jest.advanceTimersByTimeAsync(20_000);
+  await search;
+  jest.useRealTimers();
+});
