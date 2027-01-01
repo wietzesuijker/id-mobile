@@ -1,294 +1,198 @@
 ---
 name: Namely Wild
-description: Names as paper slips under a photo on a dark mount, with one cobalt accent.
+description: The photo sets the colour of the screen. Everything else is type and flat cells.
 colors:
-  accent: "#2342B8"
-  on-accent: "#FFFFFF"
-  tint: "#E2E8FC"
-  warn: "#843F00"
-  warn-tint: "#FCEBD9"
-  page: "#F4F5F7"
-  card: "#FFFFFF"
-  ink: "#14171C"
-  quiet: "#535B67"
-  line: "#D3D8E0"
-  edge: "#B4BCC9"
-  accent-dark: "#B1C0FF"
-  on-accent-dark: "#0F1E5A"
-  tint-dark: "#28325C"
-  warn-dark: "#FFBE87"
-  warn-tint-dark: "#43290F"
-  page-dark: "#13161B"
-  card-dark: "#1E222A"
-  ink-dark: "#ECEEF2"
-  quiet-dark: "#A9B1BE"
-  line-dark: "#3A414D"
-  edge-dark: "#4D5665"
-  mount-ground: "#0E1013"
-  mount-ink: "#F2F3F5"
-  mount-scrim: "rgba(14,16,19,0.72)"
-  brand-ground: "#2342B8"
-  brand-ink: "#FFFFFF"
+  brand: "#F4A3B8"
+  page: "#ff9bb8"
+  ink: "#20151a"
+  quiet: "#462c35"
+  tint: "#e98ea8"
+  press: "#d9849d"
+  card: "#ffc8d8"
+  warn: "#7A1F00"
+  page-night: "#4d2a34"
+  ink-night: "#fef9fb"
+  quiet-night: "#e0d6d9"
+  tint-night: "#5f3f48"
+  press-night: "#6b4d56"
+  card-night: "#3a2027"
+  warn-night: "#FFC9AE"
 typography:
-  display: { fontFamily: "Atkinson Hyperlegible Next", fontSize: "32px", fontWeight: 700, lineHeight: "38px" }
-  title: { fontFamily: "Atkinson Hyperlegible Next", fontSize: "24px", fontWeight: 700, lineHeight: "30px" }
-  heading: { fontFamily: "Atkinson Hyperlegible Next", fontSize: "18px", fontWeight: 600, lineHeight: "24px" }
-  body: { fontFamily: "Atkinson Hyperlegible Next", fontSize: "16px", fontWeight: 400, lineHeight: "23px" }
-  strong: { fontFamily: "Atkinson Hyperlegible Next", fontSize: "16px", fontWeight: 600, lineHeight: "23px" }
-  small: { fontFamily: "Atkinson Hyperlegible Next", fontSize: "14px", fontWeight: 400, lineHeight: "20px" }
-  credit: { fontFamily: "Atkinson Hyperlegible Next", fontSize: "12px", fontWeight: 400, lineHeight: "16px" }
-rounded:
-  paper: "3px"
-  chip: "8px"
-  control: "12px"
-  card: "16px"
-spacing:
-  xs: "4px"
-  s: "8px"
-  m: "12px"
-  l: "16px"
-  xl: "24px"
-  xxl: "32px"
+  display: { fontFamily: "Truculenta_800ExtraBold, system-ui, sans-serif", fontSize: "46px", fontWeight: 800, lineHeight: "44px" }
+  title: { fontFamily: "Truculenta_800ExtraBold, system-ui, sans-serif", fontSize: "32px", fontWeight: 800, lineHeight: "33px" }
+  heading: { fontFamily: "Truculenta_800ExtraBold, system-ui, sans-serif", fontSize: "23px", fontWeight: 800, lineHeight: "26px" }
+  body: { fontFamily: "FamiljenGrotesk_400Regular, system-ui, sans-serif", fontSize: "17px", fontWeight: 400, lineHeight: "24px" }
+  strong: { fontFamily: "FamiljenGrotesk_600SemiBold, system-ui, sans-serif", fontSize: "17px", fontWeight: 600, lineHeight: "22px" }
+  small: { fontFamily: "FamiljenGrotesk_400Regular, system-ui, sans-serif", fontSize: "14px", fontWeight: 400, lineHeight: "19px" }
+rounded: { control: "2px" }
+spacing: { xs: "4px", s: "8px", m: "12px", l: "16px", xl: "24px", xxl: "32px" }
 components:
-  button-filled:
-    backgroundColor: "{colors.accent}"
-    textColor: "{colors.on-accent}"
-    typography: "{typography.strong}"
-    rounded: "{rounded.control}"
-    padding: "12px"
-    height: "48px"
-  button-tonal:
-    backgroundColor: "{colors.tint}"
-    textColor: "{colors.ink}"
-    typography: "{typography.strong}"
-    rounded: "{rounded.control}"
-    padding: "12px"
-    height: "48px"
-  button-plain:
-    backgroundColor: "transparent"
-    textColor: "{colors.accent}"
-    typography: "{typography.strong}"
-    rounded: "{rounded.control}"
-    padding: "12px"
-    height: "48px"
-  icon-button:
-    textColor: "{colors.ink}"
-    size: "48px"
-  chip:
-    backgroundColor: "{colors.card}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body}"
-    rounded: "{rounded.chip}"
-    padding: "0 16px"
-    height: "48px"
-  chip-selected:
-    backgroundColor: "{colors.accent}"
-    textColor: "{colors.on-accent}"
-    typography: "{typography.strong}"
-    rounded: "{rounded.chip}"
-    padding: "0 16px"
-    height: "48px"
-  card:
-    backgroundColor: "{colors.card}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.card}"
-    padding: "16px"
-  slip:
-    backgroundColor: "{colors.card}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.paper}"
-    padding: "12px"
-  slip-yours:
-    backgroundColor: "{colors.tint}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.paper}"
-    padding: "12px"
-  slip-held:
-    backgroundColor: "{colors.warn-tint}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.paper}"
-    padding: "12px"
-  input:
-    backgroundColor: "{colors.card}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.control}"
-    padding: "0 12px"
-    height: "48px"
-  photo-credit:
-    backgroundColor: "{colors.mount-scrim}"
-    textColor: "{colors.mount-ink}"
-    typography: "{typography.credit}"
-    rounded: "{rounded.chip}"
-    padding: "4px 8px"
+  button-filled: { backgroundColor: "{colors.ink}", textColor: "{colors.page}", typography: "{typography.strong}", rounded: "{rounded.control}", padding: "12px 16px", height: "52px" }
+  button-tonal: { backgroundColor: "{colors.tint}", textColor: "{colors.ink}", typography: "{typography.strong}", rounded: "{rounded.control}", padding: "12px 16px", height: "52px" }
+  button-tonal-pressed: { backgroundColor: "{colors.press}", textColor: "{colors.ink}" }
+  button-plain: { backgroundColor: "transparent", textColor: "{colors.ink}", typography: "{typography.strong}", rounded: "{rounded.control}", padding: "12px 16px", height: "52px" }
+  icon-button: { textColor: "{colors.ink}", size: "48px" }
+  chip: { backgroundColor: "{colors.tint}", textColor: "{colors.ink}", typography: "{typography.body}", rounded: "{rounded.control}", padding: "0 16px", height: "48px" }
+  chip-selected: { backgroundColor: "{colors.ink}", textColor: "{colors.page}", typography: "{typography.strong}" }
+  input: { backgroundColor: "{colors.card}", textColor: "{colors.ink}", typography: "{typography.body}", rounded: "{rounded.control}", padding: "0 12px", height: "48px" }
+  choice: { backgroundColor: "{colors.tint}", textColor: "{colors.ink}", typography: "{typography.strong}" }
 ---
 
-# Design system: Namely Wild
+# Design System: Namely Wild
 
 ## Overview
+**Creative North Star: "The photo sets the colour"**
 
-**Creative North Star: "The determination slip"**
+Every screen about a photo stands on one flat colour taken from that photo. A zebra in dry grass gives a brown screen, a butterfly on a leaf gives an olive one. Screens without a photo stand on the app's own pink. All other colours on a screen are worked out from that one ground.
 
-In a collection, each person who names a specimen adds a small paper slip under it. Namely Wild works the same way. The photo is the specimen, on a dark mount. The names people gave are slips of paper below it, with the name on record on top and the edges of the others showing.
+The photo comes first and gets the most room. Under or beside it come a few large words, and then flat cells to press. There are no frames, shadows or ornaments around a photo, and no words on top of one.
 
-The look is plain and quiet so the photo carries the screen. Surfaces are flat. One cobalt accent marks what you can do. Amber appears only when something needs another look. Type is set in one family made for legibility, because people read this outdoors, in motion and at large text sizes.
-
-Each screen does one job, and its main actions stay within reach of the thumb. All sizes here are in dp. The tokens above write 1 dp as 1px. The source is `src/ui/theme.ts`, and the shared parts are in `src/ui/primitives.tsx` and `src/ui/Slip.tsx`.
+The tone is warm and plain. Names and questions are set in Truculenta, a heavy and slightly odd display face. Everything else is Familjen Grotesk.
 
 **Key Characteristics:**
-- The photo comes first, whole and uncropped, on the same dark ground in both themes.
-- Names and decisions are paper slips with a thin edge and nearly square corners.
-- One accent, with amber for warnings.
-- Flat surfaces, with no shadows.
-- Targets of at least 48 dp, and layouts that change when text gets large.
+- One flat ground per photo, and one ink on it.
+- Photos in full and edge to edge, with square corners where they meet the screen edge.
+- Look-alikes side by side at the same size.
+- Flat cells, one of them filled in ink.
+- One short motion, when the two species arrive after an answer.
 
 ## Colors
-
-Cool greys, white paper and one cobalt ink. Every theme token has a light and a dark value. In the list above, dark values end in `-dark`. The app follows the phone's theme.
+Each ground is made in code from one colour. `themeOf()` in `src/ui/theme.ts` returns the whole set, and `useTheme()` reads it. The values in the frontmatter are the set that the pink gives by day and by night. A photo gives other values with the same names.
 
 ### Primary
-- **Cobalt ink** (`accent`): filled buttons, plain button text, selected chips, pack progress and the border of the name search field. In the dark theme it becomes a pale periwinkle, so it still reads as ink on a dark page.
-- **On cobalt** (`on-accent`): text and icons on a filled accent.
-- **Cobalt wash** (`tint`): tonal buttons, slips that carry your own name or decision, the outbox summary, a chosen group or place, and a pressed search result.
-
-### Secondary
-- **Amber ink** (`warn`): text for a problem, a held name or a download that is not finished. It always comes with words that say what is wrong.
-- **Amber paper** (`warn-tint`): the ground of a slip that needs another look.
+- **Ground** (`page`): what everything stands on. On a photo screen it comes from the photo. On the round end, settings, Your names and the list of groups it comes from `BRAND`.
+- **Brand pink** (`brand`): the seed for screens without a photo. A photo whose colour cannot be read stands on the stored colour of its group, such as birds or plants. It is an input. The pink people see is `page`, which is also the colour of the app icon, the splash screen and the web page before the app loads.
 
 ### Neutral
-- **Page** (`page`): the ground of every screen and the header.
-- **Paper** (`card`): slips, cards, inputs and chips that are not selected.
-- **Ink** (`ink`): main text and icons.
-- **Quiet ink** (`quiet`): scientific names, places, dates, hints, secondary icons, and the border of ordinary inputs and of chips that are not selected.
-- **Line** (`line`): dividers between search results and the empty part of the progress bar.
-- **Slip edge** (`edge`): the border of a slip, slightly stronger than a line.
+- **Ink** (`ink`): text, icons, the filled button, the selected chip. The theme also calls it `accent`, and `onAccent` is the ground colour on top of it.
+- **Quiet** (`quiet`): credits, places, dates, scientific names, hints, and the border of a plain field.
+- **Tint** (`tint`): cells to press, and the space beside a photo that does not fill its frame.
+- **Press** (`press`): the same cell while pressed, and the bands of a round that are still to come.
+- **Card** (`card`): fields, and the names other people gave.
+- **Warn** (`warn`): text about something that went wrong. There is one value for light grounds and one for dark grounds.
 
-### Fixed in both themes
-- **Mount** (`mount-ground`, `mount-ink`, `mount-scrim`): the ground behind a photo, the words on it, and the see-through backing of the credit and photo count.
-- **Brand cobalt** (`brand-ground`, `brand-ink`): the icon, the splash screen and the welcome panel.
+### From a photo to a ground
+1. `meanColour()` in `src/platform` reads the mean colour of the photo on the device. Photos that ship with the app and the group photos have theirs stored.
+2. `rich()` in `src/core/colour.ts` keeps the hue and makes it deep and full: OKLab lightness 0.37, chroma 2.2 times what it was and never above 0.1. A photo with little hue gives a greyish ground. Photo grounds are therefore always dark with a light ink, and the pink is the one light ground.
+3. `palette()` sets the ink and then moves the ground until the two read well. A ground with a luminance under 0.2, and every ground at night, gets a light ink. Night also holds the ground at a luminance of 0.035 or less.
+
+Mixes of the ground with the ink give the rest: 10 percent ink for `tint`, 17 percent for `press`. `quiet` is ink with 17 percent ground. `card` is the ground with 45 percent white, or with 25 percent black when the ground is dark.
 
 ### Named Rules
-**The one ink rule.** Cobalt means you can act on this, this is selected, this is yours, or this much is done. Nothing else is cobalt except the brand panel.
+**The One Ground Rule.** A screen takes all its colours from one ground. Wrap it in `Stand` and read `useTheme()` inside. A part that is about another photo, such as the second half of Compare, gets its own `Stand`.
 
-**The amber with words rule.** Amber never works alone. A line of text always says what happened.
+**The One Ink Rule.** There is no accent colour. What matters most is filled in ink, with the ground as its text colour.
 
-**The fixed mount rule.** Photo grounds do not change with the theme.
+**The Reads Rule.** `palette()` aims for at least 7 to 1 between ink and ground. Quiet text stays above 4.5 to 1 on the ground and on a tint. New mixes have to hold that on every ground, by day and at night.
 
 ## Typography
+**Display Font:** Truculenta 800
+**Body Font:** Familjen Grotesk 400 and 600, both with an italic
 
-**Font:** Atkinson Hyperlegible Next, in regular, regular italic, semibold, semibold italic and bold. All five files ship with the app, so they work offline.
+On the web both fall back to `system-ui, sans-serif` for letters they lack. Phones do that by themselves.
 
-**Character:** open, sturdy and easy to tell apart, down to the slashed zero. One family does all the work. Size, weight and quiet ink set the order.
+**Character:** Truculenta is tall, dense and a little wild, so names and questions stand out without colour. Familjen Grotesk is calm and open beside it, and easy to read at small sizes.
 
 ### Hierarchy
-- **Display** (bold, 32/38): the welcome line only.
-- **Title** (bold, 24/30): the one question or answer on a screen, and the headline of an empty screen.
-- **Heading** (semibold, 18/24): the main name on a slip, section and card headings, and screen headers.
-- **Body** (regular, 16/23): explanations and chip labels.
-- **Strong** (semibold, 16/23): button labels, selected chips, names in lists and your own decision.
-- **Small** (regular, 14/20): who named it, when, where, status and hints.
-- **Credit** (regular, 12/16): the photographer's credit on a photo, and nowhere else.
+- **Display** (800, 46px, 44px): the result at the end of a round or a feed, and the question on Home when it stands beside the photo.
+- **Title** (800, 32px, 33px): the question, the answer, and the main parts of Settings and Your names.
+- **Heading** (800, 23px, 26px): parts of a page, and a species name under a large photo.
+- **Body** (400, 17px, 24px): sentences.
+- **Strong** (600, 17px, 22px): buttons, names in cells, counts such as "1 of 8".
+- **Small** (400, 14px, 19px): credits, places, dates, field labels and hints. This is the smallest size.
+
+The header title of a pushed screen is Truculenta at 24px.
 
 ### Named Rules
-**The italic name rule.** Scientific names at genus level and below are italic. Names of higher groups, such as families, are upright. When a scientific name leads because there is no common name, it is semibold italic.
+**The Two Voices Rule.** Truculenta is for names, questions and results. Sentences, buttons and labels are always Familjen Grotesk.
 
-**The common name first rule.** The common name leads when there is one. The scientific name follows in small quiet type, with its rank in front unless it is a species.
+**The Italic Rule.** The scientific name of a genus or anything below it is italic. Names of higher groups stand upright. Italic has no other use.
 
-**The letter case rule.** Labels and headings use sentence case. Names keep the case iNaturalist gives them.
+**The Use T Rule.** Text goes through `T` in `src/ui/primitives.tsx` with one of the six roles and a tone. It sets the heading role for screen readers too.
 
 ## Layout
+Photos and grids run to the screen edge. Words keep 16px from it, and 12px from the side of a cell. Between photos in a grid there is a gap of 2px, so they read as one set. Between parts of a page there is 24 or 32px.
 
-On a phone held upright, the photo fills the space that is left above the words. The words take at most 58% of the height, or 68% when there is more to read or text is large. Actions sit in a bar below the words.
+- **Phone upright:** the photo on top, words under it, then the cells. The main button stays at the bottom, in reach of a thumb.
+- **Wide or on its side:** as soon as the screen is wider than it is high, the photo goes on the left and the words on the right.
+- **Short screens:** under 760px high the photo takes less height.
+- **Large text:** from a font scale above 1.3, buttons go one per line, grids get fewer columns, and photos in a list go small beside their names.
+- **Readable width:** forms and bars stop at 640px, results at 720px, Home at 1080px.
 
-- **Beside:** when the screen is wider than it is tall, or at least 840 dp wide, the words move next to the photo. That column is 45% wide, up to 440 dp.
-- **Reading width:** home, settings, the outbox, the name search and the pack form stop at 640 dp and sit in the middle.
-- **Large text:** above a font scale of 1.3, grouped buttons stack, one per line, and the action bar scrolls with the words.
-- **Short screens:** below 760 dp, a panel with more to read also scrolls its actions with the words.
-- **Safe areas:** the bottom padding is the phone's own inset or 12 to 16 dp, whichever is larger.
+In a question the photo takes up to 40 percent of the height on a phone and 80 percent beside the words. After an answer it shrinks to 25 percent on a phone, so the two species fit under it. On a short screen the question gives it 32 percent on a phone and 66 beside the words.
 
-Spacing uses six steps: 4, 8, 12, 16, 24 and 32. Screens have 16 dp at the sides. Lines within a slip are 4 apart, buttons and chips 8, parts of a photo panel 12, and sections of a page 16.
+Every control is at least 48px high and buttons are 52px. Groups of photos that can go on sideways, such as the groups on Home, scroll sideways at a fixed tile of 132px.
 
-**The thumb rule.** A screen with a main action keeps it at the bottom. It moves into the scrolling words only when text is large or the screen is short.
+### Named Rules
+**The Whole Photo Rule.** The photo someone has to judge is shown in full, with nothing cut off and nothing on top. Photos to compare it with may be cropped. `focus()` picks the part to keep.
 
-## Elevation & depth
+**The Same Size Rule.** Two species next to each other get the same size and the same crop height, so the difference people see is in the animal or plant.
 
-There are no shadows. The header has none either. Depth comes from tone: page, then paper, then a wash. The mount is darker than all of them in both themes, so a photo reads as set in.
-
-**The stack rule.** Only slips pile up. Up to three edges show under the top slip, each 5 dp tall and 5 dp further in on both sides. The number of edges stands for the slips below it, up to three.
+## Elevation & Depth
+Flat. There are no shadows, gradients, blurs or outlines around surfaces, and headers have no line under them. What can be pressed is a tone away from the ground. What matters most is filled in ink. A photo needs no edge, because the ground already comes from it.
 
 ## Shapes
+Rectangles. Controls, fields, cards and the group tiles have a corner of 2px, which takes off the sharpest point and no more. Photos at the screen edge and in grids are square. The only border is the 1px line of a field: quiet, or ink when it is the one field the screen is about.
 
-- **Paper** (3): slips, thumbnails in a list and the small photo strip. Almost square, like a cut label.
-- **Chip** (8): chips and the backing of photo credits.
-- **Control** (12): buttons and text inputs.
-- **Card** (16): cards, pack cards and the welcome panel.
+Icons are Lucide outlines, 24px alone and 20px beside words. Every icon without words has a label for screen readers.
 
-Photos being named run edge to edge with square corners. Slips, chips and inputs have a 1 dp border. Cards have none.
-
-**The corner rule.** The corner says what a thing is. Tight corners are paper. Round corners are controls and containers.
-
-Icons are outlined Lucide icons. They are 24 alone, 20 beside a label and 16 beside small status text.
+The app icon is a butterfly of two equal halves, in ink on the pink. `scripts/icons.mjs` draws every size from one path.
 
 ## Components
 
 ### Buttons
-- **Shape:** softly rounded (12), at least 48 tall, 12 padding, with an optional icon 8 from the label. Labels wrap and are never cut off.
-- **Filled:** cobalt ground with on cobalt text. The one thing most people will do next.
-- **Tonal:** cobalt wash with ink text. A real choice next to the main one, or one of several equal answers.
-- **Plain:** cobalt text with no ground. Small ways out, such as Pass, Undo and Take it back, and the risky answer in a question, such as Delete.
-- **Pressed:** 80% opacity, with a ripple on Android.
-- **Off:** 45% opacity, for icon buttons too.
-- **Busy:** a spinner replaces the icon, the label stays, and the button cannot be pressed.
-- **Icon button:** a 24 icon in a 48 square with a spoken label. It fades to 60% when pressed.
+Flat blocks with a centred label in Strong, 52px high, with 12 by 16px of space inside.
+- **Filled:** ink with ground text. The one step that moves someone on, such as "Next photo" or "Name photos".
+- **Tonal:** a tint cell with ink text. Everything else that is a real choice, such as "Not sure, show me".
+- **Plain:** no fill. Side steps such as "I know a group" and "Undo".
+- **Pressed:** tonal and plain turn to `press`, filled drops to 85 percent.
+- **Disabled and busy:** disabled is at 45 percent. Busy shows a spinner before the label.
+- **Focus on the web:** a 2px white ring with a dark one around it, so it shows on any ground and any photo.
 
-**The one filled rule.** A group of actions has at most one filled button. When no answer is better than another, as in "Could it still be this?", none is filled.
+### Icon buttons
+A 24px icon in a 48px square without a fill. Pressed is 60 percent, disabled 45 percent.
 
 ### Chips
-Chips pick one value from a short set. They are at least 48 tall with 16 at the sides and 8 between them. A selected chip turns cobalt and semibold. Search results in the pack form use the same chip as a button. Chips, slips you can tap and the photo strip dim to 80% when pressed, like buttons.
-
-### Cards
-Cards hold settings, pack summaries and grouped controls. They are paper on the page, with 16 corners, 16 padding and no border. A pack card has no padding of its own. It opens with four cropped photos in a row 112 tall, then a 4 dp progress bar, then the facts.
+For one choice out of a few. 48px high, a tint cell with Body text. The selected chip is filled in ink and its text goes to Strong, so the choice never rests on colour alone. Chips wrap and stand 8px apart.
 
 ### Inputs
-Paper ground, 1 dp border, 12 corners, 12 at the sides. Ordinary inputs are at least 48 tall with 16 text and a quiet border. The name search is the main input of its screen, so it is 52 tall with 18 text and a cobalt border. Every input has its label above it in small quiet text, never only a placeholder. The caret and selection are cobalt. Problems show as amber text near the input.
+A `card` fill with a 1px border, 48px high, with the label above it in Small. The main field of a screen has an ink border, 18px text and 52px of height. Problems come under the field in `warn`.
 
-### Lists
-Names found in search are plain rows, at least 48 tall, with a line between them. They become slips only once someone has given them. A pressed row takes the cobalt wash. A species with a stored photo has a 56 thumbnail at the right, which opens the two photos together and never chooses the name. Names in the outbox are slips with a 64 thumbnail at the left.
+### Choices
+The species to pick from. Each cell holds a photo with the name under it in Strong, on a tint. Two cells stand side by side on a phone and on a short screen, and one above the other next to the record on a tall one. From six choices on a phone, and with large text, a cell becomes a line with a 72 by 84px photo in front of the name.
+
+### Reveal
+What the answer was, in Title, then the two species side by side, each on the side it had in the question. Their photos take the height that is left, up to a tall portrait, and the names and credits stand under them so that nothing has to be scrolled. With large text each photo has its name right under it, one species after the other. They rise 56px in 280ms with `cubic-bezier(0.2, 0.9, 0.25, 1)`. When someone asks for less motion they are simply there. Opening a photo fades it in over 120ms and zoom settles in 200ms, both still under the same setting.
+
+### Round bands
+Eight bands across the top, one per photo. A match is a full band of 6px in ink, a miss is a line of 2px in ink, and a photo to come is a full band in `press`. The count is next to it in words.
+
+### Photo with its credit
+Place, date and the credit of the photographer stand under the photo of a record, in Small and quiet. In the reveal and in Compare each species photo has its credit too. The species to pick from show theirs once the answer is there.
+
+### Walls and tiles
+Square photos 2px apart with words under them. They show a round, a feed and the names someone gave. On Home, species that were not matched yet are at 30 percent, and their label says so to screen readers.
+
+### Names from others
+A `card` block with the name, who gave it and when. It shows only after someone has answered.
 
 ### Navigation
-The header is flat and has the same ground as the page, with an 18 semibold title. While naming, the title is the position in the pack, such as "3 of 20", and arrows on the right move one back or forward. There is no tab bar.
+There is no tab bar. Home is the hub, and a cross or the back arrow leads back to it. Headers take the ground and the ink of their screen. Name it, Photos and Compare open as sheets.
 
-### Determination slip
-The signature part. A slip is paper with a 1 dp edge, 3 corners and 12 padding. The name comes first, the scientific name second, and who gave it last.
-
-- **Paper:** a name on record, or any slip with nothing special about it.
-- **Cobalt wash:** your name or your decision.
-- **Amber paper:** something changed and needs another look.
-- **Stack:** the record shows the edges of the other slips. Tap it and they fan out below, each indented by 16.
-- **Other uses:** the outbox summary, the question when names are hidden, and the three steps on the welcome panel.
-
-### Photo mount
-Photos show whole, never cropped, where people name them. Crops are only for thumbnails. Swipe to change photo, pinch up to 6 times, or double tap for 2.5 times. Zoom settles in 200 ms and jumps straight there when the phone asks for less motion. The credit sits at the bottom left and wraps, so the licence is never cut off, and the count at the bottom right when there is more than one photo.
-
-To compare, the photo to name and the photo of the species get about the same size, one above the other, or side by side when the screen is wider than it is tall. Each has its words below it, and the photo takes what they leave.
-
-### Empty states
-A title, one or two plain sentences in quiet ink, and an action when there is something to do.
-
-## Do's and don'ts
+## Do's and Don'ts
 
 ### Do:
-- **Do** give the photo the space that is left after the words and actions.
-- **Do** take colours, spacing and corners from `src/ui/theme.ts`, and text styles from the shared `T` component.
-- **Do** use a slip for a name someone gave or a decision you made.
-- **Do** keep every target at least 48 by 48 dp.
-- **Do** check every screen in both themes and at 200% text.
-- **Do** let words wrap, and stack buttons when text is large.
-- **Do** put the state in words beside any colour or icon.
+- **Do** take colours from `useTheme()` inside a `Stand`, and sizes from `space`, `radius`, `TOUCH` and `T`.
+- **Do** check a new screen on a light ground, a dark ground and at night.
+- **Do** keep one filled button per group of actions.
+- **Do** say a state in words or shape as well as in colour.
+- **Do** put the credit under a photo that is shown large.
+- **Do** let text wrap and grow. Nothing may depend on a label that fits on one line.
 
 ### Don't:
-- **Don't** add shadows. Use tone or a slip edge.
-- **Don't** add a second accent colour. Amber is for warnings only.
-- **Don't** crop a photo where someone is naming it.
-- **Don't** change the mount with the theme.
-- **Don't** put two filled buttons in one group.
-- **Don't** treat offline as an error. Say what is on the phone and what is not.
+- **Don't** write a hex value in a screen or component. A fixed colour will clash with some photo.
+- **Don't** lay words, buttons or a dark overlay on a photo.
+- **Don't** add shadows, gradients or a card inside a card.
+- **Don't** add an accent colour for success or progress. Ink, size and words do that.
+- **Don't** crop the photo that someone is asked to judge.
+- **Don't** add motion beyond the reveal and the photo itself.
