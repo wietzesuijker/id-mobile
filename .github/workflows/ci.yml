@@ -43,6 +43,21 @@ jobs:
       - run: npx expo prebuild --platform android --no-install
       - run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64
         working-directory: android
+      - uses: actions/cache@v6
+        id: released
+        with: { path: released.apk, key: released-v0.1.0-x86_64 }
+      # The published APK has ARM code only, which React Native does not load on this emulator.
+      - name: Build the released version, to update from
+        if: steps.released.outputs.cache-hit != 'true'
+        run: |
+          git fetch --depth 1 origin tag v0.1.0
+          git worktree add "$RUNNER_TEMP/released" v0.1.0
+          cd "$RUNNER_TEMP/released"
+          npm ci
+          npx expo prebuild --platform android --no-install
+          cd android
+          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64
+          mv app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/released.apk"
       - name: Let the emulator use the hardware
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

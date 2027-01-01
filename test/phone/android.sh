@@ -8,14 +8,24 @@ export MAESTRO_CLI_NO_ANALYTICS=1
 mkdir -p "$out"
 log=
 trap 'kill $log 2> /dev/null || true; adb exec-out screencap -p > "$out/last.png" || true' EXIT
-flow() { maestro test --no-ansi --test-output-dir "$out/$1" "test/phone/$1.yaml"; }
+flow() { maestro test --no-ansi --test-output-dir "$out/${2:-}$1" "test/phone/$1.yaml"; }
+new=android/app/build/outputs/apk/release/app-release.apk
 
 # The launcher can freeze on a slow emulator, and its dialog would cover the app.
 adb shell settings put global hide_error_dialogs 1
-adb install -r android/app/build/outputs/apk/release/app-release.apk
+
+# What was decided in the released app outlives an update.
+adb install released.apk
+flow 1-download update-
+flow 2-identify update-
+adb install -r $new
 # Written as it comes, because the test tool clears the phone's log before every flow.
 adb logcat -T 1 > "$out/logcat.txt" &
 log=$!
+flow 3-restart update-
+adb uninstall $app
+
+adb install $new
 flow 1-download
 
 adb shell cmd connectivity airplane-mode enable
