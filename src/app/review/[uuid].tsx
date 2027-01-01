@@ -1,71 +1,103 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, useColorScheme, View } from 'react-native';
 import { needsDisagreementAnswer } from '../../core/reconcile';
 import type { Store } from '../../db/store';
 import { useApp, useLive } from '../../ui/app-state';
 import { Given, ObservationView } from '../../ui/ObservationView';
 import { Page } from '../../ui/Page';
 import { Actions, Button, Empty, T } from '../../ui/primitives';
-import { Slip } from '../../ui/Slip';
-import { describe, HELD, lostAnswer, REFUSED } from '../../ui/words';
+import { useGround, usePictures } from '../../ui/questions';
+import { Stand } from '../../ui/Stand';
+import { plainName } from '../../ui/TaxonName';
+import { space, themeOf } from '../../ui/theme';
+import { describe, HELD, heard, lostAnswer, REFUSED } from '../../ui/words';
 
-/** One decision beside the record as it stands now. */
+/** One name beside the record as it stands now. */
 export default function Review() {
   const { uuid } = useLocalSearchParams<{ uuid: string }>();
   const router = useRouter();
+  const night = useColorScheme() === 'dark';
   const { decide, drop, refused, sending } = useApp();
   const load = useCallback(async (s: Store) => {
-    const [record, stored] = await Promise.all([s.decisionFor(uuid), s.photoUris()]);
-    return { record, stored };
+    const [record, observation, names, stored] = await Promise.all([
+      s.decisionFor(uuid), s.observation(uuid), s.sentNames(), s.photoUris(),
+    ]);
+    return { record, observation, sent: names.find((n) => n.uuid === uuid), stored };
   }, [uuid]);
   const data = useLive(load);
-  if (!data) return null;
-  const { record, stored } = data;
-  if (!record)
-    return <Page><Empty title="Nothing to review">You took this one back.</Empty></Page>;
+  const picture = usePictures();
+  const photo = data?.observation?.photos[0];
+  const ground = useGround(photo, photo && picture?.(photo, 'large'));
+  if (!data || !picture) return null;
+  const { record, observation, sent, stored } = data;
+  const since = !record || record.state === 'sent' ? sent?.result : null;
+  const heardFrom = since && 'other' in since ? since : null;
+  if (!observation || (!record && !sent))
+    return <Page><Empty title="Nothing to look at">You took this name back.</Empty></Page>;
 
-  const { observation, decision, state, reason, detail, seen } = record;
-  const lost = lostAnswer(record, sending);
-  const name = describe(decision);
-  const unseen = reason ? observation.identifications.filter((i) => i.current && !seen.identifications.includes(i.uuid)).reverse() : [];
+  const { decision, state, reason = null, detail, seen } = record ?? {};
+  const lost = record && lostAnswer(record, sending);
+  const name = decision ? describe(decision) : null;
+  const said = decision?.kind === 'pass' ? 'You gave it no name' : `You said ${name ?? plainName(sent!.taxon)}`;
+  const unseen = reason ? observation.identifications.filter((i) => i.current && !seen?.identifications.includes(i.uuid)).reverse() : [];
   const change = (pick?: string) =>
     router.push({ pathname: '/name/[uuid]', params: { uuid, ...(pick ? { pick } : {}) } });
   const takeBack = async () => {
     if (await drop(uuid)) router.back();
   };
   const confirm = async () => {
+    if (!decision) return;
     if (decision.kind === 'identify' && needsDisagreementAnswer(decision.taxon, observation.taxon)) return change('mine');
     if (await decide(observation, decision)) router.back();
   };
+  const title = reason ? HELD[reason].title
+    : heardFrom && sent ? heard(sent.taxon, heardFrom)
+    : lost ? lost.title
+    : state === 'pending' ? 'Ready to send' : state === 'sending' ? 'On its way to iNaturalist' : 'Sent to iNaturalist';
+  const theme = themeOf(ground, night);
 
   return (
-    <ObservationView
-      observation={observation} stored={stored} hidden={false}
-      above={
-        <Slip tone={reason ? 'warnTint' : 'tint'}>
-          {reason ? <T as="heading" testID="held-reason">{HELD[reason].title}</T> : null}
-          <T as="strong">{decision.kind === 'pass' ? name : `Yours: ${name}`}</T>
-          {decision.kind === 'identify' && decision.body ? <T as="small">{decision.body}</T> : null}
-          {unseen.map((i) => <Given key={i.uuid} identification={i} />)}
-          {reason ? <T as="small">{HELD[reason].text}</T> : null}
-          {lost ? (
-            <View testID="maybe-sent"><T as="strong">{lost.title}</T><T as="small">{lost.text}</T></View>
-          ) : null}
-          {detail ? <T as="small">iNaturalist said: {detail}</T> : null}
-        </Slip>
-      }
-    >
-      {refused?.uuid === uuid ? <T as="small" tone="warn" accessibilityLiveRegion="polite">{REFUSED[refused.why]}</T> : null}
-      {state === 'held' && reason !== 'gone' ? (
-        <Button kind="tonal" label={decision.kind === 'pass' ? 'Try again' : `Still ${name}`} testID="confirm" onPress={() => void confirm()} />
-      ) : null}
-      {state === 'sending' ? (sending ? <T tone="quiet">On its way to iNaturalist.</T> : null) : (
-        <Actions>
-          {state !== 'sent' ? <Button kind="plain" label="Take it back" testID="drop" onPress={() => void takeBack()} /> : null}
-          {reason !== 'gone' ? <Button kind="tonal" grow label="Change the name" testID="change" onPress={() => change()} /> : null}
-        </Actions>
-      )}
-    </ObservationView>
+    <Stand colour={ground} screen style={styles.fill}>
+      <Stack.Screen options={{ headerStyle: { backgroundColor: theme.page }, headerTintColor: theme.ink }} />
+      <ObservationView
+        observation={observation} stored={stored} hidden={false}
+        above={
+          <View style={styles.above}>
+            <T as="title" testID={reason ? 'held-reason' : undefined}>{title}</T>
+            {heardFrom?.kind === 'disagreed' && !reason ? null : <T as="strong">{said}</T>}
+            {decision?.kind === 'identify' && decision.body ? <T>{decision.body}</T> : null}
+            {reason ? <T>{HELD[reason].text}</T> : null}
+            {[...(heardFrom ? [heardFrom.other] : []), ...unseen].map((i) => <Given key={i.uuid} identification={i} />)}
+            {lost ? (
+              <View testID="maybe-sent">{reason ? <T as="strong">{lost.title}</T> : null}<T>{lost.text}</T></View>
+            ) : null}
+            {detail ? <T>iNaturalist said: {detail}</T> : null}
+            {reason && reason !== 'gone' ? <T as="strong">On iNaturalist now</T> : null}
+            {heardFrom ? <T as="strong">The record kept on this phone</T> : null}
+          </View>
+        }
+      >
+        {refused?.uuid === uuid ? <T as="small" tone="warn" accessibilityLiveRegion="polite">{REFUSED[refused.why]}</T> : null}
+        {state === 'sending' ? null : (
+          <>
+            {reason === 'gone' || !record ? null : (
+              <Actions>
+                {state === 'held' ? (
+                  <Button kind="tonal" grow label={decision?.kind === 'pass' ? 'Try again' : `Keep ${name}`} testID="confirm" onPress={() => void confirm()} />
+                ) : null}
+                <Button kind="tonal" grow label="Change the name" testID="change" onPress={() => change()} />
+              </Actions>
+            )}
+            {record && state !== 'sent' ? <Button kind={reason === 'gone' ? 'tonal' : 'plain'} label="Take it back" testID="drop" onPress={() => void takeBack()} /> : null}
+          </>
+        )}
+      </ObservationView>
+    </Stand>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  above: { gap: space.s },
+});

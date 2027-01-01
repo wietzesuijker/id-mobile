@@ -1,6 +1,7 @@
 import type { ApiErrorKind } from '../api/client';
 import type { Question } from '../core/question';
-import type { Decision, HoldReason, Identification } from '../core/types';
+import type { Since } from '../core/since';
+import type { Decision, HoldReason, Identification, Taxon } from '../core/types';
 import type { DecisionRecord } from '../db/store';
 import { plainName } from './TaxonName';
 
@@ -9,6 +10,13 @@ export const describe = (d: Decision) => (d.kind === 'pass' ? 'Reviewed, no name
 
 export const askFor = ({ choices: [a, b, ...more] }: Question) =>
   (a && b && more.length === 0 ? `${plainName(a.taxon)} or ${plainName(b.taxon)}?` : 'Which of these is it?');
+
+/** What someone else did with a name after it was sent. */
+export const heard = (mine: Taxon, { kind, other }: Extract<Since, { other: Identification }>) => ({
+  disagreed: `You said ${plainName(mine)}, ${other.login} says ${plainName(other.taxon)}`,
+  finer: `${other.login} got closer: ${plainName(other.taxon)}`,
+  agreed: `${other.login} says ${plainName(other.taxon)} too`,
+})[kind];
 
 /** Who named it, and whether they agree. Newest first. */
 export const namedBy = (given: Identification[]) => {
@@ -30,15 +38,15 @@ export const megabytes = (bytes: number) =>
 export const HELD: Record<HoldReason, { title: string; text: string }> = {
   gone: {
     title: 'No longer on iNaturalist',
-    text: 'The observer deleted this observation or made it private, so there is nothing to send your name to.',
+    text: 'The person who shared this photo deleted it or made it private, so there is nothing to send your name to.',
   },
   'photos-changed': {
     title: 'The photos changed',
-    text: 'The observer added, removed or replaced a photo after you downloaded this. Look again before you send.',
+    text: 'Photos were added, removed or replaced after you gave your name. Look again before you send.',
   },
   'own-id-differs': {
     title: 'You have already named it',
-    text: 'Your account has a name on this observation. Sending this one replaces it.',
+    text: 'Your account has a name on this record. Sending this one replaces it.',
   },
   withdrawn: {
     title: 'A name was withdrawn',
@@ -54,7 +62,7 @@ export const HELD: Record<HoldReason, { title: string; text: string }> = {
   },
   rejected: {
     title: 'iNaturalist did not accept it',
-    text: 'The name may have been retired, or the observer may not accept names from your account.',
+    text: 'The name may no longer be in use, or the person who shared this photo may not accept names from your account.',
   },
   unreadable: {
     title: 'The app cannot read this record',

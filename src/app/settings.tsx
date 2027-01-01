@@ -1,21 +1,24 @@
 import Constants from 'expo-constants';
 import { openBrowserAsync } from 'expo-web-browser';
 import { useState } from 'react';
+import { StyleSheet, View, type ViewProps } from 'react-native';
 import { ApiError } from '../api/client';
 import { CLIENT_ID } from '../api/session';
 import type { Store } from '../db/store';
 import { useApp, useLive } from '../ui/app-state';
 import { REPO, report } from '../ui/Failed';
 import { Page } from '../ui/Page';
-import { Button, Card, T } from '../ui/primitives';
-import { megabytes, plural } from '../ui/words';
+import { Actions, Button, T } from '../ui/primitives';
+import { space } from '../ui/theme';
+import { megabytes } from '../ui/words';
 
-const facts = async (store: Store) => ({ bytes: await store.photoBytes(), tally: await store.blindTally() });
+const facts = async (store: Store) => ({ bytes: await store.photoBytes(), groups: (await store.packs()).length });
 
 export default function SettingsScreen() {
-  const { login, sending, signIn, signOut } = useApp();
+  const { login, sending, filling, signIn, signOut, clear } = useApp();
   const data = useLive(facts);
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const start = async () => {
     setBusy(true);
@@ -29,50 +32,64 @@ export default function SettingsScreen() {
       setBusy(false);
     }
   };
-  const { same = 0, finer = 0, coarser = 0, different = 0 } = data?.tally ?? {};
-  const named = same + finer + coarser + different;
+  const downloading = filling.size > 0;
 
   return (
     <Page>
-      <Card>
-        <T as="heading">iNaturalist account</T>
+      <Part>
+        <T as="title">iNaturalist account</T>
         {login ? (
           <>
             <T>Signed in as {login}</T>
+            <T as="small" tone="quiet">Signing out removes the sign-in from this phone. Your names stay, and so does everything you have sent.</T>
             <Button kind="tonal" label="Sign out" onPress={() => void signOut()} />
           </>
         ) : CLIENT_ID ? (
           <>
-            <T tone="quiet">You need an account to send names. Everything else works without one.</T>
+            <T>You need an account to send names. Everything else works without one.</T>
             <Button label="Sign in with iNaturalist" busy={busy || sending} testID="sign-in" onPress={() => void start()} />
           </>
         ) : (
-          <T tone="quiet">This build cannot sign in yet, so names stay on this phone. Downloading and naming work.</T>
+          <T>This version of the app cannot sign in yet, so your names stay on this phone. Everything else works.</T>
         )}
         {problem ? <T tone="warn" accessibilityLiveRegion="polite">{problem}</T> : null}
-      </Card>
-      {named > 0 ? (
-        <Card>
-          <T as="heading">Names given first</T>
-          <T>
-            Of {plural(named, 'record')} you named before seeing the existing name, {same} matched it, {finer} went finer, {coarser} stayed broader and {different} differed.
-          </T>
-          <T as="small" tone="quiet">This measures agreement, not who was right. The existing name can be wrong too.</T>
-        </Card>
-      ) : null}
-      <Card>
-        <T as="heading">On this device</T>
-        <T>Photos take {megabytes(data?.bytes ?? 0)}. Delete a pack to free its share.</T>
-      </Card>
-      <Card>
-        <T as="heading">About</T>
+      </Part>
+      <Part>
+        <T as="title">Storage</T>
+        <T>Photos take {megabytes(data?.bytes ?? 0)} on this phone.</T>
+        {!data?.groups ? null : asking ? (
+          <>
+            <T accessibilityLiveRegion="polite">
+              Remove every group and its photos from this phone? Names you have not sent stay, with their photos. So do your answers in practice and what others said about the names you sent.
+            </T>
+            <Actions>
+              <Button kind="tonal" grow label="Keep them" onPress={() => setAsking(false)} />
+              <Button
+                kind="tonal" grow label="Remove them" testID="clear-now" disabled={downloading}
+                onPress={() => { setAsking(false); void clear(); }}
+              />
+            </Actions>
+          </>
+        ) : (
+          <Button kind="tonal" label="Remove every group and its photos" testID="clear" disabled={downloading} onPress={() => setAsking(true)} />
+        )}
+        {downloading && data?.groups ? <T as="small" tone="quiet">You can do this once the download is finished.</T> : null}
+      </Part>
+      <Part>
+        <T as="title">About</T>
         <T>
           ID Mobile {Constants.expoConfig?.version} is an independent app. It is not made or endorsed by iNaturalist. Names and photos belong to the people credited on them.
         </T>
-        <Button kind="tonal" label="Report a problem" onPress={() => report()} />
         <Button kind="tonal" label="Privacy" onPress={() => void openBrowserAsync(`${REPO}/blob/main/PRIVACY.md`)} />
         <Button kind="tonal" label="Source code and licences" onPress={() => void openBrowserAsync(REPO)} />
-      </Card>
+        <Button kind="tonal" label="Report a problem" onPress={() => report()} />
+      </Part>
     </Page>
   );
 }
+
+const Part = (props: ViewProps) => <View style={styles.part} {...props} />;
+
+const styles = StyleSheet.create({
+  part: { gap: space.m, paddingBottom: space.xl },
+});

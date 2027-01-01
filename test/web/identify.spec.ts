@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { common, decide, downloadPack, fillStorage, german, ground, hoverfly, named, nameIt, openPack, SETTLED_MS, signIn, test } from './inaturalist';
+import { common, decide, downloadPack, fillStorage, german, ground, hoverfly, named, nameIt, openPack, saved, SETTLED_MS, signIn, test } from './inaturalist';
 
 test('names a whole pack with no connection, then sends it', async ({ page, context, inat }) => {
   await signIn(page);
@@ -17,7 +17,7 @@ test('names a whole pack with no connection, then sends it', async ({ page, cont
   await expect(page.getByText('All 4 done')).toBeVisible();
   await page.getByTestId('to-outbox').click();
   await expect(page.getByTestId('decision-pending')).toHaveCount(4);
-  await expect(page.getByTestId('waiting')).toHaveText('4 waiting for a connection');
+  await expect(page.getByTestId('waiting')).toContainText('You are offline. Your 4 names stay on this phone.');
   expect(inat.identified).toEqual([]);
 
   await context.setOffline(false);
@@ -139,8 +139,8 @@ test('hides the existing name until you give yours', async ({ page }) => {
   await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
   await expect(page.getByTestId('names-hidden')).toBeVisible();
 
-  await page.goto('./settings');
-  await expect(page.getByText(/Of 1 record you named before seeing the existing name, 0 matched it/)).toBeVisible();
+  await page.goto('./manifest.json');
+  expect((await saved(page)).exec('SELECT agreement FROM blind_pick')[0]?.values).toEqual([['different']]);
 });
 
 test('a name given after the existing one was shown is not counted as given blind', async ({ page }) => {
@@ -151,8 +151,8 @@ test('a name given after the existing one was shown is not counted as given blin
   await page.getByLabel('Previous observation').click();
   await nameIt(page, 'vulgaris');
   await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
-  await page.goto('./settings');
-  await expect(page.getByText(/before seeing/)).toHaveCount(0);
+  await page.goto('./manifest.json');
+  expect((await saved(page)).exec('SELECT agreement FROM blind_pick')).toEqual([]);
 });
 
 test('undo brings back the observation', async ({ page }) => {
@@ -218,7 +218,7 @@ test('undo brings back an earlier name and its comment', async ({ page }) => {
   await expect(page.getByText('1 of 4', { exact: true })).toBeVisible();
   await page.goto('./outbox');
   await page.getByTestId('decision-pending').click();
-  await expect(page.getByText(`Yours: ${common.preferred_common_name}`)).toBeVisible();
+  await expect(page.getByText(`You said ${common.preferred_common_name}`)).toBeVisible();
   await expect(page.getByText('Dots on the face')).toBeVisible();
 });
 
@@ -477,7 +477,7 @@ test('a name chosen while a send brings in a rival name is held, not sent over i
   await page.waitForTimeout(500);
   await page.getByTestId('name-search').fill('vulgaris');
   await page.getByTestId('result-0').click();
-  await expect(page.getByText(`Yours: ${common.preferred_common_name}`)).toBeVisible();
+  await expect(page.getByText(`You said ${common.preferred_common_name}`)).toBeVisible();
   await page.goBack();
   await page.getByTestId('send').click();
   await expect(page.getByTestId('outcome')).toHaveText(/^1 name held back/);

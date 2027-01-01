@@ -44,11 +44,11 @@ export function Failed({ title, error, children, retry, action }: {
 /** Stands in for a screen that threw. The header above it still leads back, but home has no way back. */
 export function ScreenFailed({ error, retry }: ErrorBoundaryProps) {
   const router = useRouter();
-  const inOutbox = usePathname() === '/outbox';
+  const onNames = usePathname() === '/outbox';
   return (
     <Failed
       title="This screen stopped working" error={error} retry={() => void retry()}
-      action={inOutbox ? null : <Button kind="tonal" label="Open the outbox" testID="to-outbox" onPress={() => router.push('/outbox')} />}
+      action={onNames ? null : <Button kind="tonal" label="See your names" testID="to-outbox" onPress={() => router.push('/outbox')} />}
     >
       Nothing was deleted. If this keeps happening, please report it.
     </Failed>

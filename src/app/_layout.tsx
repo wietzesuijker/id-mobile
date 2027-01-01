@@ -108,7 +108,7 @@ export default function Layout() {
           <Stack.Screen name="name/[uuid]" options={sheet('Name it')} />
           <Stack.Screen name="photos/[uuid]" options={sheet('Photos')} />
           <Stack.Screen name="compare/[uuid]" options={sheet('Compare')} />
-          <Stack.Screen name="review/[uuid]" options={{ title: 'Review' }} />
+          <Stack.Screen name="review/[uuid]" options={{ title: 'Your name' }} />
           <Stack.Screen name="outbox" options={{ title: 'Your names' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         </Stack>
