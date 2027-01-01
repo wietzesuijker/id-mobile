@@ -37,8 +37,8 @@ export const HELD: Record<HoldReason, { title: string; text: string }> = {
     text: 'Your account has a name on this observation. Sending this one replaces it.',
   },
   withdrawn: {
-    title: 'You withdrew this name',
-    text: 'It reached iNaturalist from your account and was withdrawn there. Sending it again adds it back.',
+    title: 'This name was withdrawn',
+    text: 'It reached iNaturalist and was withdrawn there. Sending it again adds it back.',
   },
   contradicted: {
     title: 'Someone named it something else',
@@ -60,7 +60,7 @@ export const HELD: Record<HoldReason, { title: string; text: string }> = {
 
 const MAYBE_SENT = {
   title: 'May already be sent',
-  text: 'The answer from iNaturalist never arrived. Press Send in the outbox to find out. The app checks the record first. Taking it back here does not remove it there.',
+  text: 'The answer from iNaturalist never arrived. The app checks the record before it sends this again. Taking it back here does not remove it there.',
 };
 const EARLIER_MAYBE_SENT = {
   title: 'Your earlier choice may already be sent',
@@ -70,7 +70,7 @@ const EARLIER_MAYBE_SENT = {
 /** What to say when the answer from iNaturalist was lost. `sending` is whether a send is running now. */
 export const lostAnswer = ({ state, cutOff, decidedAt }: DecisionRecord, sending: boolean) => {
   if (state === 'sending') return sending ? null : MAYBE_SENT;
-  if (state !== 'pending' || cutOff === null) return null;
+  if (state === 'sent' || cutOff === null) return null;
   return cutOff.at < decidedAt ? EARLIER_MAYBE_SENT : MAYBE_SENT;
 };
 

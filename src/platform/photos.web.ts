@@ -1,6 +1,7 @@
 import { photoUrl } from '../core/photo';
 import type { PhotoFiles } from '../sync/download';
 
+const PATIENCE_MS = 60_000;
 const open = () => caches.open('photos');
 /** Mean sizes of 30 and 40 sampled photos, used when the browser will not say how big one is. */
 const TYPICAL_BYTES = { large: 290_000, medium: 99_000 };
@@ -11,6 +12,7 @@ const shows = (url: string) =>
     const image = new Image();
     image.onload = () => resolve(true);
     image.onerror = () => resolve(false);
+    setTimeout(() => resolve(false), PATIENCE_MS);
     image.src = url;
   });
 
@@ -18,7 +20,8 @@ const shows = (url: string) =>
 export const photoFiles: PhotoFiles = {
   async save({ photo, size }) {
     const url = photoUrl(photo, size);
-    const response = await fetch(url).catch(() => fetch(url, { mode: 'no-cors' }));
+    const signal = AbortSignal.timeout(PATIENCE_MS);
+    const response = await fetch(url, { signal }).catch(() => fetch(url, { mode: 'no-cors', signal }));
     const unreadable = response.type === 'opaque';
     if (!unreadable && !response.ok) throw new Error(`Photo ${photo.id}: ${response.status}`);
     const bytes = unreadable ? TYPICAL_BYTES[size] : (await response.clone().blob()).size;

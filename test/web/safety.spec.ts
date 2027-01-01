@@ -66,10 +66,17 @@ test('deleting a pack after a save that failed leaves nothing of it behind', asy
     expect(db.exec(`SELECT count(*) FROM ${table}`)[0]!.values).toEqual([[0]]);
 });
 
-test('a species photo that cannot be had leaves the pack ready', async ({ page, context }) => {
+test('a species photo that cannot be had leaves the pack ready, and can be asked for later', async ({ page, context }) => {
   await context.route(/photos\/505\/medium/, (r) => r.fulfill({ status: 403, headers: { 'Access-Control-Allow-Origin': '*' }, body: 'no' }));
   await downloadPack(page);
   await expect(page.getByText('Finish the download')).toHaveCount(0);
+  const button = (await page.getByRole('button', { name: 'Get the missing species photos' }).boundingBox())!;
+  const bin = (await page.getByRole('button', { name: 'Delete Everything' }).boundingBox())!;
+  expect(bin.y + bin.height).toBeLessThanOrEqual(button.y);
+  await context.unroute(/photos\/505\/medium/);
+  await page.getByText('Get the missing species photos').click();
+  await expect(page.getByText('Get the missing species photos')).toHaveCount(0);
+  await expect(page.getByText('Ready offline')).toBeVisible();
 });
 
 /** Signs in as someone else from here on, and notes which token each name is posted with. */
@@ -144,8 +151,29 @@ test('a cut-off name that was held and confirmed is not posted twice', async ({ 
   await page.getByTestId('send').click();
   await expect(page.getByTestId('outcome')).toContainText('1 name held back');
   await page.getByTestId('decision-held').click();
+  await expect(page.getByTestId('maybe-sent')).toContainText('does not remove it there');
   await page.getByTestId('confirm').click();
   await page.getByTestId('send').click();
   await expect(page.getByTestId('outcome')).toContainText('may already be sent');
   expect(posts.arrived).toBe(1);
+});
+
+test('nobody else can sign in while names are going out', async ({ page, inat }) => {
+  await signIn(page);
+  await downloadPack(page);
+  await openPack(page);
+  await decide(page, 'agree');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  let accept = () => {};
+  inat.beforeAccept = () => new Promise<void>((resolve) => { accept = resolve; });
+  await page.goto('./');
+  await page.getByTestId('outbox').click();
+  await page.getByTestId('send').click();
+  await expect(page.getByText('Sending')).toBeVisible();
+  await page.goBack();
+  await page.getByLabel('Settings').click();
+  await page.getByText('Sign out').click();
+  await expect(page.getByTestId('sign-in')).toBeDisabled();
+  accept();
+  await expect(page.getByTestId('sign-in')).toBeEnabled();
 });

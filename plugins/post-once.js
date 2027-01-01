@@ -3,7 +3,7 @@ const { withMainApplication } = require('expo/config-plugins');
 // OkHttp sends a request again by itself when a reused connection drops, which could post a name twice.
 // It never does so for a body that says it can be written only once.
 const KOTLIN = `    OkHttpClientProvider.setOkHttpClientFactory {
-      OkHttpClientProvider.createClientBuilder(this).addInterceptor { chain ->
+      OkHttpClientProvider.createClientBuilder().addInterceptor { chain ->
         val request = chain.request()
         val body = request.body
         chain.proceed(if (body == null) request else request.newBuilder().method(request.method, object : RequestBody() {

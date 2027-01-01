@@ -7,7 +7,10 @@ const BATCH = 10;
 /** Names are sent one by one, so on a slow connection the end of a batch would be judged against an old read. */
 const READ_LASTS_MS = 60_000;
 
-/** A request the phone gave up on can still reach iNaturalist, so a name is not posted again until this has passed. */
+/**
+ * A request the phone gave up on can still reach iNaturalist, so a name is not posted again until this has passed.
+ * shortcut: goes by the phone's clock, so setting it ahead ends the wait early. Count time since start-up if that happens.
+ */
 const CAN_STILL_LAND_MS = 120_000;
 
 /** `unsure` counts the names cut off so recently that they may yet arrive. */
@@ -61,12 +64,12 @@ async function run(store: Store, api: Api, me: string): Promise<SyncResult> {
         result.held++;
         continue;
       }
+      if (canStillLand && decision.kind === 'identify' && outcome.action !== 'done') {
+        await store.markPending(uuid, false);
+        result.unsure++;
+        continue;
+      }
       if (outcome.action === 'send') {
-        if (canStillLand && decision.kind === 'identify') {
-          await store.markPending(uuid, false);
-          result.unsure++;
-          continue;
-        }
         let posted = false;
         try {
           await api.send(uuid, decision, () => {

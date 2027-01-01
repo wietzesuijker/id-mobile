@@ -3,6 +3,8 @@ import type { Decision, HoldReason, Identification, Observation, Seen, Taxon } f
 export type Outcome =
   | { action: 'send' }
   | { action: 'done' }
+  /** The same name was already theirs when they decided, so it says nothing about a later one. */
+  | { action: 'already' }
   | { action: 'hold'; reason: HoldReason };
 
 export const isAncestor = (ancestor: Taxon, of: Taxon) => of.ancestors.includes(ancestor.id);
@@ -43,14 +45,16 @@ export function reconcile(
   const current = live.identifications.filter((i) => i.current);
 
   const mine = current.find((i) => i.login === me);
+  const isNew = (i: Identification) => !seen.identifications.includes(i.uuid);
   const said = (body: string | null | undefined) => body?.trim() ?? '';
-  const landed = (i: Identification) => i.taxon.id === pick.id
+  const same = (i: Identification) => i.taxon.id === pick.id
     && (!decision.body || said(decision.body) === said(i.body))
     && (decision.disagreement === null || decision.disagreement === i.disagreement);
   // Someone may have signed in with another account since.
-  if (current.some((i) => landed(i) && (i.login === me || (i.login === sentBy && !seen.identifications.includes(i.uuid)))))
+  if (current.some((i) => same(i) && isNew(i) && (i.login === me || i.login === sentBy)))
     return { action: 'done' };
-  if (mine && !seen.identifications.includes(mine.uuid))
+  if (mine && same(mine)) return { action: 'already' };
+  if (mine && isNew(mine))
     return { action: 'hold', reason: 'own-id-differs' };
   if (sentBy !== null && live.identifications.some((i) =>
     !i.current && i.login === sentBy && i.taxon.id === pick.id && !seen.withdrawn?.includes(i.uuid)))
@@ -60,7 +64,7 @@ export function reconcile(
   if (seen.photos.some((id) => !livePhotos.has(id)) || livePhotos.size > seen.photos.length)
     return { action: 'hold', reason: 'photos-changed' };
 
-  const unseen = current.filter((i) => i.login !== me && !seen.identifications.includes(i.uuid));
+  const unseen = current.filter((i) => i.login !== me && isNew(i));
   // A broader name given as a disagreement says the finer one is wrong.
   if (unseen.some((i) => !sameLineage(pick, i.taxon) || (i.disagreement && isAncestor(i.taxon, pick))))
     return { action: 'hold', reason: 'contradicted' };

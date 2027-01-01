@@ -71,9 +71,12 @@ const toRecord = (r: DecisionRow): DecisionRecord => ({
   cutOff: r.cut_off_by === null || r.cut_off_at === null ? null : { by: r.cut_off_by, at: r.cut_off_at },
 });
 
-/** Notes the names being sent as cut off. Runs before they leave the state `sending`. */
+/**
+ * Notes the names being sent as cut off. Runs before they leave the state `sending`.
+ * A send begun before senders were noted has none.
+ */
 const CUT_OFF = `
-  INSERT INTO cut_off SELECT observation_uuid, sender, ? FROM decision
+  INSERT INTO cut_off SELECT observation_uuid, coalesce(sender, ''), ? FROM decision
   WHERE state = 'sending' AND json ->> 'kind' = 'identify' AND observation_uuid = coalesce(?, observation_uuid)
   ON CONFLICT (observation_uuid) DO UPDATE SET login = excluded.login, at = excluded.at`;
 

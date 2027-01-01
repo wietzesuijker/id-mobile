@@ -35,6 +35,19 @@ test('a name given in the first version survives the update', async () => {
   expect(await updated.packs()).toMatchObject([{ photosMissing: 0 }]);
 });
 
+test('a send the first version never finished can go on after the update', async () => {
+  const sqlite = new DatabaseSync(':memory:');
+  const store = createStore(await openDb(connection(sqlite)));
+  await store.addPack(pack, [observation(1)]);
+  await store.decide(observation(1), identify(germanica));
+  sqlite.exec(FIRST_VERSION);
+  sqlite.exec(`UPDATE decision SET state = 'sending'`);
+
+  const updated = createStore(await openDb(connection(sqlite)));
+  await updated.recover();
+  expect(await updated.pending()).toMatchObject([{ state: 'pending', cutOff: { by: '' } }]);
+});
+
 test('a photo can be kept large to name and medium to compare, and each goes when nothing needs it', async () => {
   const store = await memoryStore();
   const o = observation(1);

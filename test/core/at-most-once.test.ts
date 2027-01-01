@@ -1,6 +1,6 @@
 /** iNaturalist may answer late or never. Whatever the person does meanwhile, a name is posted at most once. */
 import { ApiError, type Api } from '../../src/api/client';
-import type { Decision } from '../../src/core/types';
+import type { Decision, Observation } from '../../src/core/types';
 import { openDb } from '../../src/db/db';
 import { createStore } from '../../src/db/store';
 import { sync } from '../../src/sync/sync';
@@ -10,8 +10,8 @@ const original = observation(1);
 const { uuid } = original;
 
 /** Like iNaturalist, where a second name by one person withdraws their first. A post cut off here lands on `arrive`. */
-function server() {
-  let record = original;
+function server(start: Observation) {
+  let record = start;
   const posts: string[] = [];
   const late: (() => void)[] = [];
   const state = { author: 'me', cutOff: false, gone: false };
@@ -51,17 +51,17 @@ const at = (seconds: number) => clock.mockReturnValue(1_800_000_000_000 + second
 beforeEach(() => { clock = jest.spyOn(Date, 'now'); at(0); });
 afterEach(() => clock.mockRestore());
 
-async function decided() {
+async function decided(start = original) {
   const store = createStore(await openDb(connection()));
-  await store.addPack(pack, [original]);
-  await store.decide(original, identify(germanica));
-  const s = server();
+  await store.addPack(pack, [start]);
+  await store.decide(start, identify(germanica));
+  const s = server(start);
   const send = (me = 'me') => { s.state.author = me; return sync(store, s.api, me); };
   return { store, s, send, record: async () => (await store.decisionFor(uuid))! };
 }
 
-async function cutOff() {
-  const all = await decided();
+async function cutOff(start = original) {
+  const all = await decided(start);
   all.s.state.cutOff = true;
   expect(await all.send()).toMatchObject({ stopped: 'offline' });
   all.s.state.cutOff = false;
@@ -105,6 +105,40 @@ test('taking the name back and giving another, which the first may still overtak
   expect(await send()).toMatchObject({ held: 1 });
   expect(await record()).toMatchObject({ reason: 'own-id-differs' });
   expect(s.posts).toEqual(['Vespula germanica']);
+});
+
+test('going back to the name you already had, which the cut-off one may still replace', async () => {
+  const mine = { ...original, identifications: [identification('me', vulgaris, { uuid: 'had' })] };
+  const { store, s, send, record } = await cutOff(mine);
+  at(10);
+  await store.decide(mine, identify(vulgaris));
+  expect(await send()).toMatchObject({ sent: 0, unsure: 1 });
+  at(20);
+  await store.decide(mine, identify(germanica));
+  expect(await send()).toMatchObject({ unsure: 1 });
+  s.arrive();
+  at(200);
+  expect(await send()).toMatchObject({ sent: 1 });
+  expect((await record()).cutOff).toBeNull();
+  expect(s.posts).toEqual(['Vespula germanica']);
+});
+
+test('a second try that is cut off starts the wait again', async () => {
+  const { s, send } = await cutOff();
+  at(150);
+  s.state.cutOff = true;
+  expect(await send()).toMatchObject({ stopped: 'offline' });
+  s.state.cutOff = false;
+  at(200);
+  expect(await send()).toMatchObject({ unsure: 1 });
+  expect(s.posts).toHaveLength(2);
+});
+
+test('a clock set back by an hour does not block the name for an hour', async () => {
+  const { s, send } = await cutOff();
+  at(-3_600);
+  expect(await send()).toMatchObject({ sent: 1 });
+  expect(s.posts).toHaveLength(2);
 });
 
 test('confirming the name after someone else disagreed', async () => {
