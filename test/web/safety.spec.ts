@@ -95,6 +95,39 @@ test('a pack whose photos were deleted on iNaturalist can be finished', async ({
   await page.screenshot({ path: 'test-results/empty-pack.png' });
 });
 
+test('a tap meant for a photo that has just been replaced names nothing', async ({ page, context, inat }) => {
+  await context.route(/photos\/10\/large/, (r) => r.fulfill({ status: 404, body: '' }));
+  inat.observations = inat.observations.slice(0, 1);
+  await page.goto('./');
+  await page.getByTestId('new-pack').click();
+  await page.getByTestId('download').click();
+  await expect(page.getByRole('button', { name: 'Finish the download' })).toBeVisible();
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => { answer = resolve; });
+  await context.route(/v2\/observations\?.*[?&]id=/, async (r) => { await held; await r.fallback(); });
+  inat.observations = inat.observations.map((o) => ({
+    ...o, photos: o.photos.map((p) => ({ ...p, id: 99, url: p.url.replace('/10/', '/99/'), attribution: 'The new photo' })),
+  }));
+  await page.getByRole('button', { name: 'Finish the download' }).click();
+  await page.getByTestId('pack-Everything').click();
+  await expect(page.getByTestId('agree')).toBeVisible();
+  await page.waitForTimeout(600);
+  const tapped = page.evaluate(() => new Promise<void>((done) => {
+    new MutationObserver((_, watch) => {
+      if (!document.body.innerText.includes('The new photo')) return;
+      watch.disconnect();
+      document.querySelector<HTMLElement>('[data-testid=agree]')?.click();
+      done();
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }));
+  answer();
+  await tapped;
+  await page.waitForTimeout(600);
+  await expect(page.getByTestId('undo')).toHaveCount(0);
+  await decide(page, 'agree');
+  await expect(page.getByTestId('undo')).toBeVisible();
+});
+
 test('a species photo that cannot be had leaves the pack ready, and can be asked for later', async ({ page, context }) => {
   await context.route(/photos\/505\/medium/, (r) => r.fulfill({ status: 403, headers: { 'Access-Control-Allow-Origin': '*' }, body: 'no' }));
   await downloadPack(page);

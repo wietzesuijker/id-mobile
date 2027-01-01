@@ -1,7 +1,7 @@
 import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Check, ChevronLeft, ChevronRight, PenLine, Undo2 } from '../../ui/icons';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import type { Decision, Observation } from '../../core/types';
 import type { Store } from '../../db/store';
@@ -57,12 +57,14 @@ export default function PackScreen() {
     const next = observations[index + by];
     if (next) setAt(next.uuid);
   };
+  /** The record and its photos: a download can replace a photo while it is being looked at. */
+  const sight = [uuid, ...(shown?.photos ?? []).map((p) => p.id)].join();
   const settling = useRef(true);
-  useEffect(() => {
+  useLayoutEffect(() => {
     settling.current = true;
     const timer = setTimeout(() => { settling.current = false; }, SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [uuid]);
+  }, [sight]);
   const act = async (decision: Decision) => {
     if (!shown || settling.current) return;
     settling.current = true;
@@ -111,7 +113,7 @@ export default function PackScreen() {
 
   if (data.pack.total === 0)
     return (
-      <Page>
+      <Page bar={undoRow}>
         <Stack.Screen options={{ title: data.pack.label }} />
         <Empty title="Nothing left in this pack">Its photos are no longer on iNaturalist.</Empty>
       </Page>
