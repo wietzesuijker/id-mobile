@@ -341,6 +341,47 @@ test('a download resumes where it stopped, and deleting the pack deletes its fil
   expect(await store.photoBytes()).toBe(0);
 });
 
+test('a photo no longer on iNaturalist does not keep a pack unfinished', async () => {
+  const photo = (id: number, at = 'a') => ({ id, template: `https://photos.test/${id}/${at}/{size}.jpg`, attribution: '' });
+  const start = [
+    observation(1, { photos: [photo(10), photo(11)] }), observation(2), observation(3),
+    observation(4, { photos: [photo(40)] }), observation(5),
+  ];
+  const store = await memoryStore();
+  const server = fakeServer(start);
+  const files = {
+    save: async ({ photo: { id, template } }: WantedPhoto) => {
+      if ([11, 20, 30, 50].includes(id) || template.includes('40/a')) throw new Error('404');
+      return { uri: `file://${id}`, bytes: 100 };
+    },
+    remove: async () => {},
+  };
+  await createPack(store, server.api, { ...pack, size: 20 }, false);
+  await store.decide(start[2]!, identify(germanica));
+  server.records.set('obs-1', { ...start[0]!, photos: [photo(10)], identifications: [] });
+  server.records.delete('obs-2');
+  server.records.delete('obs-3');
+  server.records.set('obs-4', { ...start[3]!, photos: [photo(40, 'b')] });
+  server.unreadable.add(5);
+
+  expect(await fillPack(store, server.api, files, 'q')).toBe(1);
+
+  const kept = await store.observations('q');
+  expect(kept.map((o) => [o.id, o.photos.map((p) => p.id)])).toEqual([[1, [10]], [3, []], [4, [40]], [5, [50]]]);
+  expect(kept[0]!.identifications).toEqual(start[0]!.identifications);
+  expect(await store.packs()).toMatchObject([{ total: 4, photosMissing: 1 }]);
+});
+
+test('a download that fails offline keeps every record', async () => {
+  const store = await memoryStore();
+  const server = fakeServer([observation(1)]);
+  await createPack(store, server.api, { ...pack, size: 20 }, false);
+  server.whenRead(() => { throw new ApiError('offline', 'no network'); });
+  const save = async () => { throw new Error('network'); };
+  expect(await fillPack(store, server.api, { save, remove: async () => {} }, 'q')).toBe(2);
+  expect(await store.packs()).toMatchObject([{ total: 1, photosMissing: 1, namesReady: true }]);
+});
+
 test('only the commonest 200 species get a photo to compare with', async () => {
   const store = await memoryStore();
   const entries = Array.from({ length: 201 }, (_, i) => ({

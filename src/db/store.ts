@@ -198,6 +198,14 @@ export function createStore(db: Db, now: () => number = Date.now) {
     },
     savePhoto: (id: number, size: KeptSize, uri: string, bytes: number) =>
       write(['INSERT OR REPLACE INTO photo (id, size, uri, bytes) VALUES (?, ?, ?, ?)', [id, size, uri, bytes]]),
+    /** A record left without photos leaves its packs, unless it has been decided on. */
+    replacePhotos: (records: { uuid: string; photos: Photo[] }[]) =>
+      write(
+        ...records.map(({ uuid, photos }): Statement =>
+          [`UPDATE observation SET json = json_set(json, '$.photos', json(?)) WHERE uuid = ?`, [JSON.stringify(photos), uuid]]),
+        [`DELETE FROM pack_item WHERE observation_uuid NOT IN (SELECT observation_uuid FROM decision)
+          AND observation_uuid IN (SELECT uuid FROM observation WHERE json_array_length(json, '$.photos') = 0)`],
+      ),
     forgetPhotos: (uris: string[]) =>
       write(['DELETE FROM photo WHERE uri IN (SELECT value FROM json_each(?))', [JSON.stringify(uris)]]),
     /** Of the photos to name. */

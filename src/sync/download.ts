@@ -71,7 +71,25 @@ async function fill(
   const [named] = await Promise.allSettled([names(), photos()]);
   if (named.status === 'rejected') throw named.reason;
   // The names bring photos to compare with. This also tries the ones that just failed once more.
-  return photos();
+  const failed = await photos();
+  return failed > 0 && (await dropGonePhotos(store, api, packId)) ? photos() : failed;
+}
+
+/** A photo that keeps failing may be off iNaturalist, or at a new address. Returns whether any was. */
+async function dropGonePhotos(store: Store, api: Api, packId: string): Promise<boolean> {
+  const failing = new Set((await store.missingPhotos(packId)).filter((w) => w.size === 'large').map((w) => w.photo.id));
+  const records = (await store.observations(packId)).filter((o) => o.photos.some((p) => failing.has(p.id)));
+  if (records.length === 0) return false;
+  const live = await api.observations(records.map((o) => o.id)).catch(() => null);
+  if (!live) return false;
+  const changed = records.flatMap((o) => {
+    const now = live.get(o.id);
+    if (now === 'unreadable') return [];
+    const photos = o.photos.flatMap((p) => (failing.has(p.id) ? (now?.photos.find((n) => n.id === p.id) ?? []) : p));
+    return JSON.stringify(photos) === JSON.stringify(o.photos) ? [] : [{ uuid: o.uuid, photos }];
+  });
+  if (changed.length > 0) await store.replacePhotos(changed);
+  return changed.length > 0;
 }
 
 export async function removePack(store: Store, files: PhotoFiles, packId: string) {
