@@ -23,7 +23,7 @@ export function Offer({ offer: { taxon, only, own, photos }, index, cell, onChoo
   const shown = photos.length > 0 ? (
     <View aria-hidden style={[styles.photos, size, { backgroundColor: theme.tint }]}>
       {photos.map((uri) => (
-        <Image key={uri} source={openPhoto(uri)} style={styles.photo} contentFit="cover" cachePolicy="memory" accessible={false} />
+        <Image key={uri} source={openPhoto(uri)} style={styles.photo} contentFit="cover" cachePolicy="memory" accessible={false} accessibilityLabel="" />
       ))}
     </View>
   ) : null;

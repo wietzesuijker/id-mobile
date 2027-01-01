@@ -17,11 +17,9 @@ export const placeAndDate = (o: Observation) =>
 const NEW_TAB = { hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' } };
 
 /** The photo, what the record says, and whatever the screen lets you do about it. */
-export function ObservationView({ observation: o, stored, hidden, above, children }: {
+export function ObservationView({ observation: o, stored, above, children }: {
   observation: Observation;
   stored: Map<number, string>;
-  /** Blind: existing names, notes and comments stay out of sight. */
-  hidden: boolean;
   above?: ReactNode;
   children: ReactNode;
 }) {
@@ -30,21 +28,16 @@ export function ObservationView({ observation: o, stored, hidden, above, childre
   return (
     <PhotoPanel
       observation={o} stored={stored} actions={children} tall={!!above}
-      subject={hidden || !o.taxon ? 'organism to name' : plainName(o.taxon)}
+      subject={!o.taxon ? 'organism to name' : plainName(o.taxon)}
     >
       {above}
-      {hidden ? (
-        <Slip testID="names-hidden">
-          <T as="heading" accessibilityRole="text">What is it?</T>
-          <T as="small" tone="quiet">Existing names, notes and comments stay hidden until you name it.</T>
-        </Slip>
-      ) : <Record key={o.uuid} observation={o} />}
+      <Record key={o.uuid} observation={o} />
       <Row>
         <T as="small" tone="quiet" style={styles.fill}>
           {placeAndDate(o)}
           {o.obscured ? '. Exact place hidden' : ''}
         </T>
-        {online && !hidden ? (
+        {online ? (
           <Link href={`https://www.inaturalist.org/observations/${o.id}`} asChild>
             {/* Link hands on neither its own target nor a style that is a function or a list. */}
             <Pressable accessibilityLabel="Open on iNaturalist" style={styles.link} {...NEW_TAB}>
@@ -53,17 +46,13 @@ export function ObservationView({ observation: o, stored, hidden, above, childre
           </Link>
         ) : null}
       </Row>
-      {hidden ? null : (
-        <>
-          {o.notes ? <T as="small">{o.notes}</T> : null}
-          {o.comments?.map((c) => (
-            <View key={c.uuid}>
-              <T as="small" tone="quiet">{c.login}, {day(c.createdAt)}</T>
-              <T as="small">{c.body}</T>
-            </View>
-          ))}
-        </>
-      )}
+      {o.notes ? <T as="small">{o.notes}</T> : null}
+      {o.comments?.map((c) => (
+        <View key={c.uuid}>
+          <T as="small" tone="quiet">{c.login}, {day(c.createdAt)}</T>
+          <T as="small">{c.body}</T>
+        </View>
+      ))}
     </PhotoPanel>
   );
 }

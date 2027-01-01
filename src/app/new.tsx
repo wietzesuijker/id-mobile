@@ -96,7 +96,7 @@ function Form({ setup, change }: { setup: Setup; change: (part: Partial<Setup>) 
   const set = (part: Partial<Setup>) => { change(part); setProblem(null); };
 
   const column = Math.min(width, 640) - 2 * space.l;
-  const across = column >= 500 ? 4 : 3;
+  const across = column >= 500 ? 4 : column >= 320 ? 3 : 2;
   const tile = Math.floor((column - (across - 1) * space.m) / across);
 
   const begin = async (kind: PackKind) => {
@@ -169,7 +169,7 @@ function Form({ setup, change }: { setup: Setup; change: (part: Partial<Setup>) 
         }
       >
         <View style={styles.what}>
-          {'group' in what ? <Image source={GROUP[what.group].photo} contentFit="cover" style={[styles.photo, { backgroundColor: theme.card }]} /> : null}
+          {'group' in what ? <Image source={GROUP[what.group].photo} contentFit="cover" accessibilityLabel="" style={[styles.photo, { backgroundColor: theme.card }]} /> : null}
           <View style={styles.names}>
             <T as="title">{nameOf(what)}</T>
             <View style={styles.wrap}><Button label="Choose another" kind="tonal" onPress={() => set({ what: null })} /></View>

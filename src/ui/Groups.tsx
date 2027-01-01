@@ -31,7 +31,7 @@ export function GroupTile({ group, width, onPress }: { group: GroupKey; width: n
       accessibilityRole="button" accessibilityLabel={name} testID={`group-${group}`} onPress={onPress}
       style={({ pressed }) => [styles.tile, { width, opacity: pressed ? 0.8 : 1 }]}
     >
-      <Image source={photo} contentFit="cover" style={[styles.photo, { width, height: width, backgroundColor: theme.card }]} />
+      <Image source={photo} contentFit="cover" accessibilityLabel="" style={[styles.photo, { width, height: width, backgroundColor: theme.card }]} />
       <View style={styles.name}><T as="strong">{name}</T></View>
     </Pressable>
   );

@@ -139,11 +139,10 @@ export async function startPack(p: Page) {
   await p.goto('./');
   // A phone without feeds opens on the first round, which has the same button.
   await p.getByRole('button', { name: 'I know a group' }).click();
-  const tile = p.getByTestId('group-any');
   const begin = p.getByTestId('download');
-  await expect(tile.or(begin)).toBeVisible();
-  // The second time the form opens on what was chosen the first time.
-  if (await tile.isVisible()) await tile.click();
+  await expect(p.getByText('What do you know?').or(begin)).toBeVisible();
+  // The second time the form opens on what was chosen the first time. Home stays mounted below it, with the same groups.
+  if (!(await begin.isVisible())) await p.getByTestId('group-any').last().click();
   await begin.click();
   await expect(p).toHaveURL(/\/pack\//);
   await p.getByTestId('close-pack').click();

@@ -45,7 +45,7 @@ export function Tile({ photo, picture, title, line, quiet, onPress, testID }: Sh
       style={({ pressed }) => [styles.tile, { opacity: pressed ? 0.8 : 1 }]}
     >
       <View style={[styles.square, { backgroundColor: theme.tint }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
-        {photo ? <Image source={picture(photo, 'medium')} style={styles.fill} contentFit="cover" cachePolicy="memory" recyclingKey={String(photo.id)} /> : null}
+        {photo ? <Image source={picture(photo, 'medium')} style={styles.fill} contentFit="cover" cachePolicy="memory" recyclingKey={String(photo.id)} accessibilityLabel="" /> : null}
       </View>
       <View style={styles.label}>
         <T as={quiet ? 'small' : 'strong'}>{title}</T>

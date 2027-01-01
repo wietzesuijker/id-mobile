@@ -1,6 +1,6 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ROUND } from '../core/round';
 import { useApp } from '../ui/app-state';
@@ -61,7 +61,7 @@ export default function RoundScreen() {
         <>
           <View style={[styles.fill, beside && styles.beside]}>
             {beside ? <View style={styles.fill}><Record observation={question.observation} source={source} share={0.8} /></View> : null}
-            <ScrollView ref={scroll} style={styles.fill} contentContainerStyle={styles.body}>
+            <ScrollView ref={scroll} style={styles.fill} contentContainerStyle={styles.body} tabIndex={Platform.OS === 'web' ? 0 : undefined}>
               {beside ? null : <Record observation={question.observation} source={source} share={short ? 0.32 : 0.4} />}
               {words}
             </ScrollView>

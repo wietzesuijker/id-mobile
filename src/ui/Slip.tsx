@@ -21,7 +21,7 @@ export function Thumb({ uri, size }: { uri: string | undefined; size?: number })
       style={[styles.thumb, { backgroundColor: theme.tint }, size ? { width: size, height: size } : styles.fill]}
       accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden
     >
-      {source ? <Image source={source} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={uri} /> : null}
+      {source ? <Image source={source} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={uri} accessibilityLabel="" /> : null}
     </View>
   );
 }

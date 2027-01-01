@@ -116,7 +116,7 @@ test('a species photo that cannot be had leaves the pack ready, and can be asked
   await context.unroute(/photos\/505\/medium/);
   await page.getByText('Get the missing species photos').click();
   await expect(page.getByText('Get the missing species photos')).toHaveCount(0);
-  await expect(page.getByText('Ready offline')).toBeVisible();
+  await expect(page.getByText('saved on this phone')).toBeVisible();
 });
 
 /** Signs in as someone else from here on, and notes which token each name is posted with. */
@@ -305,5 +305,5 @@ test('an app that cannot start says so, and opens again with the names given', a
   await expect(page.getByRole('alert')).toHaveText('The app stopped working');
   await page.evaluate(() => sessionStorage.setItem('repaired', 'yes'));
   await page.getByTestId('reload').click();
-  await expect(page.getByTestId('outbox')).toContainText('1');
+  await expect(page.getByText('1 name ready to send')).toBeVisible();
 });

@@ -60,7 +60,7 @@ export function Feed({ pack, photos }: { pack: Pack; photos: string[] }) {
       ) : null}
       {asking || busy || (!incomplete && pack.referencesMissing === 0) ? null : (
         <View style={styles.ask}>
-          {online ? <Button kind="tonal" label="Finish the download" onPress={() => void fill(pack.id)} />
+          {online ? <Button kind="tonal" label={incomplete ? 'Finish the download' : 'Get the missing species photos'} onPress={() => void fill(pack.id)} />
             : incomplete ? <T as="small">Connect to finish the download.</T> : null}
         </View>
       )}

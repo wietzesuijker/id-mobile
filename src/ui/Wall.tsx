@@ -22,7 +22,7 @@ export function Wall({ species, matched }: { species: Species[]; matched: Readon
             <View style={[styles.photo, { backgroundColor: theme.tint }]}>
               <Image
                 source={speciesPicture(s)} style={[StyleSheet.absoluteFill, !met && styles.faint]}
-                contentFit="cover" recyclingKey={String(s.taxon.id)} accessible={false}
+                contentFit="cover" recyclingKey={String(s.taxon.id)} accessible={false} accessibilityLabel=""
               />
             </View>
             <T as="small" tone={met ? 'ink' : 'quiet'} style={styles.name}>{plainName(s.taxon)}</T>

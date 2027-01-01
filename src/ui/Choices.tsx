@@ -30,7 +30,7 @@ export function Choices({ choices, picture, onPick }: {
         >
           {photo ? (
             <Image
-              source={picture(photo, 'medium')} contentFit="cover" cachePolicy="memory" accessible={false}
+              source={picture(photo, 'medium')} contentFit="cover" cachePolicy="memory" accessible={false} accessibilityLabel=""
               style={many ? styles.thumb : styles.large}
             />
           ) : null}

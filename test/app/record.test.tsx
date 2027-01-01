@@ -33,31 +33,24 @@ const disputed = observation(1, {
     identification('second', germanica, { body: 'Dots on the face' }),
   ],
 });
-const view = async (hidden: boolean) => {
+const view = async () => {
   await render(
     <SafeAreaInsetsContext value={{ top: 0, right: 0, bottom: 0, left: 0 }}>
-      <ObservationView observation={disputed} stored={new Map()} hidden={hidden}>{null}</ObservationView>
+      <ObservationView observation={disputed} stored={new Map()}>{null}</ObservationView>
     </SafeAreaInsetsContext>,
   );
   // Photos are drawn once the pager knows its size.
   await fireEvent(screen.getByTestId('photos'), 'layout', { nativeEvent: { layout: { width: 390, height: 400 } } });
 };
 
-test('a hidden name is neither shown nor read out', async () => {
-  await view(true);
-  expect(screen.getByText('What is it?')).toBeTruthy();
-  expect(screen.getByLabelText('Photo 1 of 2, organism to name')).toBeTruthy();
-  expect(JSON.stringify(screen.toJSON())).not.toMatch(/yellowjacket|vespula|dots on the face/i);
-});
-
 test('a comment shows who wrote it', async () => {
-  await view(false);
+  await view();
   expect(screen.getByText('Vespula, see photo 2')).toBeTruthy();
   expect(screen.getByText(/^ann, /)).toBeTruthy();
 });
 
 test('the record reads out its name and opens to show who gave it', async () => {
-  await view(false);
+  await view();
   expect(screen.getByLabelText('Photo 1 of 2, German Yellowjacket')).toBeTruthy();
   const record = screen.getByRole('button', { name: /^On record: German Yellowjacket/, expanded: false });
   expect(screen.queryByText('Dots on the face')).toBeNull();

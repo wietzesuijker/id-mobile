@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
-import { damage, downloadPack, hoverfly, named, nameIt, openPack, signIn, test } from './inaturalist';
+import { damage, decide, downloadPack, hoverfly, named, nameIt, openPack, signIn, test } from './inaturalist';
 
 /** Every screen, in the settings people really use. Each is checked for accessibility and sideways overflow. */
 const SETTINGS = {
@@ -24,58 +24,75 @@ for (const [setting, use] of Object.entries(SETTINGS))
   test.describe(setting, () => {
     test.use(use);
     test('every screen', async ({ page, inat }) => {
-      test.slow();
+      test.setTimeout(120_000);
       await page.goto('./');
-      await expect(page.getByText('Identify anywhere')).toBeVisible();
+      await expect(page.getByTestId('show-me')).toBeVisible();
       await check(page, '1-first', setting);
+      await page.getByTestId('show-me').click();
+      await check(page, '2-answer', setting);
+      for (let i = 1; i < 8; i++) {
+        await page.getByTestId('next').click();
+        await page.getByTestId('show-me').click();
+      }
+      await page.getByTestId('next').click();
+      await expect(page.getByTestId('round-end')).toBeVisible();
+      await check(page, '3-round-end', setting);
       await signIn(page);
-      await check(page, '2-settings', setting);
+      await check(page, '4-settings', setting);
       await page.goto('./new');
-      await check(page, '3-new', setting);
-      inat.observations[0]!.identifications.push(named('expert', hoverfly, 50, 'Look at the eyes'));
-      inat.observations[0]!.comments.push({
-        uuid: 'c', created_at: '2026-08-03T10:00:00Z', body: 'Photo 2 shows the face', user: { login: 'bo' },
-      });
+      await check(page, '5-groups', setting);
+      await page.getByTestId('group-any').last().click();
+      await check(page, '6-new', setting);
       await downloadPack(page);
-      await check(page, '4-home', setting);
+      await check(page, '7-home', setting);
       await openPack(page);
-      await check(page, '5-pack', setting);
-      await page.getByTestId('record').click();
-      await check(page, '6-record', setting);
+      await check(page, '8-record', setting);
       await nameIt(page, 'vespula');
-      await check(page, '7-broader', setting);
+      await check(page, '9-broader', setting);
       await page.getByTestId('unsure').click();
       await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
       await page.getByTestId('name-it').click();
       await page.getByTestId('name-search').fill('y');
-      await check(page, '8-search', setting);
+      await check(page, 'a-search', setting);
       await page.getByTestId('compare-0').click();
       await expect(page.getByText('The one to name')).toBeVisible();
-      await check(page, '8-compare', setting);
+      await check(page, 'b-compare', setting);
       await page.goBack();
       await page.getByTestId('result-0').click();
+      await expect(page.getByTestId('keep')).toBeVisible();
+      await check(page, 'c-two-names', setting);
+      await page.getByTestId('keep').click();
       await expect(page.getByText('3 of 4', { exact: true })).toBeVisible();
-      await check(page, '9-undo', setting);
-      inat.observations[1]!.identifications.push(named('expert', hoverfly, 51));
+      await check(page, 'd-undo', setting);
+      await page.getByTestId('previous').click();
+      await check(page, 'e-answered', setting);
+      inat.observations[1]!.identifications.push(named('expert', hoverfly, 51, 'Look at the eyes'));
+      inat.observations[1]!.comments.push({
+        uuid: 'c', created_at: '2026-08-03T10:00:00Z', body: 'Photo 2 shows the face', user: { login: 'bo' },
+      });
       await page.goto('./outbox');
       await page.getByTestId('send').click();
       await expect(page.getByTestId('outcome')).toBeVisible();
-      await check(page, 'a-outbox', setting);
+      await check(page, 'f-names', setting);
       await page.getByTestId('decision-held').click();
-      await check(page, 'b-held', setting);
+      await page.getByTestId('record').click();
+      await check(page, 'g-held', setting);
       await page.goto('./');
       await expect(page.getByTestId('outbox')).toBeVisible();
-      await check(page, 'c-home', setting);
-      await downloadPack(page);
-      await page.getByTestId('pack-Everything').first().click();
-      await expect(page.getByTestId('names-hidden')).toBeVisible();
-      await check(page, 'd-hidden', setting);
-      await nameIt(page, 'vulgaris');
-      await check(page, 'e-reveal', setting);
+      await check(page, 'h-home', setting);
+      await page.getByTestId('pack-Anything').click();
+      for (const at of ['3 of 4', '4 of 4']) {
+        await expect(page.getByText(at, { exact: true })).toBeVisible();
+        await decide(page, 'pass');
+      }
+      await expect(page.getByTestId('feed-end')).toBeVisible();
+      await check(page, 'i-feed-end', setting);
+      await page.getByTestId('undo').click();
+      await expect(page.getByText('4 of 4', { exact: true })).toBeVisible();
       await damage(page);
       await page.goto('./');
-      await page.getByTestId('pack-Everything').first().click();
+      await page.getByTestId('pack-Anything').click();
       await expect(page.getByText('This screen stopped working')).toBeVisible();
-      await check(page, 'f-failed', setting);
+      await check(page, 'j-failed', setting);
     });
   });

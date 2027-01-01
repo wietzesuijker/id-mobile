@@ -47,7 +47,8 @@ async function heroOf(store: Store, packs: Pack[]): Promise<Hero | null> {
     }
     const [records, decisions] = await Promise.all([store.observations(pack.id), store.packDecisions(pack.id)]);
     const done = new Set(decisions.map((d) => d.observation.uuid));
-    const observation = records.find((o) => !done.has(o.uuid));
+    // A record whose photos are gone has nothing to lead the page with.
+    const observation = records.find((o) => !done.has(o.uuid) && o.photos?.length);
     if (observation) return { kind: 'name', pack, observation };
   }
   const question = await firstQuestion(store);

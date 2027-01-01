@@ -13,7 +13,7 @@ import { Button, T } from './primitives';
 import { readyFamily } from './ready';
 import { plainName } from './TaxonName';
 import { space } from './theme';
-import { couldNot } from './words';
+import { couldNot, plural } from './words';
 
 /** What a round leads to, then its photos, the missed ones first because those are worth another look. */
 export function RoundEnd({ asked, picture, feed, again }: {
@@ -55,7 +55,7 @@ export function RoundEnd({ asked, picture, feed, again }: {
   return (
     <View style={styles.end} testID="round-end">
       <View style={styles.words}>
-        <T as="display">You matched {matched} of {asked.length}</T>
+        <T as="display">{matched ? `You matched ${matched} of ${asked.length}` : `You saw ${plural(asked.length, 'photo')}`}</T>
         {family ? (
           <T><T as="strong">{plainName(family)}.</T> You matched at least 5 of your last 6. Real records of them wait for one more name.</T>
         ) : feed ? (

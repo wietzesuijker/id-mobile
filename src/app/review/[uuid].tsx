@@ -61,7 +61,7 @@ export default function Review() {
     <Stand colour={ground} screen style={styles.fill}>
       <Stack.Screen options={{ headerStyle: { backgroundColor: theme.page }, headerTintColor: theme.ink }} />
       <ObservationView
-        observation={observation} stored={stored} hidden={false}
+        observation={observation} stored={stored}
         above={
           <View style={styles.above}>
             <T as="title" testID={reason ? 'held-reason' : undefined}>{title}</T>
