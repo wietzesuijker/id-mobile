@@ -1,5 +1,5 @@
 import { createApi } from '../../src/api/client';
-import { germanica, identify } from './helpers';
+import { germanica, identify, pack } from './helpers';
 
 const answering = (status: number, body: unknown = null) => {
   const fetch = jest.fn(async () => new Response(body === null ? null : JSON.stringify(body), { status }));
@@ -35,6 +35,15 @@ test('one observation that cannot be read does not hide the others', async () =>
   expect(found.get(1)).toMatchObject({ id: 1, observer: 'ann' });
   expect(found.get(2)).toBe('unreadable');
   expect(found.has(3)).toBe(false);
+});
+
+test('one name that cannot be read does not cost a pack its name list', async () => {
+  const good = { count: 3, taxon: { id: 4, name: 'Vespula germanica' } };
+  const list = (...results: unknown[]) =>
+    answering(200, { total_results: results.length, results }).api.checklist(pack.filter);
+  expect(await list(good, { count: 1, taxon: null })).toMatchObject([{ count: 3, taxon: { id: 4 } }]);
+  expect(await list()).toEqual([]);
+  await expect(list({ count: 1, taxon: null })).rejects.toMatchObject({ kind: 'unreadable' });
 });
 
 test('records are read fresh, past the five minutes that iNaturalist lets caches keep them', async () => {

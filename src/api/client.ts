@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import {
-  checklistPage, FIELDS, mePage, observation, observationsPage, placesPage, taxaPage,
+  checklistPage, FIELDS, mePage, observation, observationsPage, packPage, placesPage, taxaPage,
 } from './parse';
 import { checklistParams, observationParams, type PackFilter } from '../core/filter';
 import { AGENT } from '../platform/agent';
@@ -89,13 +89,10 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
 
   return {
     async pack(filter: PackFilter, size: number, signedIn: boolean) {
-      const page = await get(observationsPage, '/observations', {
+      const page = await get(packPage, '/observations', {
         ...FRESH, ...observationParams(filter, signedIn), per_page: String(size), fields: FIELDS.observation,
       });
-      const read = page.results.flatMap((raw) => observation.safeParse(raw).data ?? []);
-      if (read.length === 0 && page.results.length > 0)
-        throw new ApiError('unreadable', 'None of the observations could be read');
-      return read;
+      return page.results;
     },
     /** By id. One that is missing is no longer on iNaturalist. */
     async observations(ids: number[]): Promise<Map<number, Observation | 'unreadable'>> {

@@ -88,10 +88,22 @@ export const observation = z
     };
   });
 
+/** Each result is read on its own, so that one this version cannot read does not hide the rest. */
 const results = <T extends z.ZodType>(item: T) =>
-  z.object({ total_results: z.number(), results: z.array(item) });
+  z.object({
+    total_results: z.number(),
+    results: z.array(z.unknown()).transform((all, context) => {
+      const read = all.flatMap((raw): z.output<T>[] => {
+        const one = item.safeParse(raw);
+        return one.success ? [one.data] : [];
+      });
+      if (read.length === 0 && all.length > 0) context.addIssue('None of the results could be read');
+      return read;
+    }),
+  });
 
-/** Records are read one by one, so that one this version cannot read does not hide the rest. */
+export const packPage = results(observation);
+/** Only the ids, so that a record that cannot be read is told apart from one that is gone. */
 export const observationsPage = results(z.looseObject({ id: z.number() }));
 export const taxaPage = results(taxon);
 export const checklistPage = results(z.object({ count: z.number(), taxon }));
