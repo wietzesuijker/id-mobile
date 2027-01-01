@@ -35,13 +35,16 @@ test('a name given in the first version survives the update', async () => {
   expect(await updated.packs()).toMatchObject([{ photosMissing: 0 }]);
 });
 
-test('a send the first version never finished can go on after the update', async () => {
+test.each([
+  ['never finished', `state = 'sending'`],
+  ['got no answer to', `cut_off_at = 9`],
+])('a name the first version %s can go on after the update', async (_, left) => {
   const sqlite = new DatabaseSync(':memory:');
   const store = createStore(await openDb(connection(sqlite)));
   await store.addPack(pack, [observation(1)]);
   await store.decide(observation(1), identify(germanica));
   sqlite.exec(FIRST_VERSION);
-  sqlite.exec(`UPDATE decision SET state = 'sending'`);
+  sqlite.exec(`UPDATE decision SET ${left}`);
 
   const updated = createStore(await openDb(connection(sqlite)));
   await updated.recover();

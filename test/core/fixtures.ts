@@ -25,12 +25,13 @@ export const observation = (id: number, over: Partial<Observation> = {}): Observ
   identifications: [identification('observer', vespula)], ...over,
 });
 
-/** Takes a database back to how the first version made it. */
+/** Takes a database back to how v0.1.0 made it. */
 export const FIRST_VERSION = `
   DROP TABLE cut_off;
   ALTER TABLE decision DROP COLUMN sender;
+  ALTER TABLE decision ADD COLUMN cut_off_at INTEGER;
   ALTER TABLE checklist DROP COLUMN photo;
   DROP TABLE photo;
   CREATE TABLE photo (id INTEGER PRIMARY KEY, uri TEXT NOT NULL, bytes INTEGER NOT NULL);
-  PRAGMA user_version = 1;
+  PRAGMA user_version = 2;
 `;

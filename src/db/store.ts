@@ -71,13 +71,10 @@ const toRecord = (r: DecisionRow): DecisionRecord => ({
   cutOff: r.cut_off_by === null || r.cut_off_at === null ? null : { by: r.cut_off_by, at: r.cut_off_at },
 });
 
-/**
- * Notes the names being sent as cut off. Runs before they leave the state `sending`.
- * A send begun before senders were noted has none.
- */
+/** Notes the names being posted as cut off. Runs before they leave the state `sending`. */
 const CUT_OFF = `
-  INSERT INTO cut_off SELECT observation_uuid, coalesce(sender, ''), ? FROM decision
-  WHERE state = 'sending' AND json ->> 'kind' = 'identify' AND observation_uuid = coalesce(?, observation_uuid)
+  INSERT INTO cut_off SELECT observation_uuid, sender, ? FROM decision
+  WHERE state = 'sending' AND sender IS NOT NULL AND json ->> 'kind' = 'identify' AND observation_uuid = coalesce(?, observation_uuid)
   ON CONFLICT (observation_uuid) DO UPDATE SET login = excluded.login, at = excluded.at`;
 
 export type Store = ReturnType<typeof createStore>;
@@ -311,11 +308,14 @@ export function createStore(db: Db, now: () => number = Date.now) {
 
     /** A crash can leave decisions mid-send. They go back in line, and reconcile spots any that landed. */
     recover: () => write([CUT_OFF, [now(), null]], [`UPDATE decision SET state = 'pending' WHERE state = 'sending'`]),
-    /** Takes a decision out of the identifier's hands. False if they changed or undid it since it was read. */
-    claim: (r: DecisionRecord, me: string) =>
+    /**
+     * Takes a decision out of the identifier's hands. False if they changed or undid it since it was read.
+     * `sender` is who it is about to be posted as, or null when nothing will be posted.
+     */
+    claim: (r: DecisionRecord, sender: string | null) =>
       write([
         `UPDATE decision SET state = 'sending', sender = ? WHERE observation_uuid = ? AND state = 'pending' AND decided_at = ?`,
-        [me, r.observation.uuid, r.decidedAt],
+        [sender, r.observation.uuid, r.decidedAt],
       ]),
     markPending: (uuid: string, cutOff: boolean) =>
       write(

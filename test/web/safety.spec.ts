@@ -141,7 +141,7 @@ test('a cut-off name taken back and given again is not posted twice', async ({ p
   await page.goto('./outbox');
   await expect(page.getByText('Your earlier choice may already be sent')).toBeVisible();
   await page.getByTestId('send').click();
-  await expect(page.getByTestId('outcome')).toContainText('may already be sent');
+  await expect(page.getByTestId('outcome')).toContainText('an earlier try may still arrive');
   expect(posts.arrived).toBe(1);
 });
 
@@ -154,7 +154,7 @@ test('a cut-off name that was held and confirmed is not posted twice', async ({ 
   await expect(page.getByTestId('maybe-sent')).toContainText('does not remove it there');
   await page.getByTestId('confirm').click();
   await page.getByTestId('send').click();
-  await expect(page.getByTestId('outcome')).toContainText('may already be sent');
+  await expect(page.getByTestId('outcome')).toContainText('an earlier try may still arrive');
   expect(posts.arrived).toBe(1);
 });
 

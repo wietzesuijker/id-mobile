@@ -57,7 +57,7 @@ export function reconcile(
   if (mine && isNew(mine))
     return { action: 'hold', reason: 'own-id-differs' };
   if (sentBy !== null && live.identifications.some((i) =>
-    !i.current && i.login === sentBy && i.taxon.id === pick.id && !seen.withdrawn?.includes(i.uuid)))
+    !i.current && i.login === sentBy && i.taxon.id === pick.id && isNew(i) && !seen.withdrawn?.includes(i.uuid)))
     return { action: 'hold', reason: 'withdrawn' };
 
   const livePhotos = new Set(live.photos.map((p) => p.id));

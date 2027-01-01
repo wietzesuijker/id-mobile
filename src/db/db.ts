@@ -98,8 +98,10 @@ export const MIGRATIONS = [
     login TEXT NOT NULL,
     at INTEGER NOT NULL
   ) WITHOUT ROWID;
+  INSERT INTO cut_off SELECT observation_uuid, '', cut_off_at FROM decision WHERE cut_off_at IS NOT NULL;
   ALTER TABLE decision DROP COLUMN cut_off_at;
   ALTER TABLE decision ADD COLUMN sender TEXT;
+  UPDATE decision SET sender = '' WHERE state = 'sending';
   `,
 ];
 

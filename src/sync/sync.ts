@@ -1,5 +1,5 @@
 import { ApiError, type Api, type ApiErrorKind } from '../api/client';
-import { reconcile } from '../core/reconcile';
+import { reconcile, type Outcome } from '../core/reconcile';
 import type { Observation } from '../core/types';
 import type { Store } from '../db/store';
 
@@ -50,21 +50,21 @@ async function run(store: Store, api: Api, me: string): Promise<SyncResult> {
         live = await api.observations(batch.map((p) => p.observation.id));
       }
       const { observation: { id, uuid }, decision, seen, cutOff } = record;
-      if (!(await store.claim(record, me))) continue;
-      const now = live.get(id) ?? null;
-      if (now === 'unreadable') {
-        await store.hold(uuid, 'unreadable', null, false);
-        result.held++;
-        continue;
-      }
+      const found = live.get(id) ?? null;
+      const now = found === 'unreadable' ? null : found;
+      const outcome: Outcome = found === 'unreadable'
+        ? { action: 'hold', reason: 'unreadable' } : reconcile(decision, seen, now, me, cutOff?.by ?? null);
       const canStillLand = cutOff !== null && Math.abs(readAt - cutOff.at) < CAN_STILL_LAND_MS;
-      const outcome = reconcile(decision, seen, now, me, cutOff?.by ?? null);
+      // An earlier name can still arrive on top of this one, even when this one is already there.
+      const wait = canStillLand && decision.kind === 'identify' && outcome.action !== 'hold'
+        && (outcome.action !== 'done' || cutOff.at < record.decidedAt);
+      if (!(await store.claim(record, outcome.action === 'send' && !wait ? me : null))) continue;
       if (outcome.action === 'hold') {
-        await store.hold(uuid, outcome.reason, now, now !== null && (!canStillLand || outcome.reason === 'withdrawn'));
+        await store.hold(uuid, outcome.reason, now, now !== null && !canStillLand);
         result.held++;
         continue;
       }
-      if (canStillLand && decision.kind === 'identify' && outcome.action !== 'done') {
+      if (wait) {
         await store.markPending(uuid, false);
         result.unsure++;
         continue;

@@ -41,6 +41,7 @@ function server(start: Observation) {
   return {
     api, posts, state,
     arrive: () => late.splice(0).forEach((l) => l()),
+    put: (to: Observation) => { record = to; },
     rival: () => (record = { ...record, identifications: [...record.identifications, identification('ann', vulgaris)] }),
     withdraw: () => (record = { ...record, identifications: record.identifications.map((i) => ({ ...i, current: i.login !== 'me' })) }),
   };
@@ -233,4 +234,50 @@ test('a clock set back does not let an old read through', async () => {
   expect(await send()).toMatchObject({ held: 1 });
   expect(await record()).toMatchObject({ reason: 'contradicted', cutOff: null });
   expect(s.posts).toEqual([]);
+});
+
+test('someone else signs in, and the app stops before it posts anything for them', async () => {
+  const { store, s, send } = await cutOff();
+  s.arrive();
+  at(600);
+  const { markSent } = store;
+  store.markSent = async () => { throw new Error('disk full'); };
+  expect(await send('other')).toMatchObject({ stopped: 'unsaved' });
+  store.markSent = markSent;
+  expect(await send('other')).toMatchObject({ stopped: null });
+  at(900);
+  await send('other');
+  expect(s.posts).toEqual(['Vespula germanica']);
+});
+
+test('a name withdrawn on the website is not taken for the one just cut off', async () => {
+  const mine = { ...original, identifications: [identification('me', germanica, { uuid: 'had' })] };
+  const all = await decided({ ...original, identifications: [] });
+  const { store, s, send, record } = all;
+  await store.undo(uuid);
+  await store.decide(mine, identify(germanica));
+  s.put(mine);
+  s.withdraw();
+  s.state.cutOff = true;
+  expect(await send()).toMatchObject({ stopped: 'offline' });
+  s.state.cutOff = false;
+  at(10);
+  await send();
+  await store.decide((await record()).observation, identify(vulgaris));
+  at(20);
+  expect(await send()).toMatchObject({ unsure: 1 });
+  expect(s.posts).toEqual(['Vespula germanica']);
+});
+
+test('a changed name already given on the website, which the cut-off one may still replace', async () => {
+  const { store, s, send, record } = await cutOff();
+  at(10);
+  await store.decide(original, identify(vulgaris));
+  s.put({ ...original, identifications: [identification('me', vulgaris, { uuid: 'website' })] });
+  at(20);
+  expect(await send()).toMatchObject({ sent: 0, unsure: 1 });
+  s.arrive();
+  at(200);
+  expect(await send()).toMatchObject({ held: 1 });
+  expect(await record()).toMatchObject({ reason: 'own-id-differs' });
 });
