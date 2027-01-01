@@ -1,5 +1,5 @@
 import { ApiError, createApi, type Api } from '../../src/api/client';
-import { createPack, fillPack, removePack } from '../../src/sync/download';
+import { createPack, fillPack, removePack, type PhotoFiles } from '../../src/sync/download';
 import { sync } from '../../src/sync/sync';
 import type { Decision, Observation, Taxon } from '../../src/core/types';
 import type { WantedPhoto } from '../../src/db/store';
@@ -72,7 +72,7 @@ test('an ID that landed before the connection dropped is not posted twice', asyn
 test('a crash mid-send recovers without a duplicate', async () => {
   const { store, server } = await decided(1);
   await server.api.send('obs-1', identify(germanica));
-  await store.claim((await store.decisionFor('obs-1'))!);
+  await store.claim((await store.decisionFor('obs-1'))!, 'me');
   expect(await sync(store, server.api, 'me')).toMatchObject({ sent: 1 });
   expect(server.mine()).toBe(1);
 });
@@ -100,8 +100,9 @@ test('a refusal from the server holds that one and carries on', async () => {
 });
 
 test('a name whose answer was lost is marked as possibly sent, until the record shows what happened', async () => {
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(1_000);
   const { store, server, observations } = await decided(1);
-  const maybeSent = async () => (await store.decisionFor('obs-1'))!.cutOffAt !== null;
+  const maybeSent = async () => (await store.decisionFor('obs-1'))!.cutOff !== null;
   expect(await maybeSent()).toBe(false);
   server.failWith(() => { throw new ApiError('auth', '', 401); });
   await sync(store, server.api, 'me');
@@ -117,14 +118,16 @@ test('a name whose answer was lost is marked as possibly sent, until the record 
   await store.decide(observations[0]!, identify(vulgaris));
   expect(await maybeSent()).toBe(true);
   expect(await sync(store, server.api, 'me')).toMatchObject({ held: 1 });
-  expect(await store.decisionFor('obs-1')).toMatchObject({ reason: 'own-id-differs', cutOffAt: null });
+  expect(await store.decisionFor('obs-1')).toMatchObject({ reason: 'own-id-differs' });
+  expect(await maybeSent()).toBe(true);
+  clock.mockRestore();
 });
 
-test.each([[500, true], [499, false]])('an answer of %i leaves a name possibly sent: %s', async (status, expected) => {
+test.each([[500, true], [499, false], [408, true]])('an answer of %i leaves a name possibly sent: %s', async (status, expected) => {
   const { store, server } = await decided(1);
   server.failWith(() => { throw new ApiError('busy', '', status); });
   await sync(store, server.api, 'me');
-  expect((await store.decisionFor('obs-1'))!.cutOffAt !== null).toBe(expected);
+  expect((await store.decisionFor('obs-1'))!.cutOff !== null).toBe(expected);
 });
 
 test('a name that arrives after the app gave up on it is not posted twice', async () => {
@@ -149,7 +152,7 @@ test('a name that never arrived is posted again a few minutes later', async () =
   server.failWith(null);
   clock.mockReturnValue(181_000);
   expect(await sync(store, server.api, 'me')).toMatchObject({ sent: 1, unsure: 0 });
-  expect((await store.decisionFor('obs-1'))!.cutOffAt).toBeNull();
+  expect((await store.decisionFor('obs-1'))!.cutOff).toBeNull();
   clock.mockRestore();
 });
 
@@ -204,7 +207,7 @@ test('a name that never left the phone is not called possibly sent', async () =>
   });
   expect(await sync(store, api, 'me')).toMatchObject({ sent: 0, stopped: 'offline' });
   expect(net.posts).toBe(0);
-  expect(await store.decisionFor(uuid)).toMatchObject({ state: 'pending', cutOffAt: null });
+  expect(await store.decisionFor(uuid)).toMatchObject({ state: 'pending', cutOff: null });
 });
 
 test('a name that landed and was then withdrawn is not posted again unasked', async () => {
@@ -348,4 +351,40 @@ test('only the commonest 200 species get a photo to compare with', async () => {
   await createPack(store, api, { ...pack, size: 20 }, false);
   await fillPack(store, api, { save: async ({ photo }) => ({ uri: `${photo.id}`, bytes: 1 }), remove: async () => {} }, 'q');
   expect([...(await store.references([1000, 1199, 1200])).keys()].sort()).toEqual([1000, 1199]);
+});
+
+test('a species photo that cannot be had leaves the pack ready', async () => {
+  const store = await memoryStore();
+  const reference = { id: 77, template: 'https://photos.test/{size}.jpg', attribution: '' };
+  const api = { ...fakeServer([observation(1)]).api, checklist: async () => [{ taxon: vulgaris, count: 9, photo: reference }] } as Api;
+  await createPack(store, api, { ...pack, size: 20 }, false);
+  const save: PhotoFiles['save'] = async ({ photo, size }) => {
+    if (size === 'medium') throw new Error('403');
+    return { uri: `${photo.id}`, bytes: 1 };
+  };
+  expect(await fillPack(store, api, { save, remove: async () => {} }, 'q')).toBe(1);
+  expect(await store.packs()).toMatchObject([{ namesReady: true, photosMissing: 0, referencesMissing: 1 }]);
+});
+
+test('two packs that want the same photo fetch it once, one after the other', async () => {
+  const store = await memoryStore();
+  const { api } = fakeServer([observation(1)]);
+  await createPack(store, api, { ...pack, size: 20 }, false);
+  await createPack(store, api, { ...pack, id: 'r', size: 20 }, false);
+  const saved: number[] = [];
+  const save: PhotoFiles['save'] = async ({ photo }) => {
+    saved.push(photo.id);
+    await new Promise((done) => setTimeout(done, 5));
+    return { uri: `${photo.id}`, bytes: 1 };
+  };
+  const files = { save, remove: async () => {} };
+  await Promise.all([fillPack(store, api, files, 'q'), fillPack(store, api, files, 'r')]);
+  expect(saved).toEqual([10, 77]);
+});
+
+test('a name refused before it was posted stays in line', async () => {
+  const { store, server } = await decided(1);
+  const api = { ...server.api, send: async () => { throw new ApiError('rejected', '', 403); } } as Api;
+  expect(await sync(store, api, 'me')).toEqual({ sent: 0, held: 0, unsure: 0, stopped: 'rejected' });
+  expect(await store.decisionFor('obs-1')).toMatchObject({ state: 'pending', cutOff: null });
 });

@@ -269,7 +269,7 @@ The signature part. A slip is paper with a 1 dp edge, 3 corners and 12 padding. 
 ### Photo mount
 Photos show whole, never cropped, where people name them. Crops are only for thumbnails. Swipe to change photo, pinch up to 6 times, or double tap for 2.5 times. Zoom settles in 200 ms and jumps straight there when the phone asks for less motion. The credit sits at the bottom left and wraps, so the licence is never cut off, and the count at the bottom right when there is more than one photo.
 
-To compare, the photo to name and the photo of the species get the same size, one above the other, or side by side when the screen is wider than it is tall. Each has two lines of words below it.
+To compare, the photo to name and the photo of the species get about the same size, one above the other, or side by side when the screen is wider than it is tall. Each has its words below it, and the photo takes what they leave.
 
 ### Empty states
 A title, one or two plain sentences in quiet ink, and an action when there is something to do.

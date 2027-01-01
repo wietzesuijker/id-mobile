@@ -6,7 +6,7 @@ import type { Store } from '../../db/store';
 import { useLive } from '../../ui/app-state';
 import { placeAndDate } from '../../ui/ObservationView';
 import { PhotoPager } from '../../ui/PhotoPager';
-import { T } from '../../ui/primitives';
+import { Empty, T } from '../../ui/primitives';
 import { plainName, TaxonName } from '../../ui/TaxonName';
 import { space } from '../../ui/theme';
 
@@ -22,7 +22,8 @@ export default function Compare() {
     return { observation, reference: references.get(Number(id)), stored };
   }, [uuid, id]);
   const data = useLive(load);
-  if (!data?.observation || !data.reference) return null;
+  if (!data?.observation) return null;
+  if (!data.reference) return <Empty title="No photo to compare with">It is no longer on this phone. Go back to choose the name without it.</Empty>;
   const { observation, reference: { taxon, photo, uri }, stored } = data;
   return (
     <View style={[styles.both, width > height && styles.beside, { paddingBottom: Math.max(insets.bottom, space.s) }]}>

@@ -22,8 +22,19 @@ export async function createPack(
   return observations.length;
 }
 
-/** Fetches whatever a pack still lacks. Call it again to resume. Returns how many photos failed. */
-export async function fillPack(
+let turn: Promise<unknown> = Promise.resolve();
+
+/**
+ * Fetches whatever a pack still lacks. Call it again to resume. Returns how many photos failed.
+ * One pack at a time, because two packs can want the same photo and would write the same file.
+ */
+export function fillPack(store: Store, api: Api, files: PhotoFiles, packId: string): Promise<number> {
+  const filled = turn.then(() => fill(store, api, files, packId));
+  turn = filled.catch(() => {});
+  return filled;
+}
+
+async function fill(
   store: Store, api: Api, files: PhotoFiles, packId: string,
 ): Promise<number> {
   const [pack] = await store.packs(packId);
@@ -65,6 +76,7 @@ export async function fillPack(
 
 export async function removePack(store: Store, files: PhotoFiles, packId: string) {
   const orphans = await store.removePack(packId);
-  await Promise.allSettled(orphans.map((uri) => files.remove(uri)));
+  // First forgotten, then deleted, so the store never counts on a file that is gone.
   await store.forgetPhotos(orphans);
+  await Promise.allSettled(orphans.map((uri) => files.remove(uri)));
 }

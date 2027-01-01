@@ -20,8 +20,8 @@ const GROUP_NAMES: Record<(typeof GROUPS)[number], string> = {
 const ORDERS = { newest: 'Newest', oldest: 'Oldest', random: 'Random' } as const;
 /** Mean large photo is about 290 KB, with 1.75 photos per observation (30 and 200 sampled from the live API). */
 const MB_EACH = 0.5;
-/** Photos to compare with: 164 of the 200 commonest insects had one that may be kept, at 0.1 MB each. */
-const MB_TO_COMPARE = 16;
+/** Photos to compare with: about 172 of the 200 commonest species had one that may be kept, at 0.12 MB each. */
+const MB_TO_COMPARE = 20;
 
 type Choice = { id: number; label: string };
 type Setup = { filter: PackFilter; size: number; blind: boolean };
