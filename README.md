@@ -4,6 +4,13 @@ Identify iNaturalist observations with no connection. Download a pack on wifi, n
 
 **[Open the web version](https://wietzesuijker.github.io/id-mobile/)** or **[download the Android app](https://github.com/wietzesuijker/id-mobile/releases/latest)**. On an iPhone, open the web version in Safari and add it to the home screen.
 
+<p>
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1-pack.jpg" width="24%" alt="A moth photo filling the screen, the name on record below it, and the buttons Pass, Name it and Agree">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3-question.jpg" width="24%" alt="The question Could it still be Creekbed Orange Underwing, after choosing the broader name Paranotoreas">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4-held.jpg" width="24%" alt="A name held back because someone else named the ant differently in the meantime">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6-dark.jpg" width="24%" alt="The same photo screen in the dark theme">
+</p>
+
 Downloading and naming need no account. Sending needs an iNaturalist account and a version built with a client id, see [Sign-in](#sign-in).
 
 ## What it does
@@ -39,6 +46,7 @@ You need Node 24. Android builds also need JDK 17 and the Android SDK, and iOS b
 npm ci
 npm run web        # or: npm run android, npm run ios
 npm run check      # types, lint and unit tests
+npm run screenshots # store and README images, from CC0 photos on iNaturalist
 npm run test:web   # the whole flow in a browser, offline included, with accessibility checks
 ```
 
@@ -49,6 +57,7 @@ npm run test:web   # the whole flow in a browser, offline included, with accessi
 | `src/db` | SQLite store, native and web |
 | `src/sync` | Filling packs and sending decisions |
 | `src/ui`, `src/app` | Components and screens |
+| `test/store`, `fastlane` | Screenshots and text for the store listings |
 | `test/phone` | Maestro flows that run the release build on an Android emulator in airplane mode, and on an iOS simulator |
 
 ### Sign-in

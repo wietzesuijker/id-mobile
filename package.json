@@ -14,6 +14,7 @@
     "test": "jest",
     "check": "npm run typecheck && npm run lint && npm test",
     "test:web": "EXPO_PUBLIC_INAT_CLIENT_ID=test npm run build:web && playwright test",
+    "screenshots": "EXPO_PUBLIC_INAT_CLIENT_ID=test npm run build:web && playwright test -c test/store/playwright.config.ts",
     "build:web": "expo export -p web && cp dist/index.html dist/404.html"
   },
   "dependencies": {

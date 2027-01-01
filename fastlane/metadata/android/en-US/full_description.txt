@@ -1,0 +1,18 @@
+Help name what people have seen on iNaturalist, with or without a connection.
+
+Download a pack of observations on wifi. Look at the photos and give your names on the train, in the field or anywhere without a signal. Send them when you are back online.
+
+• Photos, names on record and the names likely in the area are all stored on your phone.
+• Every name is saved the moment you give it.
+• Before sending, each name is compared with the live observation. If someone gave a name that does not fit with yours, or the photos changed, yours is held until you have looked again.
+• When your name is broader than the one on record, the app asks whether you think the finer name is wrong, while you can still see the photo.
+• You can hide the names other people gave until you have given yours.
+• Dark theme, large text and screen readers are supported.
+
+Every name comes from you. The app never suggests a name from a photo, and nothing is sent until you press Send.
+
+Downloading and naming need no account. Sending needs an iNaturalist account.
+
+No ads and no analytics. The source code is open, under the MIT licence.
+
+ID Mobile is an independent app. It is not made or endorsed by iNaturalist.
