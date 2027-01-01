@@ -104,12 +104,18 @@ export async function downloadPack(p: Page, { blind = false } = {}) {
   await p.getByTestId('new-pack').click();
   if (blind) await p.getByTestId('blind').click();
   await p.getByTestId('download').click();
-  await expect(p.getByText('Ready offline')).toBeVisible();
+  await expect(p.getByText('Ready offline').first()).toBeVisible();
 }
 
 export async function openPack(p: Page) {
   await p.getByTestId('pack-Everything').click();
   await expect(p.getByText('1 of 4', { exact: true })).toBeVisible();
+}
+
+/** Waits out the moment in which the app ignores a second tap. */
+export async function decide(p: Page, how: 'agree' | 'pass') {
+  await p.waitForTimeout(500);
+  await p.getByTestId(how).click();
 }
 
 export async function nameIt(p: Page, typed: string) {

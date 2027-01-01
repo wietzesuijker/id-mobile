@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import {
   ActivityIndicator, Pressable, StyleSheet, Text, View, type TextProps, type ViewProps,
 } from 'react-native';
-import { font, radius, space, TOUCH, useTheme, type Theme } from './theme';
+import { font, radius, space, TOUCH, useLayout, useTheme, type Theme } from './theme';
 
 const TYPE = {
   display: { fontFamily: font.bold, fontSize: 32, lineHeight: 38 },
@@ -110,6 +110,11 @@ export function Card({ tone = 'card', style, ...rest }: ViewProps & { tone?: 'ca
 
 export const Row = ({ style, ...rest }: ViewProps) => <View style={[styles.row, style]} {...rest} />;
 
+/** Buttons side by side, or one per line when large text leaves no room for that. */
+export function Actions(props: ViewProps) {
+  return useLayout().stack ? <View style={styles.stack} {...props} /> : <Row {...props} />;
+}
+
 export function Empty({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   return (
     <View style={styles.empty}>
@@ -133,5 +138,6 @@ const styles = StyleSheet.create({
   },
   card: { borderRadius: radius.card, padding: space.l, gap: space.s },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  stack: { gap: space.s },
   empty: { gap: space.m, paddingVertical: space.xxl, alignItems: 'flex-start' },
 });

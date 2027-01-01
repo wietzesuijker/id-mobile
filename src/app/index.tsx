@@ -5,7 +5,7 @@ import type { DecisionRecord, Pack, Store } from '../db/store';
 import { useApp, useLive } from '../ui/app-state';
 import { ArrowRight, Check, Download, EyeOff, Plus, Settings, Trash2 } from '../ui/icons';
 import { Page } from '../ui/Page';
-import { Button, Card, IconButton, Row, T } from '../ui/primitives';
+import { Actions, Button, Card, IconButton, Row, T } from '../ui/primitives';
 import { Slip, Thumb } from '../ui/Slip';
 import { brand, radius, space, TOUCH, useTheme } from '../ui/theme';
 import { plural } from '../ui/words';
@@ -128,10 +128,10 @@ function PackCard({ pack: p }: { pack: Pack }) {
       {asking ? (
         <View style={styles.ask}>
           <T as="small">Delete this pack and its photos? Names you have not sent stay in the outbox.</T>
-          <Row>
+          <Actions>
             <Button kind="tonal" label="Keep" grow onPress={() => setAsking(false)} />
             <Button label="Delete" grow onPress={() => void remove(p.id)} />
-          </Row>
+          </Actions>
         </View>
       ) : (
         <View style={styles.corner}>
@@ -140,7 +140,9 @@ function PackCard({ pack: p }: { pack: Pack }) {
       )}
       {incomplete && !busy ? (
         <View style={styles.ask}>
-          <Button kind="tonal" label={online ? 'Finish the download' : 'Connect to finish the download'} disabled={!online} onPress={() => void fill(p.id)} />
+          {online
+            ? <Button kind="tonal" label="Finish the download" onPress={() => void fill(p.id)} />
+            : <T as="small">Connect to finish the download.</T>}
         </View>
       ) : null}
     </Card>

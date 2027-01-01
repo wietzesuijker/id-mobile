@@ -6,12 +6,12 @@ import {
 import { createApi, type Api } from '../api/client';
 import { apiToken, signIn, signOut } from '../api/session';
 import type { Decision, Observation } from '../core/types';
-import type { Store } from '../db/store';
+import type { DecisionRecord, Store } from '../db/store';
 import { photoFiles } from '../platform/photos';
 import { fillPack, removePack } from '../sync/download';
 import { sync, type SyncResult } from '../sync/sync';
 
-type LastDecision = { uuid: string; decision: Decision };
+type LastDecision = { uuid: string; decision: Decision; replaced: DecisionRecord | null };
 
 export type AppState = {
   store: Store;
@@ -121,11 +121,13 @@ export function AppProvider({ store, initialLogin, children }: {
       }
     },
     async decide(observation, decision) {
+      const replaced = await store.decisionFor(observation.uuid);
       await store.decide(observation, decision);
-      setLast({ uuid: observation.uuid, decision });
+      setLast({ uuid: observation.uuid, decision, replaced });
     },
     async undo() {
-      if (last) await store.undo(last.uuid);
+      if (last?.replaced) await store.restore(last.replaced);
+      else if (last) await store.undo(last.uuid);
       setLast(null);
     },
   };

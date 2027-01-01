@@ -1,4 +1,4 @@
-import { useColorScheme } from 'react-native';
+import { useColorScheme, useWindowDimensions } from 'react-native';
 
 const light = {
   page: '#F4F5F7',
@@ -38,13 +38,19 @@ export const brand = { ground: '#2342B8', ink: '#FFFFFF' };
 export const space = { xs: 4, s: 8, m: 12, l: 16, xl: 24, xxl: 32 };
 export const radius = { paper: 3, control: 12, card: 16, chip: 8 };
 export const TOUCH = 48;
-export const WIDE = 840;
+const WIDE = 840;
 
 export const font = {
   regular: 'AtkinsonHyperlegibleNext_400Regular',
   italic: 'AtkinsonHyperlegibleNext_400Regular_Italic',
   semibold: 'AtkinsonHyperlegibleNext_600SemiBold',
   bold: 'AtkinsonHyperlegibleNext_700Bold',
+};
+
+/** `beside` puts the photo next to the words, `stack` gives every button its own line. */
+export const useLayout = () => {
+  const { width, height, fontScale } = useWindowDimensions();
+  return { beside: width >= WIDE || width > height, stack: fontScale > 1.3, short: height < 700 };
 };
 
 export const useTheme = (): Theme => (useColorScheme() === 'dark' ? dark : light);

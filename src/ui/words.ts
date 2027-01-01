@@ -1,7 +1,10 @@
 import type { ApiErrorKind } from '../api/client';
-import type { HoldReason, Identification } from '../core/types';
+import type { Decision, HoldReason, Identification } from '../core/types';
+import { plainName } from './TaxonName';
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export const describe = (d: Decision) => (d.kind === 'pass' ? 'Reviewed, no name' : plainName(d.taxon));
+
 /** Who named it, and whether they agree. Newest first. */
 export const namedBy = (given: Identification[]) => {
   const [latest] = given;
@@ -34,11 +37,11 @@ export const HELD: Record<HoldReason, { title: string; text: string }> = {
   },
   contradicted: {
     title: 'Someone named it something else',
-    text: 'A name you had not seen was added while you were offline, and it does not fit with yours.',
+    text: 'Added while you were away, and it does not fit with yours.',
   },
   refined: {
     title: 'It now has a finer name',
-    text: 'The record moved past the name you gave. iNaturalist needs to know whether you think the finer name is wrong.',
+    text: 'iNaturalist needs to know whether you think the finer name is wrong.',
   },
   rejected: {
     title: 'iNaturalist did not accept it',

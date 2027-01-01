@@ -8,6 +8,7 @@ export { default as ChevronUp } from 'lucide-react-native/icons/chevron-up';
 export { default as Download } from 'lucide-react-native/icons/download';
 export { default as EyeOff } from 'lucide-react-native/icons/eye-off';
 export { default as Globe } from 'lucide-react-native/icons/globe';
+export { default as MessageSquare } from 'lucide-react-native/icons/message-square';
 export { default as PenLine } from 'lucide-react-native/icons/pen-line';
 export { default as Plus } from 'lucide-react-native/icons/plus';
 export { default as Send } from 'lucide-react-native/icons/send';

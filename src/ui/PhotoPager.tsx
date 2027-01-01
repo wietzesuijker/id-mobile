@@ -11,6 +11,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { photoUrl } from '../core/photo';
 import type { Photo } from '../core/types';
 import { openPhoto } from '../platform/photos';
+import { useApp } from './app-state';
 import { font, mount, radius, space } from './theme';
 
 const MAX_ZOOM = 6;
@@ -20,8 +21,12 @@ function ZoomablePhoto({ photo, stored, size, label, onZoomed, zoomed }: {
   photo: Photo; stored: string | undefined; size: { width: number; height: number };
   label: string; zoomed: boolean; onZoomed: (zoomed: boolean) => void;
 }) {
-  const uri = useMemo(() => (stored && openPhoto(stored)) || photoUrl(photo, 'large'), [stored, photo]);
-  const [failed, setFailed] = useState(false);
+  const { online } = useApp();
+  const local = useMemo(() => (stored ? openPhoto(stored) : null), [stored]);
+  const uri = local ?? photoUrl(photo, 'large');
+  const attempt = `${uri} ${online}`;
+  const [failed, setFailed] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<string | null>(null);
   const scale = useSharedValue(1);
   const x = useSharedValue(0);
   const y = useSharedValue(0);
@@ -91,7 +96,10 @@ function ZoomablePhoto({ photo, stored, size, label, onZoomed, zoomed }: {
   return (
     <GestureDetector gesture={gesture}>
       <View style={[size, styles.clip]}>
-        {failed ? (
+        {!local && loaded !== uri && failed !== attempt ? (
+          <View style={[StyleSheet.absoluteFill, styles.missing]}><Text style={styles.missingText}>Loading photo</Text></View>
+        ) : null}
+        {failed === attempt ? (
           <View style={styles.missing}>
             <Text style={styles.missingText}>This photo is not on your phone. It will load when you are online.</Text>
           </View>
@@ -99,7 +107,8 @@ function ZoomablePhoto({ photo, stored, size, label, onZoomed, zoomed }: {
           <Animated.View style={[StyleSheet.absoluteFill, moved]}>
             <Image
               source={uri} style={StyleSheet.absoluteFill} contentFit="contain" transition={120}
-              cachePolicy="memory" accessible accessibilityLabel={label} onError={() => setFailed(true)}
+              cachePolicy="memory" accessible accessibilityLabel={label}
+              onLoad={() => setLoaded(uri)} onError={() => setFailed(attempt)}
             />
           </Animated.View>
         )}
@@ -145,7 +154,7 @@ export function PhotoPager({ photos, stored, subject }: {
 }
 
 const styles = StyleSheet.create({
-  mount: { flex: 1, minHeight: 200, backgroundColor: mount.ground },
+  mount: { flex: 1, backgroundColor: mount.ground },
   clip: { overflow: 'hidden' },
   missing: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xxl },
   missingText: { color: mount.ink, fontFamily: font.regular, fontSize: 16, lineHeight: 23, textAlign: 'center' },

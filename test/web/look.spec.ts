@@ -8,6 +8,7 @@ const SETTINGS = {
   dark: { colorScheme: 'dark' },
   tablet: { viewport: { width: 1180, height: 820 } },
   'small phone': { viewport: { width: 320, height: 568 } },
+  landscape: { viewport: { width: 740, height: 360 } },
 } as const;
 
 async function check(page: Page, name: string, setting: string) {
@@ -58,5 +59,11 @@ for (const [setting, use] of Object.entries(SETTINGS))
       await page.goto('./');
       await expect(page.getByTestId('outbox')).toBeVisible();
       await check(page, 'c-home', setting);
+      await downloadPack(page, { blind: true });
+      await page.getByTestId('pack-Everything').first().click();
+      await expect(page.getByTestId('names-hidden')).toBeVisible();
+      await check(page, 'd-hidden', setting);
+      await nameIt(page, 'vulgaris');
+      await check(page, 'e-reveal', setting);
     });
   });

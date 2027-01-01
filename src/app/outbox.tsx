@@ -7,9 +7,9 @@ import type { DecisionRecord, Store } from '../db/store';
 import { useApp, useLive } from '../ui/app-state';
 import { Button, Empty, Row, T } from '../ui/primitives';
 import { Slip, Thumb } from '../ui/Slip';
-import { plainName } from '../ui/TaxonName';
 import { space } from '../ui/theme';
-import { HELD, plural, STOPPED } from '../ui/words';
+import { CLIENT_ID } from '../api/session';
+import { describe, HELD, plural, STOPPED } from '../ui/words';
 
 const STATE = { pending: 'Ready to send', sending: 'Sending', sent: 'Sent' } as const;
 
@@ -44,11 +44,12 @@ export default function Outbox() {
       {all.length > 0 ? (
         <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.l) }]}>
           {outcome ? <T accessibilityLiveRegion="polite" testID="outcome">{outcome}</T> : null}
-          {waiting === 0 ? null : login ? (
-            <Button
-              icon={Send} testID="send" busy={sending} disabled={!online} onPress={() => void send()}
-              label={online ? `Send ${waiting} as ${login}` : `${waiting} waiting for a connection`}
-            />
+          {waiting === 0 ? null : !CLIENT_ID ? (
+            <T testID="waiting">This version cannot sign in to iNaturalist yet. Your names stay on this phone.</T>
+          ) : !online ? (
+            <T testID="waiting">{waiting} waiting for a connection</T>
+          ) : login ? (
+            <Button icon={Send} testID="send" busy={sending} onPress={() => void send()} label={`Send ${waiting} as ${login}`} />
           ) : (
             <Button label={`Sign in to send ${waiting}`} testID="sign-in-to-send" onPress={() => router.push('/settings')} />
           )}
@@ -61,7 +62,6 @@ export default function Outbox() {
 function Line({ record: r, photo }: { record: DecisionRecord; photo: string | undefined }) {
   const router = useRouter();
   const held = r.state === 'held' && r.reason;
-  const title = r.decision.kind === 'pass' ? 'Passed' : plainName(r.decision.taxon);
   return (
     <Pressable
       accessibilityRole="button" testID={`decision-${r.state}`}
@@ -72,7 +72,7 @@ function Line({ record: r, photo }: { record: DecisionRecord; photo: string | un
         <Row style={styles.fields}>
           <Thumb uri={photo} size={64} />
           <View style={styles.words}>
-            <T as="strong">{title}</T>
+            <T as="strong">{describe(r.decision)}</T>
             <T as="small" tone={held ? 'warn' : 'quiet'}>{held ? HELD[held].title : STATE[r.state as keyof typeof STATE]}</T>
             <T as="small" tone="quiet" numberOfLines={2}>{r.observation.observer}{r.observation.place ? `, ${r.observation.place}` : ''}</T>
           </View>

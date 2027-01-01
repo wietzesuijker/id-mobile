@@ -1,7 +1,7 @@
 import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Check, ChevronLeft, ChevronRight, PenLine, Undo2 } from '../../ui/icons';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import type { Decision, Observation } from '../../core/types';
@@ -9,11 +9,13 @@ import type { Store } from '../../db/store';
 import { useApp, useLive } from '../../ui/app-state';
 import { ObservationView } from '../../ui/ObservationView';
 import { Page } from '../../ui/Page';
-import { Button, Empty, IconButton, Row, T } from '../../ui/primitives';
+import { Actions, Button, Empty, IconButton, Row, T } from '../../ui/primitives';
 import { Slip } from '../../ui/Slip';
 import { plainName } from '../../ui/TaxonName';
+import { describe } from '../../ui/words';
 
-export const describe = (d: Decision) => (d.kind === 'pass' ? 'Passed' : plainName(d.taxon));
+/** A second tap meant for the last observation must not decide the next one unseen. */
+const SETTLE_MS = 400;
 
 export default function PackScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -57,8 +59,15 @@ export default function PackScreen() {
     const next = observations[index + by];
     if (next) setAt(next.uuid);
   };
+  const settling = useRef(true);
+  useEffect(() => {
+    settling.current = true;
+    const timer = setTimeout(() => { settling.current = false; }, SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [uuid]);
   const act = (decision: Decision) => {
-    if (!shown) return;
+    if (!shown || settling.current) return;
+    settling.current = true;
     if (Platform.OS !== 'web') void Haptics.selectionAsync();
     void decide(shown, decision);
   };
@@ -90,7 +99,7 @@ export default function PackScreen() {
   const undoRow = last ? (
     <Animated.View key={last.uuid} entering={FadeInUp.duration(200)} accessibilityLiveRegion="polite">
       <Row>
-        <T as="small" style={{ flex: 1 }} numberOfLines={2}>{describe(last.decision)}. Saved, not sent.</T>
+        <T as="small" style={{ flex: 1 }} numberOfLines={2}>Last one: {describe(last.decision)}. Not sent.</T>
         <Button kind="plain" label="Undo" icon={Undo2} testID="undo" onPress={() => void undo()} />
       </Row>
     </Animated.View>
@@ -137,7 +146,7 @@ export default function PackScreen() {
         ) : null}
       >
         {undoRow}
-        <Row>
+        <Actions>
           <Button kind="plain" label="Pass" testID="pass" onPress={pass} hint="Marks it reviewed without a name" />
           <Button kind={canAgree ? 'tonal' : 'filled'} label="Name it" icon={PenLine} grow testID="name-it" onPress={name} />
           {canAgree ? (
@@ -146,7 +155,7 @@ export default function PackScreen() {
               accessibilityLabel={`Agree with ${plainName(shown.taxon!)}`}
             />
           ) : null}
-        </Row>
+        </Actions>
       </ObservationView>
     </View>
   );

@@ -34,6 +34,9 @@ export default function NewPack() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const { filter, size, blind } = setup;
+  const taxa = useFinder(async (q) =>
+    (await api.searchTaxa(q)).map((t) => ({ id: t.id, label: plainName(t), detail: `${t.rank} ${t.name}` })));
+  const places = useFinder((q) => api.searchPlaces(q));
   const change = (f: Partial<PackFilter>) => setSetup((s) => ({ ...s, filter: { ...s.filter, ...f } }));
 
   useEffect(() => {
@@ -46,6 +49,12 @@ export default function NewPack() {
   ].filter(Boolean).join(', ');
 
   const download = async () => {
+    const unchosen = [!filter.taxon && taxa, !filter.place && places].filter((f) => f && f.query.trim());
+    for (const f of unchosen) if (f) await f.run();
+    if (unchosen[0]) {
+      setProblem(`Choose what you mean by “${unchosen[0].query.trim()}” above, or clear it.`);
+      return;
+    }
     setBusy(true);
     setProblem(null);
     try {
@@ -89,15 +98,13 @@ export default function NewPack() {
         )}
         <Finder
           label="Or one taxon, such as a family or genus" chosen={filter.taxon}
-          onChoose={(taxon) => change({ taxon })}
-          search={async (q) =>
-            (await api.searchTaxa(q)).map((t) => ({ id: t.id, label: plainName(t), detail: `${t.rank} ${t.name}` }))}
+          onChoose={(taxon) => { change({ taxon }); setProblem(null); }} finder={taxa}
         />
       </Section>
       <Section title="Where">
         <Finder
-          label="Country, region or park" chosen={filter.place} onChoose={(place) => change({ place })}
-          search={(q) => api.searchPlaces(q)}
+          label="Country, region or park" chosen={filter.place} finder={places}
+          onChoose={(place) => { change({ place }); setProblem(null); }}
         />
       </Section>
       <Section title="Which first">
@@ -139,26 +146,38 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function Finder({ label, chosen, onChoose, search }: {
+type Found = Choice & { detail?: string };
+
+function useFinder(search: (q: string) => Promise<Found[]>) {
+  const [query, setQuery] = useState('');
+  const [found, setFound] = useState<{ query: string; list: Found[] } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const typed = query.trim();
+  return {
+    query, setQuery, problem, busy,
+    found: found?.query === typed ? found.list : null,
+    async run() {
+      if (typed.length < 2) return;
+      setProblem(null);
+      setBusy(true);
+      try {
+        setFound({ query: typed, list: await search(typed) });
+      } catch (e) {
+        if (!(e instanceof ApiError)) throw e;
+        setProblem(couldNot[e.kind]);
+      } finally {
+        setBusy(false);
+      }
+    },
+  };
+}
+
+function Finder({ label, chosen, onChoose, finder: { query, setQuery, found, problem, busy, run } }: {
   label: string; chosen: Choice | null; onChoose: (c: Choice | null) => void;
-  search: (q: string) => Promise<(Choice & { detail?: string })[]>;
+  finder: ReturnType<typeof useFinder>;
 }) {
   const theme = useTheme();
-  const [query, setQuery] = useState('');
-  const [found, setFound] = useState<(Choice & { detail?: string })[] | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-
-  const run = async () => {
-    if (query.trim().length < 2) return;
-    setProblem(null);
-    try {
-      setFound(await search(query.trim()));
-    } catch (e) {
-      if (!(e instanceof ApiError)) throw e;
-      setProblem(couldNot[e.kind]);
-    }
-  };
-
   if (chosen)
     return (
       <Card tone="tint">
@@ -177,7 +196,7 @@ function Finder({ label, chosen, onChoose, search }: {
           accessibilityLabel={label} autoCorrect={false}
           style={[styles.input, { color: theme.ink, borderColor: theme.quiet, backgroundColor: theme.card }]}
         />
-        <Button kind="tonal" label="Search" onPress={() => void run()} accessibilityLabel={`Search, ${label}`} />
+        <Button kind="tonal" label="Search" busy={busy} onPress={() => void run()} accessibilityLabel={`Search, ${label}`} />
       </Row>
       {problem ? <T as="small" tone="warn" accessibilityLiveRegion="polite">{problem}</T> : null}
       {found?.length === 0 ? <T as="small" tone="quiet">Nothing found by that name.</T> : null}
@@ -185,7 +204,7 @@ function Finder({ label, chosen, onChoose, search }: {
         {found?.slice(0, 6).map((c) => (
           <Chip
             key={c.id} role="button" label={c.detail ? `${c.label}, ${c.detail}` : c.label} selected={false}
-            onPress={() => { onChoose({ id: c.id, label: c.label }); setFound(null); setQuery(''); }}
+            onPress={() => { onChoose({ id: c.id, label: c.label }); setQuery(''); }}
           />
         ))}
       </View>

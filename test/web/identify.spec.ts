@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { common, downloadPack, german, ground, hoverfly, named, nameIt, openPack, signIn, test } from './inaturalist';
+import { common, decide, downloadPack, german, ground, hoverfly, named, nameIt, openPack, signIn, test } from './inaturalist';
 
 test('names a whole pack with no connection, then sends it', async ({ page, context, inat }) => {
   await signIn(page);
@@ -7,17 +7,17 @@ test('names a whole pack with no connection, then sends it', async ({ page, cont
   await openPack(page);
   await context.setOffline(true);
 
-  await page.getByTestId('agree').click();
+  await decide(page, 'agree');
   await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
   await nameIt(page, 'drone');
   await expect(page.getByText('3 of 4', { exact: true })).toBeVisible();
   await nameIt(page, 'germanica');
   await expect(page.getByText('4 of 4', { exact: true })).toBeVisible();
-  await page.getByTestId('pass').click();
+  await decide(page, 'pass');
   await expect(page.getByText('All 4 done')).toBeVisible();
   await page.getByTestId('to-outbox').click();
   await expect(page.getByTestId('decision-pending')).toHaveCount(4);
-  await expect(page.getByTestId('send')).toHaveText('4 waiting for a connection');
+  await expect(page.getByTestId('waiting')).toHaveText('4 waiting for a connection');
   expect(inat.identified).toEqual([]);
 
   await context.setOffline(false);
@@ -44,9 +44,9 @@ test('asks before sending a name the record has moved against', async ({ page, i
   await signIn(page);
   await downloadPack(page);
   await openPack(page);
-  await page.getByTestId('agree').click();
+  await decide(page, 'agree');
   await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
-  await page.getByTestId('agree').click();
+  await decide(page, 'agree');
   await expect(page.getByText('3 of 4', { exact: true })).toBeVisible();
 
   const [changed, gone] = inat.observations;
@@ -60,6 +60,8 @@ test('asks before sending a name the record has moved against', async ({ page, i
 
   await page.getByTestId('decision-held').filter({ hasText: 'Someone named it something else' }).click();
   await expect(page.getByTestId('held-reason')).toHaveText('Someone named it something else');
+  await expect(page.getByText(hoverfly.preferred_common_name)).toBeVisible();
+  await expect(page.getByText('Look at the eyes')).toBeVisible();
   await page.getByTestId('confirm').click();
   await page.getByTestId('send').click();
   await expect(page.getByTestId('outcome')).toHaveText('1 sent.');
@@ -106,7 +108,7 @@ test('hides the existing name until you give yours', async ({ page }) => {
 test('undo brings back the observation', async ({ page }) => {
   await downloadPack(page);
   await openPack(page);
-  await page.getByTestId('agree').click();
+  await decide(page, 'agree');
   await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
   await page.getByTestId('undo').click();
   await expect(page.getByText('1 of 4', { exact: true })).toBeVisible();
@@ -118,7 +120,7 @@ test('keeps the queue and asks for a new sign-in when the old one has expired', 
   await signIn(page);
   await downloadPack(page);
   await openPack(page);
-  await page.getByTestId('agree').click();
+  await decide(page, 'agree');
   await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
   inat.refuse = 401;
   await page.goto('./outbox');
@@ -137,4 +139,56 @@ test('searches all of iNaturalist for a name the pack lacks', async ({ page }) =
   await page.getByTestId('search-all').click();
   await expect(page.getByTestId('result-0')).toContainText(hoverfly.preferred_common_name);
   await expect(page.getByText(common.name)).toHaveCount(0);
+});
+
+test('a double tap decides one observation', async ({ page }) => {
+  await downloadPack(page);
+  await openPack(page);
+  await page.waitForTimeout(500);
+  await page.getByTestId('agree').dblclick();
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await page.goto('./outbox');
+  await expect(page.getByTestId('decision-pending')).toHaveCount(1);
+});
+
+test('undo brings back an earlier name and its comment', async ({ page }) => {
+  await downloadPack(page);
+  await openPack(page);
+  await page.getByTestId('name-it').click();
+  await page.getByTestId('add-comment').click();
+  await page.getByTestId('comment').fill('Dots on the face');
+  await page.getByTestId('name-search').fill('vulgaris');
+  await page.getByTestId('result-0').click();
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await page.getByLabel('Previous observation').click();
+  await expect(page.getByText('1 of 4', { exact: true })).toBeVisible();
+  await decide(page, 'agree');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await page.getByTestId('undo').click();
+  await expect(page.getByText('1 of 4', { exact: true })).toBeVisible();
+  await page.goto('./outbox');
+  await page.getByTestId('decision-pending').click();
+  await expect(page.getByText(`Yours: ${common.preferred_common_name}`)).toBeVisible();
+  await expect(page.getByText('Dots on the face')).toBeVisible();
+});
+
+test('looking at the photos keeps what was typed', async ({ page }) => {
+  await downloadPack(page);
+  await openPack(page);
+  await page.getByTestId('name-it').click();
+  await page.getByTestId('name-search').fill('vulg');
+  await page.getByTestId('look').click();
+  await expect(page).toHaveURL(/photos/);
+  await page.goBack();
+  await expect(page.getByTestId('name-search')).toHaveValue('vulg');
+});
+
+test('does not download everything when a typed group was never chosen', async ({ page }) => {
+  await page.goto('./new');
+  await page.getByLabel('Or one taxon, such as a family or genus', { exact: true }).fill('tenax');
+  await page.getByTestId('download').click();
+  await expect(page.getByText(/Choose what you mean by “tenax”/)).toBeVisible();
+  await page.getByText(hoverfly.preferred_common_name).click();
+  await page.getByTestId('download').click();
+  await expect(page.getByTestId(`pack-${hoverfly.preferred_common_name}`)).toBeVisible();
 });

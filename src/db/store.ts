@@ -235,6 +235,14 @@ export function createStore(db: Db, now: () => number = Date.now) {
       ]),
     undo: (uuid: string) =>
       write([`DELETE FROM decision WHERE observation_uuid = ? AND state IN ('pending', 'held')`, [uuid]]),
+    /** Puts back what a later decision replaced, unless that one is already on its way. */
+    restore: (r: DecisionRecord) =>
+      write([
+        `UPDATE decision SET json = ?, seen = ?, state = ?, reason = ?, detail = ?, decided_at = ?, sent_at = ?
+         WHERE observation_uuid = ? AND state IN ('pending', 'held')`,
+        [JSON.stringify(r.decision), JSON.stringify(r.seen), r.state, r.reason, r.detail, r.decidedAt, r.sentAt,
+          r.observation.uuid],
+      ]),
     pending: () => decisions(`d.state = 'pending' ORDER BY d.decided_at`),
     decisions: () => decisions(`true ORDER BY d.state = 'held' DESC, d.decided_at DESC`),
     async decisionFor(uuid: string): Promise<DecisionRecord | null> {

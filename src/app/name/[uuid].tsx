@@ -1,15 +1,16 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Globe } from '../../ui/icons';
-import { useCallback, useState } from 'react';
+import { Globe, MessageSquare } from '../../ui/icons';
+import { useCallback, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '../../api/client';
 import type { Agreement } from '../../core/compare';
 import { needsDisagreementAnswer } from '../../core/reconcile';
-import type { Taxon } from '../../core/types';
+import type { Observation, Taxon } from '../../core/types';
 import type { Store } from '../../db/store';
 import { useApp, useLive } from '../../ui/app-state';
-import { Page } from '../../ui/Page';
+import { PhotoPanel } from '../../ui/PhotoPanel';
+import { PhotoStrip } from '../../ui/PhotoStrip';
 import { Button, T } from '../../ui/primitives';
 import { Slip } from '../../ui/Slip';
 import { plainName, TaxonName } from '../../ui/TaxonName';
@@ -25,33 +26,47 @@ const REVEAL: Record<Agreement, string> = {
   different: 'The name on record is something else.',
 };
 
+/** Comments typed but not saved, by observation. shortcut: lost when the app is killed, store them if that bites. */
+const drafts = new Map<string, string>();
+
 /** Search for a name, answer whatever iNaturalist needs to know about it, save, go back. */
 export default function NameScreen() {
   const { uuid, pack, pick } = useLocalSearchParams<{ uuid: string; pack?: string; pick?: string }>();
   const router = useRouter();
   const { store, decide } = useApp();
   const load = useCallback(async (s: Store) => {
-    const [observation, blindPick, packs, preset] = await Promise.all([
-      s.observation(uuid), s.blindPick(uuid), s.packs(), pick ? s.decisionFor(uuid) : null,
+    const [observation, blindPick, packs, record, stored] = await Promise.all([
+      s.observation(uuid), s.blindPick(uuid), s.packs(), s.decisionFor(uuid), s.photoUris(),
     ]);
+    const before = record?.decision.kind === 'identify' ? record.decision : null;
     return {
-      observation,
+      observation, stored,
       blind: !blindPick && packs.some((p) => p.id === pack && p.blind),
-      preset: preset?.decision.kind === 'identify' ? preset.decision : null,
+      preset: pick ? before : null,
+      comment: before?.body ?? '',
     };
   }, [uuid, pack, pick]);
   const data = useLive(load);
   const [step, setStep] = useState<Step | null>(null);
-  const [body, setBody] = useState('');
+  const [typed, setTyped] = useState(() => drafts.get(uuid));
+  const chosen = useRef(false);
 
   if (!data?.observation) return null;
-  const { observation, blind, preset } = data;
+  const { observation, stored, blind, preset } = data;
+  const body = typed ?? data.comment;
+  const setBody = (text: string) => {
+    drafts.set(uuid, text);
+    setTyped(text);
+  };
   const now: Step = step ?? (preset ? { at: 'coarser', taxon: preset.taxon } : { at: 'search' });
 
   const save = async (taxon: Taxon, disagreement: boolean | null) => {
+    if (chosen.current) return;
+    chosen.current = true;
     await decide(observation, {
-      kind: 'identify', taxon, disagreement, body: body.trim() || preset?.body || null,
+      kind: 'identify', taxon, disagreement, body: body.trim() || null,
     });
+    drafts.delete(uuid);
     router.back();
   };
   const settle = (taxon: Taxon) =>
@@ -65,7 +80,7 @@ export default function NameScreen() {
   };
 
   if (now.at === 'search')
-    return <Search packId={pack ?? null} body={body} onBody={setBody} onChoose={(t) => void choose(t)} />;
+    return <Search observation={observation} stored={stored} packId={pack ?? null} body={body} onBody={setBody} onChoose={(t) => void choose(t)} />;
 
   const existing = observation.taxon!;
   const pair = (
@@ -78,8 +93,9 @@ export default function NameScreen() {
 
   if (now.at === 'reveal' && now.agreement !== 'coarser')
     return (
-      <Page
-        bar={<><Button label={`Keep ${plainName(now.taxon)}`} testID="keep" onPress={() => void save(now.taxon, null)} />{another}</>}
+      <PhotoPanel
+        observation={observation} stored={stored} subject="organism to name" tall
+        actions={<><Button label={`Keep ${plainName(now.taxon)}`} testID="keep" onPress={() => void save(now.taxon, null)} />{another}</>}
       >
         <Stack.Screen options={{ title: 'Your name and theirs' }} />
         <T as="title">{REVEAL[now.agreement]}</T>
@@ -87,14 +103,15 @@ export default function NameScreen() {
         {now.agreement === 'different' ? (
           <T tone="quiet">Either of you may be right. Keep yours if the photo supports it.</T>
         ) : null}
-      </Page>
+      </PhotoPanel>
     );
 
   const mineName = plainName(now.taxon);
   const theirs = plainName(existing);
   return (
-    <Page
-      bar={
+    <PhotoPanel
+      observation={observation} stored={stored} subject="organism to name" tall
+      actions={
         <>
           <Button kind="tonal" label={`I can only tell it is ${mineName}`} testID="unsure" onPress={() => void save(now.taxon, false)} />
           <Button kind="tonal" label={`It is not ${theirs}`} testID="disagree" onPress={() => void save(now.taxon, true)} />
@@ -108,11 +125,12 @@ export default function NameScreen() {
       <T tone="quiet">
         Your name is broader than the one on record. iNaturalist treats “not sure” and “wrong” differently: only “wrong” counts against the finer name.
       </T>
-    </Page>
+    </PhotoPanel>
   );
 }
 
-function Search({ packId, body, onBody, onChoose }: {
+function Search({ observation, stored, packId, body, onBody, onChoose }: {
+  observation: Observation; stored: Map<number, string>;
   packId: string | null; body: string; onBody: (b: string) => void; onChoose: (t: Taxon) => void;
 }) {
   const theme = useTheme();
@@ -122,6 +140,7 @@ function Search({ packId, body, onBody, onChoose }: {
   const [remote, setRemote] = useState<{ query: string; taxa: Taxon[] } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
+  const [commenting, setCommenting] = useState(body !== '');
   const typed = query.trim();
   const look = useCallback(
     (s: Store) => (typed ? s.searchTaxa(typed, packId) : s.recentTaxa()), [typed, packId],
@@ -144,12 +163,23 @@ function Search({ packId, body, onBody, onChoose }: {
 
   return (
     <View style={styles.search}>
+      <PhotoStrip observation={observation} stored={stored} />
       <TextInput
         testID="name-search" autoFocus value={query} onChangeText={(q) => { setQuery(q); setProblem(null); }} autoCorrect={false} autoCapitalize="none"
         placeholder="Common or scientific name" placeholderTextColor={theme.quiet} accessibilityLabel="Search names"
         style={[styles.input, { color: theme.ink, borderColor: theme.accent, backgroundColor: theme.card }]}
       />
+      {commenting ? (
+        <TextInput
+          value={body} onChangeText={onBody} multiline accessibilityLabel="Comment to send with the name" testID="comment"
+          placeholder="Comment to send with the name" placeholderTextColor={theme.quiet} autoFocus={body === ''}
+          style={[styles.input, styles.comment, { color: theme.ink, borderColor: theme.quiet, backgroundColor: theme.card }]}
+        />
+      ) : (
+        <Button kind="plain" icon={MessageSquare} label="Add a comment" testID="add-comment" onPress={() => setCommenting(true)} />
+      )}
       <FlatList
+        keyboardDismissMode="on-drag"
         data={[...local, ...(extra ?? [])]} keyExtractor={(t) => String(t.id)} keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, space.l) }}
         ListHeaderComponent={!typed && local.length > 0 ? <T as="small" tone="quiet" style={styles.note}>Names you used lately</T> : undefined}
@@ -169,11 +199,6 @@ function Search({ packId, body, onBody, onChoose }: {
             {typed && !extra && online ? (
               <Button kind="tonal" icon={Globe} label="Search all of iNaturalist" busy={searching} testID="search-all" onPress={() => void everywhere()} />
             ) : null}
-            <T as="small" tone="quiet">Comment to send with the name, if you want one</T>
-            <TextInput
-              value={body} onChangeText={onBody} multiline accessibilityLabel="Comment to send with the name" testID="comment"
-              style={[styles.input, styles.comment, { color: theme.ink, borderColor: theme.quiet, backgroundColor: theme.card }]}
-            />
           </View>
         }
       />
