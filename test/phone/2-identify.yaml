@@ -2,7 +2,7 @@ appId: io.github.wietzesuijker.idmobile
 name: Pass one observation and name the next
 ---
 - launchApp
-- extendedWaitUntil: { visible: Ready offline, timeout: 30000 }
+- extendedWaitUntil: { visible: .*Ready offline, timeout: 30000 }
 - tapOn: { id: pack-Everything }
 - extendedWaitUntil: { visible: 1 of .*, timeout: 15000 }
 - waitForAnimationToEnd

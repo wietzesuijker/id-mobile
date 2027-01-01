@@ -2,7 +2,7 @@ appId: io.github.wietzesuijker.idmobile
 name: Every control is still reachable with the largest text, in the dark theme
 ---
 - launchApp: { stopApp: true }
-- extendedWaitUntil: { visible: 2 of .* done, timeout: 30000 }
+- extendedWaitUntil: { visible: .*2 of .* done.*, timeout: 30000 }
 - takeScreenshot: a-home-large
 - tapOn: { id: outbox }
 - waitForAnimationToEnd

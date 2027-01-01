@@ -9,5 +9,5 @@ name: Download a pack
 - tapOn: "20"
 - takeScreenshot: 2-new
 - tapOn: { id: download }
-- extendedWaitUntil: { visible: Ready offline, timeout: 240000 }
+- extendedWaitUntil: { visible: .*Ready offline, timeout: 240000 }
 - takeScreenshot: 3-ready
