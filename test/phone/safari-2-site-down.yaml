@@ -1,0 +1,12 @@
+appId: com.apple.mobilesafari
+# The simulator keeps its connection, so this does not show that the photo came from the phone.
+name: Open the downloaded pack when the site cannot be reached
+---
+- openLink: http://localhost:4174/id-mobile/
+- extendedWaitUntil: { visible: .*Ready offline, timeout: 60000 }
+- tapOn: .*Ready offline
+- extendedWaitUntil: { visible: 1 of .*, timeout: 30000 }
+- extendedWaitUntil: { notVisible: Loading photo, timeout: 30000 }
+- assertNotVisible: This photo is not on your phone.*
+- waitForAnimationToEnd
+- takeScreenshot: safari-4-photo

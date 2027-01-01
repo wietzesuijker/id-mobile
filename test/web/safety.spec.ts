@@ -22,7 +22,7 @@ test('names from the first version open after the update, even with a full stora
   await openPack(page);
   await decide(page, 'agree');
   await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
-  await page.goto('./favicon.ico');
+  await page.goto('./manifest.json');
   const old = await saved(page);
   old.exec(FIRST_VERSION);
   await page.evaluate((b) => new Promise<void>((resolve) => {
@@ -44,7 +44,7 @@ test('names from the first version open after the update, even with a full stora
   await expect(page.getByText('3 of 4', { exact: true })).toBeVisible();
   await page.goto('./outbox');
   await expect(page.getByTestId('decision-pending')).toHaveCount(2);
-  await page.goto('./favicon.ico');
+  await page.goto('./manifest.json');
   expect((await saved(page)).exec('PRAGMA user_version')[0]!.values).toEqual([[MIGRATIONS.length]]);
 });
 
@@ -60,7 +60,7 @@ test('deleting a pack after a save that failed leaves nothing of it behind', asy
   await page.getByRole('button', { name: 'Delete Everything' }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByTestId('pack-Everything')).toHaveCount(0);
-  await page.goto('./favicon.ico');
+  await page.goto('./manifest.json');
   const db = await saved(page);
   for (const table of ['pack', 'pack_item', 'checklist'])
     expect(db.exec(`SELECT count(*) FROM ${table}`)[0]!.values).toEqual([[0]]);

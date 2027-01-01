@@ -27,7 +27,7 @@ test('names a whole pack with no connection, then sends it', async ({ page, cont
   expect(inat.reviewed).toEqual([inat.observations[3]!.uuid]);
 });
 
-test('opens and shows photos with no connection after a reload', async ({ page, context }) => {
+test('opens and shows photos with no connection after a reload', { tag: '@offline' }, async ({ page, context }) => {
   await downloadPack(page);
   await page.waitForFunction(async () => {
     const shell = await caches.open('shell');

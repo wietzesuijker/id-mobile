@@ -68,7 +68,8 @@ export class INaturalist {
       if (back.href !== 'http://localhost:4174/id-mobile/oauth') return route.fulfill({ status: 400, body: 'Unknown redirect URI' });
       back.searchParams.set('code', 'a-code');
       back.searchParams.set('state', url.searchParams.get('state')!);
-      return route.fulfill({ status: 302, headers: { Location: back.href } });
+      // Playwright cannot fake a 302 in WebKit.
+      return route.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(back.href)})</script>` });
     }
     if (url.pathname === '/oauth/token') return json(route, { access_token: 'access', token_type: 'Bearer' });
     return this.refuseToken ? json(route, {}, this.refuseToken) : json(route, { api_token: 'jwt' });

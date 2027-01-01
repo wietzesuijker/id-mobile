@@ -7,6 +7,7 @@ export default defineConfig({
   testDir: '.',
   fullyParallel: false,
   retries: 1,
+  projects: [{ name: 'store' }],
   use: { baseURL: base.use?.baseURL, locale: 'en-US', viewport: { width: 360, height: 720 }, deviceScaleFactor: 3 },
   webServer: { ...base.webServer, cwd: '../..' } as typeof base.webServer,
 });

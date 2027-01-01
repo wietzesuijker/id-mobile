@@ -2,7 +2,7 @@ appId: io.github.wietzesuijker.idmobile
 name: Both decisions survive the app being killed
 ---
 - launchApp: { stopApp: true }
-- extendedWaitUntil: { visible: .*2 of .* done.*, timeout: 30000 }
+- extendedWaitUntil: { visible: .*2 of .* done.*Ready offline.*, timeout: 30000 }
 - takeScreenshot: 8-restart
 - tapOn: { id: outbox }
 - assertVisible: { id: decision-pending, index: 1 }
