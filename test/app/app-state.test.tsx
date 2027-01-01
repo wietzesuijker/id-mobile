@@ -115,7 +115,7 @@ describe('a feed that runs low', () => {
 
 describe('what became of the sent names', () => {
   const reads = jest.mocked(readResults);
-  const store = { subscribe: () => () => {}, packs: async () => [], setting: async () => null } as unknown as Store;
+  const store = { subscribe: () => () => {}, packs: async () => [], setting: async () => 'asked' } as unknown as Store;
   const open = (login: string | null) => renderHook(useApp, {
     wrapper: ({ children }: { children: ReactNode }) => <AppProvider store={store} initialLogin={login}>{children}</AppProvider>,
   });

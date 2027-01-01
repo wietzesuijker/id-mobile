@@ -48,6 +48,8 @@ export type SentName = {
   unseen: boolean;
 };
 
+export type SoFar = { sent: number; research: number; held: number };
+
 export type Reference = { taxon: Taxon; photo: Photo; uri: string };
 
 export type BlindPick = { pick: Taxon; existing: Taxon | null; agreement: Agreement | null };
@@ -246,6 +248,15 @@ export function createStore(db: Db, now: () => number = Date.now) {
       const rows = await db.all<{ state: DecisionState; n: number }>(
         'SELECT state, count(*) AS n FROM decision GROUP BY state');
       return Object.fromEntries(rows.map((r) => [r.state, r.n]));
+    },
+    /** What happened to the names given in one feed. */
+    async soFar(packId: string): Promise<SoFar> {
+      const [row] = await db.all<SoFar>(
+        `SELECT total(d.state = 'sent' AND d.json ->> 'kind' = 'identify') AS sent, total(d.state = 'held') AS held,
+           total(d.state = 'sent' AND s.research AND s.grade_before <> 'research') AS research
+         FROM pack_item i JOIN decision d ON d.observation_uuid = i.observation_uuid
+         LEFT JOIN sent_name s ON s.observation_uuid = i.observation_uuid WHERE i.pack_id = ?`, [packId]);
+      return { ...row! };
     },
     async decisionFor(uuid: string): Promise<DecisionRecord | null> {
       return (await decisions('d.observation_uuid = ?', [uuid]))[0] ?? null;

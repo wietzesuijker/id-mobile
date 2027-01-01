@@ -18,6 +18,7 @@ export function useSending({ store, api, login, online, leave, ended }: {
   const [running, setRunning] = useState(() => sendUnderWay() !== null);
   const [pressed, setPressed] = useState(false);
   const [lastSend, setLastSend] = useState<SyncResult | null>(null);
+  const [landed, setLanded] = useState(0);
   const undoable = useRef<string | null>(null);
   const go = useRef(() => {});
 
@@ -26,6 +27,7 @@ export function useSending({ store, api, login, online, leave, ended }: {
       const result = await send;
       if (!result) return null;
       if (show || result.stopped === 'auth') setLastSend(result);
+      if (result.sent > 0) setLanded((n) => n + 1);
       if (result.stopped === 'auth') await leave();
       return result;
     } finally {
@@ -87,6 +89,8 @@ export function useSending({ store, api, login, online, leave, ended }: {
     sending: running || pressed,
     pressed,
     lastSend,
+    /** Goes up each time a run has sent something. */
+    landed,
     async send() {
       if (!login) return;
       setPressed(true);

@@ -6,11 +6,12 @@ import { StyleSheet, View } from 'react-native';
 import { ApiError } from '../api/client';
 import { moved } from '../core/moved';
 import type { Pack } from '../db/packs';
-import type { DecisionRecord, Store } from '../db/store';
+import type { DecisionRecord, SoFar, Store } from '../db/store';
 import { topUp } from '../sync/download';
-import { useApp, useLive } from './app-state';
+import { useApp, useLive, useWaits } from './app-state';
 import { Button, T } from './primitives';
 import { usePictures } from './questions';
+import { SoFarLink } from './SoFarLink';
 import { space } from './theme';
 import { couldNot, describe, movedLines, plural } from './words';
 
@@ -20,11 +21,11 @@ const withFirst = async (store: Store, d: DecisionRecord) => {
 };
 
 /** What the answers of one feed moved on, and ways to go on. `waiting` counts the records that came meanwhile. */
-export function FeedEnd({ pack, waiting, onContinue, onAgain }: {
-  pack: Pack; waiting: number; onContinue: () => void; onAgain: () => void;
+export function FeedEnd({ pack, waiting, so, onContinue, onAgain }: {
+  pack: Pack; waiting: number; so: SoFar; onContinue: () => void; onAgain: () => void;
 }) {
   const router = useRouter();
-  const { store, api, login, online, filling, fill } = useApp();
+  const { store, api, login, online, last, filling, fill } = useApp();
   const picture = usePictures();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -32,11 +33,13 @@ export function FeedEnd({ pack, waiting, onContinue, onAgain }: {
   const load = useCallback(async (s: Store) =>
     Promise.all((await s.packDecisions(pack.id)).map((d) => withFirst(s, d))), [pack.id]);
   const answers = useLive(load);
-  if (!answers || !picture) return null;
+  const waits = useWaits();
+  if (!answers || !picture || !waits) return null;
 
   const sum = moved(answers);
   const named = answers.length - sum.passed;
-  const unsent = answers.some((a) => a.state !== 'sent');
+  const unsent = answers.filter((a) => a.state === 'pending' || a.state === 'sending');
+  const press = unsent.some(waits);
 
   const more = async () => {
     setBusy(true);
@@ -80,15 +83,21 @@ export function FeedEnd({ pack, waiting, onContinue, onAgain }: {
       <View style={styles.words}>
         <T as="display">You looked at {answers.length}</T>
         <View>{movedLines(sum).map((line) => <T key={line} as="strong">{line}</T>)}</View>
+        <SoFarLink so={so} />
         {named > 0 ? (
           <T>
-            Names go to iNaturalist when you send them. Each record that two people name the same will probably become research grade
+            {press ? 'Names go to iNaturalist when you send them. '
+              : unsent.length === 0 ? ''
+                : !online ? 'Your names go to iNaturalist when you are back online. '
+                  : unsent.every((a) => a.observation.uuid === last?.uuid) ? 'Your last answer goes to iNaturalist when you leave this page. '
+                    : 'Your names go to iNaturalist by themselves. '}
+            Each record that two people name the same will probably become research grade
             {sum.gbif > 0 ? `, and ${sum.gbif} of yours can then go to GBIF, where researchers look` : ''}.
           </T>
         ) : null}
       </View>
       <View style={styles.actions}>
-        {unsent ? <Button label="Check and send" testID="to-outbox" onPress={() => router.replace('/outbox')} /> : null}
+        {press ? <Button label="Check and send" testID="to-outbox" onPress={() => router.replace('/outbox')} /> : null}
         {goOn}
         {tried && waiting === 0 && !pack.exhausted && !filling.has(pack.id) ? (
           <T accessibilityLiveRegion="polite">iNaturalist sent no more just now. The app tries again by itself.</T>

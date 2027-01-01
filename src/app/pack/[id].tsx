@@ -7,7 +7,7 @@ import { credit } from '../../core/photo';
 import { needsDisagreementAnswer } from '../../core/reconcile';
 import type { Observation, Taxon } from '../../core/types';
 import type { Store } from '../../db/store';
-import { useApp, useLive } from '../../ui/app-state';
+import { useApp, useLive, useWaits } from '../../ui/app-state';
 import { Choices } from '../../ui/Choices';
 import { FeedEnd } from '../../ui/FeedEnd';
 import { ChevronLeft, ChevronRight, ExternalLink, Undo2, X } from '../../ui/icons';
@@ -15,11 +15,12 @@ import { Given, placeAndDate } from '../../ui/ObservationView';
 import { Page } from '../../ui/Page';
 import { Actions, Button, Empty, IconButton, Row, T } from '../../ui/primitives';
 import { type Picture, useGround, usePictures } from '../../ui/questions';
+import { SoFarLink } from '../../ui/SoFarLink';
 import { Stand } from '../../ui/Stand';
 import { ENOUGH, take, useAround } from '../../ui/taken';
 import { space, TOUCH, useLayout, useTheme } from '../../ui/theme';
 import { WholePhoto } from '../../ui/WholePhoto';
-import { day, describe, HELD, justSaid, lostAnswer, REFUSED, waitingFor } from '../../ui/words';
+import { day, describe, HELD, justSaid, lostAnswer, REFUSED, soFar, waitingFor, whenItGoes } from '../../ui/words';
 
 /** A second tap meant for the last record must not decide the next one unseen. */
 const SETTLE_MS = 400;
@@ -36,12 +37,13 @@ export default function PackScreen() {
   useFocusEffect(useCallback(() => () => release(), [release]));
   const picture = usePictures();
   const load = useCallback(async (s: Store) => {
-    const [[pack], observations, decisions, stored, picked] = await Promise.all([
-      s.packs(id), s.observations(id), s.packDecisions(id), s.photoUris(), s.blindPicked(),
+    const [[pack], observations, decisions, stored, picked, so] = await Promise.all([
+      s.packs(id), s.observations(id), s.packDecisions(id), s.photoUris(), s.blindPicked(), s.soFar(id),
     ]);
-    return { pack, observations, stored, picked, decided: new Map(decisions.map((d) => [d.observation.uuid, d])) };
+    return { pack, observations, stored, picked, so, decided: new Map(decisions.map((d) => [d.observation.uuid, d])) };
   }, [id]);
   const data = useLive(load);
+  const waits = useWaits();
   /** The record on the screen, or 'done' for the ending. Records that come later do not pull anyone out of that. */
   const [at, setAt] = useState<string | null>(null);
   const [handled, setHandled] = useState(last);
@@ -81,9 +83,10 @@ export default function PackScreen() {
   // Without a photo to look at, a list of names only invites a guess.
   const choices = mine || !visible || species.length < ENOUGH ? [] : species;
   const few = !mine && near !== undefined && choices.length === 0;
+  const told = data ? soFar(data.so) : null;
 
-  /** All that is there to tap: a download can replace a photo or bring the choices while someone looks. */
-  const sight = [uuid, ...(shown?.photos ?? []).map((p) => p.id), ...choices.map((c) => c.taxon.id)].join();
+  /** All that is there to tap: a download can replace a photo, bring the choices or move them down while someone looks. */
+  const sight = [uuid, told !== null, ...(shown?.photos ?? []).map((p) => p.id), ...choices.map((c) => c.taxon.id)].join();
   const settling = useRef(true);
   useLayoutEffect(() => {
     settling.current = true;
@@ -170,6 +173,7 @@ export default function PackScreen() {
           {shown ? <IconButton icon={ChevronRight} label="Next record" disabled={index === observations.length - 1} onPress={() => go(1)} testID="next" /> : null}
         </View>
       </View>
+      {shown ? <SoFarLink so={data.so} under /> : null}
       {shown ? (
         <View style={[styles.fill, beside && styles.beside]}>
           {beside ? <ScrollView style={styles.fill}>{look}</ScrollView> : null}
@@ -182,7 +186,8 @@ export default function PackScreen() {
               {mine ? (
                 <T>
                   {held ? HELD[held].title : mine.state === 'sent' ? 'Sent to iNaturalist'
-                    : lostAnswer(mine, sending)?.title ?? 'Not sent yet. It goes to iNaturalist when you send your names.'}
+                    : lostAnswer(mine, sending)?.title ?? (mine.state === 'sending' ? 'On its way to iNaturalist'
+                      : waits && whenItGoes({ waits: waits(mine), online, undoable: mine === lastOne }))}
                 </T>
               ) : choices.length > 0 ? <T as="small" tone="quiet">Seen within {near!.radiusKm} km</T> : null}
             </View>
@@ -197,7 +202,7 @@ export default function PackScreen() {
       ) : (
         <ScrollView style={styles.fill} contentContainerStyle={styles.column} tabIndex={Platform.OS === 'web' ? 0 : undefined}>
           <FeedEnd
-            pack={pack} waiting={observations.filter(open).length}
+            pack={pack} waiting={observations.filter(open).length} so={data.so}
             onContinue={() => setAt(firstOpen(0)?.uuid ?? 'done')} onAgain={() => setAt(observations[0]!.uuid)}
           />
         </ScrollView>

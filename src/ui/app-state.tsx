@@ -102,6 +102,13 @@ export function useLive<T>(query: (store: Store) => Promise<T>): T | undefined {
 /** The latest sent names and what became of them, in the order to show them in. Undefined until loaded. */
 export const useSentNames = () => useLive(sentNames);
 const sentNames = (store: Store) => store.sentNames();
+/** Whether an unsent name waits for a press of Send. Any other goes by itself. Undefined until loaded. */
+export const useWaits = () => {
+  const { login } = useApp();
+  const asked = useLive(onlyAsked);
+  return asked === undefined ? undefined : (d: DecisionRecord) => asked || d.releaseTo === null || d.releaseTo !== login;
+};
+const onlyAsked = async (store: Store) => (await store.setting('sending')) === 'asked';
 /** How many results changed since `store.resultsSeen()` was last called. */
 export const useUnseenResults = () => useLive(unseenResults) ?? 0;
 const unseenResults = (store: Store) => store.unseenResults();
@@ -172,8 +179,7 @@ export function AppProvider({ store, initialLogin, children }: {
   }, []);
 
   const ended = useCallback(() => setRefused(null), []);
-  const { release, ...sends } = useSending({ store, api, login, online, leave, ended });
-  const { lastSend } = sends;
+  const { release, landed, ...sends } = useSending({ store, api, login, online, leave, ended });
 
   const look = useCallback(async () => {
     // The last results stay when iNaturalist cannot answer, and the next time reads on.
@@ -181,7 +187,10 @@ export function AppProvider({ store, initialLogin, children }: {
   }, [store, api, online, login]);
   useEffect(() => {
     void look();
-  }, [look, lastSend]);
+  }, [look]);
+  useEffect(() => {
+    if (landed > 0 && online && login) void readResults(store, api, login, true).catch(() => {});
+  }, [store, api, online, login, landed]);
 
   const take = async (uuid: string, write: () => Promise<boolean>) => {
     const why = await write().then((done) => (done ? null : 'sending'), () => 'unsaved' as const);

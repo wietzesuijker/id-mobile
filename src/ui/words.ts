@@ -4,7 +4,7 @@ import type { Moved } from '../core/moved';
 import type { Question } from '../core/question';
 import type { Since } from '../core/since';
 import type { Decision, HoldReason, Identification, Observation, Taxon } from '../core/types';
-import type { BlindPick, DecisionRecord } from '../db/store';
+import type { BlindPick, DecisionRecord, SoFar } from '../db/store';
 import { plainName } from './TaxonName';
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -111,6 +111,19 @@ const EARLIER_MAYBE_SENT = {
   title: 'Your earlier choice may already be sent',
   text: 'The answer from iNaturalist never arrived. The app checks the record before it sends this one. Taking this one back does not remove the earlier one there.',
 };
+
+/** What happened in a feed so far, or null when nothing did. */
+export const soFar = ({ sent, research, held }: SoFar) => [
+  sent > 0 ? `${sent} sent` : null,
+  research > 0 ? `${research} now research grade` : null,
+  held > 0 ? `${held} to look at again` : null,
+].filter(Boolean).join(', ') || null;
+
+/** When an answer that is not sent yet goes. `undoable` is whether it is the one that can still be taken back. */
+export const whenItGoes = ({ waits, online, undoable }: { waits: boolean; online: boolean; undoable: boolean }) =>
+  waits ? 'Not sent yet. It waits until you press send.'
+    : !online ? 'Not sent yet. It goes when you are back online.'
+      : undoable ? 'Not sent yet. It goes once you name the next one or leave.' : 'Not sent yet. It goes by itself.';
 
 /** What to say when the answer from iNaturalist was lost. `sending` is whether a send is running now. */
 export const lostAnswer = ({ state, cutOff, decidedAt }: DecisionRecord, sending: boolean) => {

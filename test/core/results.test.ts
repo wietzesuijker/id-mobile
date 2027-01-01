@@ -244,3 +244,59 @@ test.each(MIGRATIONS.slice(1).map((_, i) => i + 1))('names sent with version %i 
   expect(await store.sentNames()).toMatchObject([{ id: 1, taxon: germanica, photo: { id: 10 }, sentAt: 7, readAt: null, result: null, finished: false, unseen: false }]);
   expect(await store.decisionTally()).toEqual({ pending: 1, sent: 2 });
 });
+
+describe('right after a send', () => {
+  const justSent = (store: Parameters<typeof readResults>[0], api: Api) => readResults(store, api, 'ann', true);
+  const finished = async (store: Parameters<typeof readResults>[0]) =>
+    (await store.sentNames()).filter((n) => n.finished).map((n) => n.id);
+
+  test('the names are read again at once, and only those', async () => {
+    const { store, api, asked, change } = await sent(3);
+    await readResults(store, api, 'ann');
+    asked.length = 0;
+    await store.decide(observation(2), identify(germanica));
+    await store.markSent('obs-2', identification('ann', germanica, { uuid: 'mine-2' }), true);
+    change(2, (o) => ({ ...o, grade: 'research', taxon: germanica }));
+    now += 1;
+    await justSent(store, api);
+    expect(asked).toEqual([[2]]);
+    expect(await finished(store)).toEqual([2]);
+    await justSent(store, api);
+    expect(asked).toHaveLength(1);
+  });
+
+  test('an old answer proves nothing, so those names are left for the later read', async () => {
+    const { store, api, asked, change, records } = await sent(5);
+    change(1, (o) => ({ ...o, grade: 'research', taxon: germanica, identifications: [] }));
+    change(2, (o) => ({ ...o, grade: 'research', taxon: germanica, identifications: [identification('ann', vulgaris)] }));
+    records.delete(3);
+    records.set(4, 'unreadable');
+    await justSent(store, api);
+    expect(await finished(store)).toEqual([]);
+    expect((await store.sentNames()).filter((n) => n.result).map((n) => n.id)).toEqual([5]);
+    await readResults(store, api, 'ann');
+    expect(asked.at(-1)!.sort()).toEqual([1, 2, 3, 4]);
+  });
+
+  test('a read already under way does not swallow it', async () => {
+    const { store, api, asked } = await sent(1);
+    const usual = readResults(store, api, 'ann');
+    await store.decide(observation(1), identify(germanica));
+    now += 1;
+    await store.markSent('obs-1', identification('ann', germanica, { uuid: 'mine-1' }), true);
+    await Promise.all([usual, justSent(store, api)]);
+    expect(asked).toEqual([[1], [1]]);
+  });
+
+  test('a feed counts what was sent, what became research grade and what is held', async () => {
+    const { store, api, change } = await sent(4);
+    change(1, (o) => ({ ...o, grade: 'research', taxon: germanica }));
+    await justSent(store, api);
+    await store.decide(observation(3), identify(vulgaris));
+    await store.hold('obs-3', 'contradicted', null, true);
+    await store.decide(observation(4), { kind: 'pass' });
+    await store.markSent('obs-4', null, false);
+    expect(await store.soFar(pack.id)).toEqual({ sent: 2, research: 1, held: 1 });
+    expect(await store.soFar('other')).toEqual({ sent: 0, research: 0, held: 0 });
+  });
+});

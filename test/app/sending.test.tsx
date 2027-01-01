@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { ApiError, type Api } from '../../src/api/client';
 import type { Store } from '../../src/db/store';
+import { readResults } from '../../src/sync/results';
 import { AppProvider, useApp } from '../../src/ui/app-state';
 import { RETRY_MS } from '../../src/ui/sending';
 import { fakeServer } from '../core/fake-server';
@@ -182,4 +183,21 @@ test('a sign-in that ended signs them out, and keeps the names', async () => {
   await waitFor(() => expect(app().login).toBeNull());
   expect(app().lastSend?.stopped).toBe('auth');
   expect(await states()).toEqual({ 1: 'pending', 2: 'pending' });
+});
+
+test('what a run sent is read again once, and an empty run reads nothing', async () => {
+  const reads = jest.mocked(readResults);
+  const { app, name } = await open();
+  reads.mockClear();
+  await name(1);
+  await settle();
+  expect(reads).not.toHaveBeenCalled();
+  await name(2);
+  await expectStates({ 1: 'sent', 2: 'pending' });
+  await settle();
+  expect(reads.mock.calls.map(([, , me, justSent]) => [me, justSent])).toEqual([['me', true]]);
+  await act(async () => app().release());
+  await expectStates({ 1: 'sent', 2: 'sent' });
+  await settle();
+  expect(reads).toHaveBeenCalledTimes(2);
 });
