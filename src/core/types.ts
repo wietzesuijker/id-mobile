@@ -57,6 +57,8 @@ export type Decision =
 export type Seen = {
   taxonId: number | null;
   identifications: string[];
+  /** Names that were already withdrawn. Missing from decisions made in early builds. */
+  withdrawn?: string[];
   photos: number[];
 };
 

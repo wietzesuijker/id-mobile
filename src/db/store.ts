@@ -28,15 +28,15 @@ export type DecisionRecord = {
   detail: string | null;
   decidedAt: number;
   sentAt: number | null;
-  /** A send was cut off before iNaturalist answered, and the record has not been read since. */
-  maybeSent: boolean;
+  /** When a send was last cut off before iNaturalist answered. Null once the record has shown what happened. */
+  cutOffAt: number | null;
 };
 
 export type BlindPick = { pick: Taxon; existing: Taxon | null; agreement: Agreement | null };
 
 type DecisionRow = {
   observation: string; json: string; seen: string; state: DecisionState;
-  reason: HoldReason | null; detail: string | null; decided_at: number; sent_at: number | null; maybe_sent: number;
+  reason: HoldReason | null; detail: string | null; decided_at: number; sent_at: number | null; cut_off_at: number | null;
 };
 
 /** How many sent names `decisions` goes back. */
@@ -59,7 +59,7 @@ const toRecord = (r: DecisionRow): DecisionRecord => ({
   detail: r.detail,
   decidedAt: r.decided_at,
   sentAt: r.sent_at,
-  maybeSent: r.maybe_sent === 1,
+  cutOffAt: r.cut_off_at,
 });
 
 export type Store = ReturnType<typeof createStore>;
@@ -266,22 +266,22 @@ export function createStore(db: Db, now: () => number = Date.now) {
     },
 
     /** A crash can leave decisions mid-send. They go back in line, and reconcile spots any that landed. */
-    recover: () => write([`UPDATE decision SET state = 'pending', maybe_sent = 1 WHERE state = 'sending'`]),
+    recover: () => write([`UPDATE decision SET state = 'pending', cut_off_at = ? WHERE state = 'sending'`, [now()]]),
     /** Takes a decision out of the identifier's hands. False if they changed or undid it since it was read. */
     claim: (r: DecisionRecord) =>
       write([
         `UPDATE decision SET state = 'sending' WHERE observation_uuid = ? AND state = 'pending' AND decided_at = ?`,
         [r.observation.uuid, r.decidedAt],
       ]),
-    markPending: (uuid: string, maybeSent: boolean) =>
-      write([`UPDATE decision SET state = 'pending', maybe_sent = max(maybe_sent, ?) WHERE observation_uuid = ?`,
-        [maybeSent ? 1 : 0, uuid]]),
+    markPending: (uuid: string, cutOff: boolean) =>
+      write([`UPDATE decision SET state = 'pending', cut_off_at = coalesce(?, cut_off_at) WHERE observation_uuid = ?`,
+        [cutOff ? now() : null, uuid]]),
     markSent: (uuid: string) =>
-      write([`UPDATE decision SET state = 'sent', sent_at = ?, maybe_sent = 0 WHERE observation_uuid = ?`, [now(), uuid]]),
+      write([`UPDATE decision SET state = 'sent', sent_at = ?, cut_off_at = NULL WHERE observation_uuid = ?`, [now(), uuid]]),
     hold: (uuid: string, reason: HoldReason, live: Observation | null, detail: string | null = null) =>
       write(
-        [`UPDATE decision SET state = 'held', reason = ?, detail = ?, maybe_sent = maybe_sent AND ? WHERE observation_uuid = ?`,
-          [reason, detail, live ? 0 : 1, uuid]],
+        [`UPDATE decision SET state = 'held', reason = ?, detail = ?, cut_off_at = iif(?, NULL, cut_off_at) WHERE observation_uuid = ?`,
+          [reason, detail, live ? 1 : 0, uuid]],
         ...(live ? [saveObservation(live)] : []),
       ),
 

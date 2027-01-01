@@ -1,5 +1,6 @@
 import type { ApiErrorKind } from '../api/client';
 import type { Decision, HoldReason, Identification } from '../core/types';
+import type { DecisionRecord } from '../db/store';
 import { plainName } from './TaxonName';
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -57,10 +58,20 @@ export const HELD: Record<HoldReason, { title: string; text: string }> = {
   },
 };
 
-/** For a name whose answer from iNaturalist was lost. */
-export const MAYBE_SENT = {
+const MAYBE_SENT = {
   title: 'May already be sent',
   text: 'The answer from iNaturalist never arrived. Press Send in the outbox to find out. The app checks the record first. Taking it back here does not remove it there.',
+};
+const EARLIER_MAYBE_SENT = {
+  title: 'Your earlier choice may already be sent',
+  text: 'The answer from iNaturalist never arrived. The app checks the record before it sends this one. Taking this one back does not remove the earlier one there.',
+};
+
+/** What to say when the answer from iNaturalist was lost. `sending` is whether a send is running now. */
+export const lostAnswer = ({ state, cutOffAt, decidedAt }: DecisionRecord, sending: boolean) => {
+  if (state === 'sending') return sending ? null : MAYBE_SENT;
+  if (state !== 'pending' || cutOffAt === null) return null;
+  return cutOffAt < decidedAt ? EARLIER_MAYBE_SENT : MAYBE_SENT;
 };
 
 /** Why a decision was not taken. */
@@ -75,7 +86,7 @@ export const STOPPED: Record<ApiErrorKind | 'unsaved', string> = {
   busy: 'iNaturalist is busy. Everything unsent is still here. Try again in a few minutes.',
   rejected: 'iNaturalist refused the request. Everything unsent is still here.',
   unreadable: 'iNaturalist sent something this version cannot read. Everything unsent is still here.',
-  unsaved: 'This phone could not save what was sent. Check that it has free space, then send again. The app checks each record first.',
+  unsaved: 'This phone could not save its progress. Check that it has free space, then send again. The app checks each record first.',
 };
 
 export const couldNot: Record<ApiErrorKind | 'unsaved', string> = {

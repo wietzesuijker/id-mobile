@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import initSqlJs from 'sql.js';
 import { common, decide, downloadPack, german, ground, hoverfly, named, nameIt, openPack, signIn, test } from './inaturalist';
 
 test('names a whole pack with no connection, then sends it', async ({ page, context, inat }) => {
@@ -335,6 +336,59 @@ test('the app opens with a full storage and a name caught mid-send', async ({ pa
   await page.addInitScript(fillStorage);
   await page.goto('./');
   await expect(page.getByTestId('pack-Everything')).toBeVisible();
+});
+
+test('names from the first version open after the update, even with a full storage', async ({ page }) => {
+  await downloadPack(page);
+  await openPack(page);
+  await decide(page, 'agree');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await page.goto('./favicon.ico');
+  const bytes = await page.evaluate(() => new Promise<number[]>((resolve) => {
+    const opening = indexedDB.open('id-mobile', 1);
+    opening.onsuccess = () => {
+      const read = opening.result.transaction('files').objectStore('files').get('db');
+      read.onsuccess = () => { opening.result.close(); resolve(Array.from(read.result as Uint8Array)); };
+    };
+  }));
+  const SQL = await initSqlJs();
+  const old = new SQL.Database(Uint8Array.from(bytes));
+  old.exec('ALTER TABLE decision DROP COLUMN cut_off_at; PRAGMA user_version = 1');
+  await page.evaluate((b) => new Promise<void>((resolve) => {
+    const opening = indexedDB.open('id-mobile', 1);
+    opening.onsuccess = () => {
+      const tx = opening.result.transaction('files', 'readwrite');
+      tx.objectStore('files').put(Uint8Array.from(b), 'db');
+      tx.oncomplete = () => { opening.result.close(); resolve(); };
+    };
+  }), Array.from(old.export()));
+  await page.addInitScript(fillStorage);
+  await page.goto('./');
+  await page.getByTestId('pack-Everything').click();
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await decide(page, 'agree');
+  await expect(page.getByTestId('refused')).toContainText('could not be saved');
+  await page.evaluate(() => (window as unknown as { makeRoom(): void }).makeRoom());
+  await decide(page, 'agree');
+  await expect(page.getByText('3 of 4', { exact: true })).toBeVisible();
+  await page.goto('./outbox');
+  await expect(page.getByTestId('decision-pending')).toHaveCount(2);
+});
+
+test('a name that was posted but could not be saved is not shown as on its way', async ({ page, inat }) => {
+  await signIn(page);
+  await downloadPack(page);
+  await openPack(page);
+  await decide(page, 'agree');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await page.goto('./outbox');
+  inat.beforeAccept = () => page.evaluate(fillStorage);
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('outcome')).toContainText('could not save its progress');
+  await expect(page.getByTestId('decision-sending')).toContainText('May already be sent');
+  await page.getByTestId('decision-sending').click();
+  await expect(page.getByTestId('maybe-sent')).toBeVisible();
+  await expect(page.getByText('On its way to iNaturalist.')).toHaveCount(0);
 });
 
 test('a held name can only be settled where the change is shown', async ({ page, inat }) => {

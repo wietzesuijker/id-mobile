@@ -5,7 +5,7 @@ export type Statement = [sql: string, params?: Value[]];
 export type Connection = {
   all(sql: string, params: Value[]): Promise<unknown[]>;
   exec(sql: string): Promise<void>;
-  /** Runs after each committed write, for platforms that persist by hand. */
+  /** Runs after each committed write, for platforms that persist by hand. Migrations wait for the next write. */
   committed?(): Promise<void>;
 };
 
@@ -76,7 +76,7 @@ const MIGRATIONS = [
   );
   CREATE TABLE setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `,
-  'ALTER TABLE decision ADD COLUMN maybe_sent INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE decision ADD COLUMN cut_off_at INTEGER',
 ];
 
 /** One connection, one operation at a time, so no read ever lands inside another caller's transaction. */
@@ -89,17 +89,15 @@ export async function openDb(connection: Connection): Promise<Db> {
   };
 
   const transact = async <T>(body: () => Promise<T>): Promise<T> => {
-    let result: T;
     await connection.exec('BEGIN IMMEDIATE');
     try {
-      result = await body();
+      const result = await body();
       await connection.exec('COMMIT');
+      return result;
     } catch (e) {
       await connection.exec('ROLLBACK');
       throw e;
     }
-    await connection.committed?.();
-    return result;
   };
 
   await connection.exec('PRAGMA foreign_keys = ON');
@@ -118,8 +116,8 @@ export async function openDb(connection: Connection): Promise<Db> {
     all: <T>(sql: string, params: Value[] = []) =>
       inTurn(() => connection.all(sql, params) as Promise<T[]>),
     write: (...statements) =>
-      inTurn(() =>
-        transact(async () => {
+      inTurn(async () => {
+        const changed = await transact(async () => {
           const run = ([sql, params = []]: Statement) => connection.all(sql, params);
           const [first, ...rest] = statements;
           if (!first) return 0;
@@ -127,7 +125,9 @@ export async function openDb(connection: Connection): Promise<Db> {
           const [row] = (await connection.all('SELECT changes() AS changed', [])) as { changed: number }[];
           for (const statement of rest) await run(statement);
           return row?.changed ?? 0;
-        }),
-      ),
+        });
+        await connection.committed?.();
+        return changed;
+      }),
   };
 }

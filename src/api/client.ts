@@ -63,9 +63,10 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
     return mine;
   };
 
-  async function call(method: 'GET' | 'POST', path: string, body?: unknown): Promise<unknown> {
+  async function call(method: 'GET' | 'POST', path: string, body?: unknown, onRequest?: () => void): Promise<unknown> {
     await takeSlot();
     const jwt = await token?.();
+    onRequest?.();
     return request(BASE + path, {
       method,
       headers: {
@@ -135,9 +136,10 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
       if (!user) throw new ApiError('auth', 'No user for this sign-in');
       return user;
     },
-    async send(observationUuid: string, decision: Decision) {
+    /** `onPost` runs right before the request leaves, after any wait. If it throws, nothing is sent. */
+    async send(observationUuid: string, decision: Decision, onPost?: () => void) {
       if (decision.kind === 'pass') {
-        await call('POST', `/observations/${observationUuid}/review`);
+        await call('POST', `/observations/${observationUuid}/review`, undefined, onPost);
         return;
       }
       await call('POST', '/identifications', {
@@ -148,7 +150,7 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
           ...(decision.disagreement === null ? {} : { disagreement: decision.disagreement }),
           ...(decision.body ? { body: decision.body } : {}),
         },
-      });
+      }, onPost);
     },
   };
 }

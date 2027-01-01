@@ -9,7 +9,7 @@ import { Button, Empty, Row, T } from '../ui/primitives';
 import { Slip, Thumb } from '../ui/Slip';
 import { space } from '../ui/theme';
 import { CLIENT_ID } from '../api/session';
-import { describe, HELD, MAYBE_SENT, plural, STOPPED } from '../ui/words';
+import { describe, HELD, lostAnswer, plural, STOPPED } from '../ui/words';
 
 const STATE = { pending: 'Ready to send', sending: 'Sending', sent: 'Sent' } as const;
 
@@ -30,6 +30,8 @@ export default function Outbox() {
     ? [
         lastSend.sent > 0 ? `${lastSend.sent} sent.` : null,
         lastSend.held > 0 ? `${plural(lastSend.held, 'name')} held back for you to check.` : null,
+        lastSend.unsure > 0
+          ? `${plural(lastSend.unsure, 'name')} may already be sent. Send again in a few minutes to find out.` : null,
         lastSend.stopped ? STOPPED[lastSend.stopped] : null,
       ].filter(Boolean).join(' ')
     : '';
@@ -63,9 +65,10 @@ export default function Outbox() {
 
 function Line({ record: r, photo }: { record: DecisionRecord; photo: string | undefined }) {
   const router = useRouter();
+  const { sending } = useApp();
   const held = r.state === 'held' && r.reason;
   const state = held ? HELD[held].title
-    : r.state === 'pending' && r.maybeSent ? MAYBE_SENT.title : STATE[r.state as keyof typeof STATE];
+    : lostAnswer(r, sending)?.title ?? STATE[r.state as keyof typeof STATE];
   return (
     <Pressable
       accessibilityRole="button" testID={`decision-${r.state}`}

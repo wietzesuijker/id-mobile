@@ -52,6 +52,12 @@ test('a changed answer about the finer name is not dropped when the same name is
   expect(reconcile(identify(vespula, false), snapshot(unsure), unsure, 'me')).toEqual({ action: 'done' });
 });
 
+test('only a name withdrawn after the decision can be the one whose answer was lost', () => {
+  const withdrawn = withIds(identification('me', germanica, { current: false }));
+  expect(reconcile(identify(germanica), seen, withdrawn, 'me', true)).toEqual({ action: 'hold', reason: 'withdrawn' });
+  expect(reconcile(identify(germanica), snapshot(withdrawn), withdrawn, 'me', true)).toEqual({ action: 'send' });
+});
+
 test('a pass is sent whatever changed, and is finished if the record is gone', () => {
   const live = withIds(identification('ann', vulgaris));
   expect(reconcile({ kind: 'pass' }, seen, live, 'me')).toEqual({ action: 'send' });

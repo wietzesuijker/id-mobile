@@ -11,7 +11,7 @@ import { Page } from '../../ui/Page';
 import { Actions, Button, Empty, IconButton, Row, T } from '../../ui/primitives';
 import { Slip } from '../../ui/Slip';
 import { plainName } from '../../ui/TaxonName';
-import { describe, HELD, MAYBE_SENT, REFUSED } from '../../ui/words';
+import { describe, HELD, lostAnswer, REFUSED } from '../../ui/words';
 
 /** A second tap meant for the last observation must not decide the next one unseen. */
 const SETTLE_MS = 400;
@@ -20,7 +20,7 @@ export default function PackScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const focused = useIsFocused();
-  const { last, refused, decide, undo } = useApp();
+  const { last, refused, sending, decide, undo } = useApp();
   const load = useCallback(async (store: Store) => {
     const [[pack], observations, decisions, stored, picked] = await Promise.all([
       store.packs(id), store.observations(id), store.packDecisions(id), store.photoUris(),
@@ -100,7 +100,7 @@ export default function PackScreen() {
   const lastOne = last && data.decided.get(last.uuid);
   const undoRow = refused && [uuid, last?.uuid].includes(refused.uuid) ? (
     <T as="small" tone="warn" accessibilityLiveRegion="polite" testID="refused">{REFUSED[refused.why]}</T>
-  ) : last && lastOne?.state === 'pending' && !lastOne.maybeSent ? (
+  ) : last && lastOne?.state === 'pending' && lastOne.cutOffAt === null ? (
     <View key={last.uuid} accessibilityLiveRegion="polite">
       <Row>
         <T as="small" style={{ flex: 1 }} numberOfLines={2}>Last one: {describe(last.decision)}. Not sent.</T>
@@ -146,7 +146,7 @@ export default function PackScreen() {
             <T as="strong">{describe(mine.decision)}</T>
             <T as="small">
               {held ? HELD[held].title : mine.state === 'sent' ? 'You sent this'
-                : mine.maybeSent ? MAYBE_SENT.title : 'You chose this. Not sent yet'}
+                : lostAnswer(mine, sending)?.title ?? 'You chose this. Not sent yet'}
             </T>
           </Slip>
         ) : null}

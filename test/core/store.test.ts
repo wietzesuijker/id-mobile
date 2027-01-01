@@ -26,10 +26,10 @@ test('a name given in the first version survives the update', async () => {
   const store = createStore(await openDb(connection(sqlite)));
   await store.addPack(pack, [observation(1)]);
   await store.decide(observation(1), identify(germanica));
-  sqlite.exec('ALTER TABLE decision DROP COLUMN maybe_sent; PRAGMA user_version = 1');
+  sqlite.exec('ALTER TABLE decision DROP COLUMN cut_off_at; PRAGMA user_version = 1');
 
   const updated = createStore(await openDb(connection(sqlite)));
-  expect(await updated.pending()).toMatchObject([{ decision: { taxon: { id: 4 } }, maybeSent: false }]);
+  expect(await updated.pending()).toMatchObject([{ decision: { taxon: { id: 4 } }, cutOffAt: null }]);
 });
 
 test('data from a newer version is refused, not damaged', async () => {

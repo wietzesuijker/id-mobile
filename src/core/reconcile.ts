@@ -17,6 +17,7 @@ export const needsDisagreementAnswer = (pick: Taxon, current: Taxon | null) =>
 export const snapshot = (obs: Observation): Seen => ({
   taxonId: obs.taxon?.id ?? null,
   identifications: obs.identifications.filter((i) => i.current).map((i) => i.uuid),
+  withdrawn: obs.identifications.filter((i) => !i.current).map((i) => i.uuid),
   photos: obs.photos.map((p) => p.id),
 });
 
@@ -48,7 +49,8 @@ export function reconcile(
   if (landed) return { action: 'done' };
   if (mine && !seen.identifications.includes(mine.uuid))
     return { action: 'hold', reason: 'own-id-differs' };
-  if (maybeSent && live.identifications.some((i) => !i.current && i.login === me && i.taxon.id === pick.id))
+  if (maybeSent && live.identifications.some((i) =>
+    !i.current && i.login === me && i.taxon.id === pick.id && !seen.withdrawn?.includes(i.uuid)))
     return { action: 'hold', reason: 'withdrawn' };
 
   const livePhotos = new Set(live.photos.map((p) => p.id));

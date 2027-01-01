@@ -9,7 +9,7 @@ import type { Decision, Observation } from '../core/types';
 import type { DecisionRecord, Store } from '../db/store';
 import { photoFiles } from '../platform/photos';
 import { fillPack, removePack } from '../sync/download';
-import { sync, type SyncResult } from '../sync/sync';
+import { sendUnderWay, sync, type SyncResult } from '../sync/sync';
 import type { REFUSED } from './words';
 
 type LastDecision = { uuid: string; decision: Decision; replaced: DecisionRecord | null };
@@ -86,7 +86,7 @@ export function AppProvider({ store, initialLogin, children }: {
   const online = network.isConnected !== false;
   const [login, setLogin] = useState(initialLogin);
   const [filling, setFilling] = useState<ReadonlySet<string>>(new Set());
-  const [sending, setSending] = useState(false);
+  const [sending, setSending] = useState(() => sendUnderWay() !== null);
   const [lastSend, setLastSend] = useState<SyncResult | null>(null);
   const [last, setLast] = useState<LastDecision | null>(null);
   const [refused, setRefused] = useState<AppState['refused']>(null);
@@ -115,11 +115,28 @@ export function AppProvider({ store, initialLogin, children }: {
     );
   }, [store, onWifi, fill]);
 
-  const leave = async () => {
+  const leave = useCallback(async () => {
     await signOut();
     await store.saveSetting('login', '');
     setLogin(null);
-  };
+  }, [store]);
+
+  const follow = useCallback(async (send: Promise<SyncResult>) => {
+    try {
+      const result = await send;
+      setLastSend(result);
+      if (result.stopped === 'auth') await leave();
+    } finally {
+      setSending(false);
+      setRefused(null);
+    }
+  }, [leave]);
+
+  // Android can rebuild the screens in the middle of a send.
+  useEffect(() => {
+    const send = sendUnderWay();
+    if (send) void follow(send);
+  }, [follow]);
 
   const take = async (uuid: string, write: () => Promise<boolean>) => {
     const why = await write().then((done) => (done ? null : 'sending'), () => 'unsaved' as const);
@@ -148,14 +165,7 @@ export function AppProvider({ store, initialLogin, children }: {
     async send() {
       if (!login) return;
       setSending(true);
-      try {
-        const result = await sync(store, api, login);
-        setLastSend(result);
-        if (result.stopped === 'auth') await leave();
-      } finally {
-        setSending(false);
-        setRefused(null);
-      }
+      await follow(sync(store, api, login));
     },
     async decide(observation, decision) {
       let replaced: DecisionRecord | null = null;

@@ -13,7 +13,7 @@ const REPO = 'https://github.com/wietzesuijker/id-mobile';
 const facts = async (store: Store) => ({ bytes: await store.photoBytes(), tally: await store.blindTally() });
 
 export default function SettingsScreen() {
-  const { login, signIn, signOut } = useApp();
+  const { login, sending, signIn, signOut } = useApp();
   const data = useLive(facts);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -44,7 +44,7 @@ export default function SettingsScreen() {
         ) : CLIENT_ID ? (
           <>
             <T tone="quiet">You need an account to send names. Everything else works without one.</T>
-            <Button label="Sign in with iNaturalist" busy={busy} testID="sign-in" onPress={() => void start()} />
+            <Button label="Sign in with iNaturalist" busy={busy || sending} testID="sign-in" onPress={() => void start()} />
           </>
         ) : (
           <T tone="quiet">This build cannot sign in yet, so names stay on this phone. Downloading and naming work.</T>

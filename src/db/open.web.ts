@@ -38,7 +38,7 @@ export async function openAppDb() {
   const SQL = await initSqlJs();
   let saved = await request<Uint8Array | undefined>(idb.transaction('files').objectStore('files').get('db'));
   let sqlite = new SQL.Database(saved);
-  return openDb({
+  const db = await openDb({
     async all(sql, params) {
       const statement = sqlite.prepare(sql);
       try {
@@ -69,4 +69,8 @@ export async function openAppDb() {
       }
     },
   });
+  // A failed save goes back to these bytes, and they must have the layout this version reads.
+  saved = sqlite.export();
+  sqlite.exec('PRAGMA foreign_keys = ON');
+  return db;
 }

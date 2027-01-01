@@ -65,9 +65,10 @@ export default function NewPack() {
         setProblem('Nothing needs a name there right now. Try a wider group or place.');
         return;
       }
-      await store.saveSetting('last-setup', JSON.stringify(setup));
       void fill(id);
       router.back();
+      // The pack is saved. Losing what this form remembers is no reason to call it a failure.
+      await store.saveSetting('last-setup', JSON.stringify(setup)).catch(() => {});
     } catch (e) {
       setProblem(couldNot[e instanceof ApiError ? e.kind : 'unsaved']);
     } finally {
