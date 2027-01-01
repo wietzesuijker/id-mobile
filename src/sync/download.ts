@@ -85,7 +85,7 @@ async function dropGonePhotos(store: Store, api: Api, packId: string): Promise<b
   const changed = records.flatMap((o) => {
     const now = live.get(o.id);
     if (now === 'unreadable') return [];
-    const photos = o.photos.flatMap((p) => (failing.has(p.id) ? (now?.photos.find((n) => n.id === p.id) ?? []) : p));
+    const photos = now?.photos ?? o.photos.filter((p) => !failing.has(p.id));
     return JSON.stringify(photos) === JSON.stringify(o.photos) ? [] : [{ uuid: o.uuid, photos }];
   });
   if (changed.length > 0) await store.replacePhotos(changed);
