@@ -10,10 +10,15 @@ import {
 function fakeServer(observations: Observation[]) {
   const records = new Map(observations.map((o) => [o.uuid, o]));
   const reviewed: string[] = [];
+  const unreadable = new Set<number>();
+  let onRead: (() => void) | null = null;
   let onSend: ((uuid: string, land: () => void) => void) | null = null;
   const api = {
     pack: async () => [...records.values()],
-    observations: async (ids: number[]) => [...records.values()].filter((o) => ids.includes(o.id)),
+    observations: async (ids: number[]) => {
+      onRead?.();
+      return new Map([...records.values()].filter((o) => ids.includes(o.id)).map((o) => [o.id, unreadable.has(o.id) ? 'unreadable' : o]));
+    },
     checklist: async () => [{ taxon: germanica, count: 9 }],
     taxa: async (ids: number[]) => [insects, vespidae, vespula].filter((t) => ids.includes(t.id)),
     send: async (uuid: string, decision: Decision) => {
@@ -27,7 +32,8 @@ function fakeServer(observations: Observation[]) {
     },
   } as unknown as Api;
   return {
-    api, records, reviewed,
+    api, records, reviewed, unreadable,
+    whenRead: (f: typeof onRead) => (onRead = f),
     failWith: (f: typeof onSend) => (onSend = f),
     mine: () => [...records.values()].flatMap((o) => o.identifications).filter((i) => i.login === 'me').length,
   };
@@ -64,7 +70,7 @@ test('an ID that landed before the connection dropped is not posted twice', asyn
 test('a crash mid-send recovers without a duplicate', async () => {
   const { store, server } = await decided(1);
   await server.api.send('obs-1', identify(germanica));
-  await store.markSending('obs-1');
+  await store.claim((await store.decisionFor('obs-1'))!);
   expect(await sync(store, server.api, 'me')).toMatchObject({ sent: 1 });
   expect(server.mine()).toBe(1);
 });
@@ -96,6 +102,45 @@ test('an undo made while syncing is respected', async () => {
   server.failWith((uuid, land) => { land(); if (uuid === 'obs-1') void store.undo('obs-2'); });
   expect(await sync(store, server.api, 'me')).toMatchObject({ sent: 1 });
   expect(server.mine()).toBe(1);
+});
+
+test('a name changed while the record is being checked waits for the next send', async () => {
+  const { store, server, observations } = await decided(1);
+  server.whenRead(() => void store.decide(observations[0]!, identify(vulgaris)));
+  expect(await sync(store, server.api, 'me')).toEqual({ sent: 0, held: 0, stopped: null });
+  expect(server.mine()).toBe(0);
+  server.whenRead(null);
+  await sync(store, server.api, 'me');
+  expect(server.records.get('obs-1')!.identifications.at(-1)).toMatchObject({ login: 'me', taxon: vulgaris });
+});
+
+test('a name cannot be changed or undone once it is on its way', async () => {
+  const { store, server, observations } = await decided(1);
+  let changed: Promise<boolean>[] = [];
+  server.failWith((uuid, land) => {
+    changed = [store.decide(observations[0]!, identify(vulgaris)), store.undo(uuid)];
+    land();
+  });
+  await sync(store, server.api, 'me');
+  expect(await Promise.all(changed)).toEqual([false, false]);
+  expect(await store.decisionFor('obs-1')).toMatchObject({ state: 'sent', decision: { taxon: { id: germanica.id } } });
+});
+
+test('a record that cannot be read is held, and the rest are sent', async () => {
+  const { store, server } = await decided(3);
+  server.unreadable.add(2);
+  expect(await sync(store, server.api, 'me')).toEqual({ sent: 2, held: 1, stopped: null });
+  expect(await store.decisionFor('obs-2')).toMatchObject({ state: 'held', reason: 'unreadable' });
+});
+
+test('a download that fails to get names still finishes its photos first', async () => {
+  const store = await memoryStore();
+  const server = fakeServer([observation(1), observation(2)]);
+  await createPack(store, server.api, { ...pack, size: 20 }, false);
+  const api = { ...server.api, checklist: async () => { throw new ApiError('busy', ''); } };
+  const files = { save: async (p: { id: number }) => ({ uri: `${p.id}`, bytes: 1 }), remove: async () => {} };
+  await expect(fillPack(store, api, files, 'q')).rejects.toMatchObject({ kind: 'busy' });
+  expect(await store.packs()).toMatchObject([{ photosMissing: 0, namesReady: false }]);
 });
 
 test('a download resumes where it stopped, and deleting the pack deletes its files', async () => {

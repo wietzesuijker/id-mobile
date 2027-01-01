@@ -1,9 +1,10 @@
 import type { z } from 'zod';
 import {
-  checklistPage, FIELDS, mePage, observationsPage, placesPage, taxaPage,
+  checklistPage, FIELDS, mePage, observation, observationsPage, placesPage, taxaPage,
 } from './parse';
 import { checklistParams, observationParams, type PackFilter } from '../core/filter';
-import type { Decision } from '../core/types';
+import { AGENT } from '../platform/agent';
+import type { Decision, Observation } from '../core/types';
 
 const BASE = 'https://api.inaturalist.org/v2';
 const TIMEOUT_MS = 20_000;
@@ -26,6 +27,24 @@ export class ApiError extends Error {
 const kindOf = (status: number): ApiErrorKind =>
   status === 401 ? 'auth' : status === 429 || status >= 500 ? 'busy' : 'rejected';
 
+/** One request, with every way it can go wrong turned into an ApiError. */
+export async function request(url: string, init: RequestInit, doFetch: typeof fetch = fetch): Promise<unknown> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
+  try {
+    const res = await doFetch(url, { ...init, headers: { ...AGENT, ...init.headers }, signal: abort.signal });
+    const text = await res.text();
+    if (!res.ok) throw new ApiError(kindOf(res.status), text.slice(0, 300), res.status);
+    return text ? JSON.parse(text) : null;
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    if (e instanceof SyntaxError) throw new ApiError('unreadable', e.message);
+    throw new ApiError('offline', e instanceof Error ? e.message : String(e));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 type Options = {
   fetch?: typeof fetch;
   token?: () => Promise<string | null>;
@@ -45,29 +64,15 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
   async function call(method: 'GET' | 'POST', path: string, body?: unknown): Promise<unknown> {
     await takeSlot();
     const jwt = await token?.();
-    const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
-    try {
-      const res = await doFetch(BASE + path, {
-        method,
-        signal: abort.signal,
-        headers: {
-          Accept: 'application/json',
-          ...(body ? { 'Content-Type': 'application/json' } : {}),
-          ...(jwt ? { Authorization: jwt } : {}),
-        },
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      const text = await res.text();
-      if (!res.ok) throw new ApiError(kindOf(res.status), text.slice(0, 300), res.status);
-      return text ? JSON.parse(text) : null;
-    } catch (e) {
-      if (e instanceof ApiError) throw e;
-      if (e instanceof SyntaxError) throw new ApiError('unreadable', e.message);
-      throw new ApiError('offline', e instanceof Error ? e.message : String(e));
-    } finally {
-      clearTimeout(timer);
-    }
+    return request(BASE + path, {
+      method,
+      headers: {
+        Accept: 'application/json',
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(jwt ? { Authorization: jwt } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    }, doFetch);
   }
 
   async function get<T extends z.ZodType>(
@@ -84,13 +89,17 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
       const page = await get(observationsPage, '/observations', {
         ...observationParams(filter, signedIn), per_page: String(size), fields: FIELDS.observation,
       });
-      return page.results;
+      const read = page.results.flatMap((raw) => observation.safeParse(raw).data ?? []);
+      if (read.length === 0 && page.results.length > 0)
+        throw new ApiError('unreadable', 'None of the observations could be read');
+      return read;
     },
-    async observations(ids: number[]) {
+    /** By id. One that is missing is no longer on iNaturalist. */
+    async observations(ids: number[]): Promise<Map<number, Observation | 'unreadable'>> {
       const page = await get(observationsPage, '/observations', {
         id: ids.join(','), per_page: String(ids.length), fields: FIELDS.observation,
       });
-      return page.results;
+      return new Map(page.results.map((raw) => [raw.id, observation.safeParse(raw).data ?? 'unreadable']));
     },
     async checklist(filter: PackFilter) {
       const page = await get(checklistPage, '/observations/species_counts', {

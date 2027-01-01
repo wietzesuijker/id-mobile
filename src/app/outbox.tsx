@@ -29,7 +29,7 @@ export default function Outbox() {
   const outcome = lastSend && !sending
     ? [
         lastSend.sent > 0 ? `${lastSend.sent} sent.` : null,
-        lastSend.held > 0 ? `${plural(lastSend.held, 'record')} changed while you were away. Nothing was sent for ${lastSend.held === 1 ? 'it' : 'them'}.` : null,
+        lastSend.held > 0 ? `${plural(lastSend.held, 'name')} held back for you to check.` : null,
         lastSend.stopped ? STOPPED[lastSend.stopped] : null,
       ].filter(Boolean).join(' ')
     : '';

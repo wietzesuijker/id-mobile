@@ -19,6 +19,7 @@ test.each([
   ['a rival name', withIds(identification('ann', vulgaris)), { action: 'hold', reason: 'contradicted' }],
   ['my same name already there', withIds(identification('me', germanica)), { action: 'done' }],
   ['my other name added elsewhere', withIds(identification('me', vulgaris)), { action: 'hold', reason: 'own-id-differs' }],
+  ['an expert who says it is not that species', withIds(identification('ann', vespula, { disagreement: true })), { action: 'hold', reason: 'contradicted' }],
   ['a deleted record', null, { action: 'hold', reason: 'gone' }],
   ['a replaced photo', observation(1, { photos: [{ ...before.photos[0]!, id: 99 }] }), { action: 'hold', reason: 'photos-changed' }],
   ['an extra photo', observation(1, { photos: [...before.photos, { ...before.photos[0]!, id: 99 }] }), { action: 'hold', reason: 'photos-changed' }],
@@ -34,6 +35,15 @@ test('a name that became coarser than the record is held, because nobody was ask
 test('replacing an ID of mine that I had seen is sent', () => {
   const start = withIds(identification('me', vulgaris));
   expect(reconcile(identify(germanica), snapshot(start), start, 'me')).toEqual({ action: 'send' });
+});
+
+test('a comment is not dropped when the same name is already there', () => {
+  const live = withIds(identification('me', germanica));
+  const commented = { ...identify(germanica), body: 'Dots on the face' };
+  expect(reconcile(commented, seen, live, 'me')).toEqual({ action: 'hold', reason: 'own-id-differs' });
+  expect(reconcile(commented, snapshot(live), live, 'me')).toEqual({ action: 'send' });
+  const landed = withIds(identification('me', germanica, { body: 'Dots on the face' }));
+  expect(reconcile(commented, seen, landed, 'me')).toEqual({ action: 'done' });
 });
 
 test('a pass is sent whatever changed, and is finished if the record is gone', () => {

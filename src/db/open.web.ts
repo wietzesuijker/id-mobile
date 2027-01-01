@@ -7,10 +7,19 @@ const request = <T>(r: IDBRequest<T>) =>
     r.onerror = () => reject(r.error);
   });
 
+/** Long enough for a reloading page to let go of the lock. */
+const TAB_WAIT_MS = 2_000;
+
 // expo-sqlite needs cross-origin isolation headers that static hosts such as GitHub Pages cannot send.
-// shortcut: the whole file is rewritten after each write and two tabs overwrite each other, fine for a few
-// MB in one tab. Move to OPFS if the web app becomes more than a way to try it.
+// shortcut: the whole file is rewritten after each write, fine for a few MB, and only one tab may have it open.
+// Move to OPFS if the web app becomes more than a way to try it.
 export async function openAppDb() {
+  await new Promise<void>((resolve, reject) => {
+    navigator.locks.request('id-mobile', { signal: AbortSignal.timeout(TAB_WAIT_MS) }, () => {
+      resolve();
+      return new Promise(() => {}); // held until the tab closes
+    }).catch(() => reject(new Error('ID Mobile is open in another tab. Close that one, then reload this page.')));
+  });
   const opening = indexedDB.open('id-mobile', 1);
   opening.onupgradeneeded = () => opening.result.createObjectStore('files');
   const idb = await request(opening);

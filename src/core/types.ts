@@ -66,6 +66,7 @@ export type HoldReason =
   | 'own-id-differs'
   | 'contradicted'
   | 'refined'
-  | 'rejected';
+  | 'rejected'
+  | 'unreadable';
 
 export type DecisionState = 'pending' | 'sending' | 'sent' | 'held';

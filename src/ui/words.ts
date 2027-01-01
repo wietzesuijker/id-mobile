@@ -32,12 +32,12 @@ export const HELD: Record<HoldReason, { title: string; text: string }> = {
     text: 'The observer added, removed or replaced a photo after you downloaded this. Look again before you send.',
   },
   'own-id-differs': {
-    title: 'You named it differently elsewhere',
-    text: 'Your account already has another name on this observation. Sending this one replaces it.',
+    title: 'You have already named it',
+    text: 'Your account has a name on this observation. Sending this one replaces it.',
   },
   contradicted: {
     title: 'Someone named it something else',
-    text: 'Added while you were away, and it does not fit with yours.',
+    text: 'Added while you were away, and it may not fit with yours.',
   },
   refined: {
     title: 'It now has a finer name',
@@ -47,6 +47,16 @@ export const HELD: Record<HoldReason, { title: string; text: string }> = {
     title: 'iNaturalist did not accept it',
     text: 'The name may have been retired, or the observer may not accept names from your account.',
   },
+  unreadable: {
+    title: 'The app cannot read this record',
+    text: 'iNaturalist sent something this version does not understand. Your name is kept here. Try again after an update.',
+  },
+};
+
+/** Why a decision was not taken. */
+export const REFUSED = {
+  sending: 'That one was already on its way to iNaturalist, so nothing changed. You can change it once it is sent.',
+  unsaved: 'That could not be saved. Check that this phone has free space, then try again.',
 };
 
 export const STOPPED: Record<ApiErrorKind, string> = {

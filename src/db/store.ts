@@ -60,11 +60,10 @@ export type Store = ReturnType<typeof createStore>;
 
 export function createStore(db: Db, now: () => number = Date.now) {
   const listeners = new Set<() => void>();
-  let version = 0;
   const write = async (...statements: Statement[]) => {
-    await db.write(...statements);
-    version++;
+    const changed = await db.write(...statements);
     listeners.forEach((l) => l());
+    return changed > 0;
   };
   const saveObservation = (o: Observation): Statement => [
     SAVE_OBSERVATION, [o.uuid, o.id, JSON.stringify(o), now()],
@@ -89,7 +88,6 @@ export function createStore(db: Db, now: () => number = Date.now) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
-    version: () => version,
 
     async packs(): Promise<Pack[]> {
       const rows = await db.all<{
@@ -224,7 +222,7 @@ export function createStore(db: Db, now: () => number = Date.now) {
       return row ? JSON.parse(row.json) : null;
     },
 
-    /** Records or replaces a decision. One already on its way to iNaturalist is left alone. */
+    /** Records or replaces a decision. Like `undo` and `restore`, false means it is already on its way. */
     decide: (observation: Observation, decision: Decision) =>
       write([
         `INSERT INTO decision (observation_uuid, json, seen, state, decided_at) VALUES (?, ?, ?, 'pending', ?)
@@ -235,12 +233,12 @@ export function createStore(db: Db, now: () => number = Date.now) {
       ]),
     undo: (uuid: string) =>
       write([`DELETE FROM decision WHERE observation_uuid = ? AND state IN ('pending', 'held')`, [uuid]]),
-    /** Puts back what a later decision replaced, unless that one is already on its way. */
+    /** Puts back what a later decision replaced. */
     restore: (r: DecisionRecord) =>
       write([
         `UPDATE decision SET json = ?, seen = ?, state = ?, reason = ?, detail = ?, decided_at = ?, sent_at = ?
          WHERE observation_uuid = ? AND state IN ('pending', 'held')`,
-        [JSON.stringify(r.decision), JSON.stringify(r.seen), r.state, r.reason, r.detail, r.decidedAt, r.sentAt,
+        [JSON.stringify(r.decision), JSON.stringify(r.seen), r.state === 'sending' ? 'pending' : r.state, r.reason, r.detail, r.decidedAt, r.sentAt,
           r.observation.uuid],
       ]),
     pending: () => decisions(`d.state = 'pending' ORDER BY d.decided_at`),
@@ -251,8 +249,12 @@ export function createStore(db: Db, now: () => number = Date.now) {
 
     /** A crash can leave decisions mid-send. They go back in line, and reconcile spots any that landed. */
     recover: () => write([`UPDATE decision SET state = 'pending' WHERE state = 'sending'`]),
-    markSending: (uuid: string) =>
-      write([`UPDATE decision SET state = 'sending' WHERE observation_uuid = ?`, [uuid]]),
+    /** Takes a decision out of the identifier's hands. False if they changed or undid it since it was read. */
+    claim: (r: DecisionRecord) =>
+      write([
+        `UPDATE decision SET state = 'sending' WHERE observation_uuid = ? AND state = 'pending' AND decided_at = ?`,
+        [r.observation.uuid, r.decidedAt],
+      ]),
     markPending: (uuid: string) =>
       write([`UPDATE decision SET state = 'pending' WHERE observation_uuid = ?`, [uuid]]),
     markSent: (uuid: string) =>

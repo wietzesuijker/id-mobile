@@ -1,6 +1,6 @@
 import { NetworkStateType, useNetworkState } from 'expo-network';
 import {
-  createContext, use, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore,
+  createContext, use, useCallback, useEffect, useMemo, useRef, useState,
   type ReactNode,
 } from 'react';
 import { createApi, type Api } from '../api/client';
@@ -10,6 +10,7 @@ import type { DecisionRecord, Store } from '../db/store';
 import { photoFiles } from '../platform/photos';
 import { fillPack, removePack } from '../sync/download';
 import { sync, type SyncResult } from '../sync/sync';
+import type { REFUSED } from './words';
 
 type LastDecision = { uuid: string; decision: Decision; replaced: DecisionRecord | null };
 
@@ -27,8 +28,13 @@ export type AppState = {
   lastSend: SyncResult | null;
   send(): Promise<void>;
   last: LastDecision | null;
-  decide(observation: Observation, decision: Decision): Promise<void>;
+  /** The latest decision or undo, if it was not taken. */
+  refused: { uuid: string; why: keyof typeof REFUSED } | null;
+  /** False when it was not taken, with the reason in `refused`. */
+  decide(observation: Observation, decision: Decision): Promise<boolean>;
   undo(): Promise<void>;
+  /** Takes back any decision that is not sent. */
+  drop(uuid: string): Promise<boolean>;
 };
 
 const Context = createContext<AppState | null>(null);
@@ -39,18 +45,35 @@ export const useApp = () => {
   return app;
 };
 
-/** Runs a store query, and again after every write. Pass a memoised query. */
+/**
+ * Runs a store query, and again after writes. Pass a memoised query.
+ * Writes that land during a run share the next one, so a download full of them cannot hold results back.
+ */
 export function useLive<T>(query: (store: Store) => Promise<T>): T | undefined {
   const { store } = useApp();
-  const version = useSyncExternalStore(store.subscribe, store.version, store.version);
   const [value, setValue] = useState<T>();
   useEffect(() => {
     let current = true;
-    void query(store).then((v) => current && setValue(v));
+    let running = false;
+    let stale = false;
+    const run = async () => {
+      stale = true;
+      if (running) return;
+      running = true;
+      while (stale && current) {
+        stale = false;
+        const next = await query(store);
+        if (current) setValue(next);
+      }
+      running = false;
+    };
+    void run();
+    const stop = store.subscribe(() => void run());
     return () => {
       current = false;
+      stop();
     };
-  }, [store, query, version]);
+  }, [store, query]);
   return value;
 }
 
@@ -59,12 +82,14 @@ export function AppProvider({ store, initialLogin, children }: {
 }) {
   const api = useMemo(() => createApi({ token: apiToken }), []);
   const network = useNetworkState();
-  const online = network.isInternetReachable !== false && network.isConnected !== false;
+  // Android calls the internet unreachable when its own check is blocked, which says nothing about iNaturalist.
+  const online = network.isConnected !== false;
   const [login, setLogin] = useState(initialLogin);
   const [filling, setFilling] = useState<ReadonlySet<string>>(new Set());
   const [sending, setSending] = useState(false);
   const [lastSend, setLastSend] = useState<SyncResult | null>(null);
   const [last, setLast] = useState<LastDecision | null>(null);
+  const [refused, setRefused] = useState<AppState['refused']>(null);
   const active = useRef(new Set<string>());
   const sendLock = useRef(false);
 
@@ -82,7 +107,7 @@ export function AppProvider({ store, initialLogin, children }: {
     }
   }, [store, api]);
 
-  const onWifi = online && network.type !== NetworkStateType.CELLULAR;
+  const onWifi = online && network.type !== undefined && network.type !== NetworkStateType.CELLULAR;
   useEffect(() => {
     if (!onWifi) return;
     void store.packs().then((packs) =>
@@ -96,13 +121,27 @@ export function AppProvider({ store, initialLogin, children }: {
     setLogin(null);
   };
 
+  const take = async (uuid: string, write: () => Promise<boolean>) => {
+    const why = await write().then((done) => (done ? null : 'sending'), () => 'unsaved' as const);
+    setRefused(why && { uuid, why });
+    return why === null;
+  };
+
   const value: AppState = {
-    store, api, online, login, filling, fill, sending, lastSend, last,
+    store, api, online, login, filling, fill, sending, lastSend, last, refused,
     async signIn() {
       if (!(await signIn())) return;
-      const me = await api.me();
-      await store.saveSetting('login', me.login);
-      setLogin(me.login);
+      // Until iNaturalist says who this is, nothing may be sent under the previous name.
+      await store.saveSetting('login', '');
+      setLogin(null);
+      try {
+        const me = await api.me();
+        await store.saveSetting('login', me.login);
+        setLogin(me.login);
+      } catch (e) {
+        await leave();
+        throw e;
+      }
     },
     signOut: leave,
     remove: (packId) => removePack(store, photoFiles, packId),
@@ -114,7 +153,6 @@ export function AppProvider({ store, initialLogin, children }: {
         const result = await sync(store, api, login);
         setLastSend(result);
         if (result.stopped === 'auth') await leave();
-        setLast(null);
       } finally {
         sendLock.current = false;
         setSending(false);
@@ -122,13 +160,19 @@ export function AppProvider({ store, initialLogin, children }: {
     },
     async decide(observation, decision) {
       const replaced = await store.decisionFor(observation.uuid);
-      await store.decide(observation, decision);
-      setLast({ uuid: observation.uuid, decision, replaced });
+      const taken = await take(observation.uuid, () => store.decide(observation, decision));
+      if (taken) setLast({ uuid: observation.uuid, decision, replaced });
+      return taken;
     },
     async undo() {
-      if (last?.replaced) await store.restore(last.replaced);
-      else if (last) await store.undo(last.uuid);
-      setLast(null);
+      if (!last) return;
+      const { uuid, replaced } = last;
+      if (await take(uuid, () => (replaced ? store.restore(replaced) : store.undo(uuid)))) setLast(null);
+    },
+    async drop(uuid) {
+      const taken = await take(uuid, () => store.undo(uuid));
+      if (taken && last?.uuid === uuid) setLast(null);
+      return taken;
     },
   };
   return <Context value={value}>{children}</Context>;

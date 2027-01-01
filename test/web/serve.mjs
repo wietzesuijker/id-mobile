@@ -10,7 +10,9 @@ const TYPES = {
 };
 
 createServer((request, response) => {
-  const path = normalize(decodeURIComponent(new URL(request.url, 'http://x').pathname)).replace(/^\/id-mobile/, '');
+  const asked = normalize(decodeURIComponent(new URL(request.url, 'http://x').pathname));
+  if (!asked.startsWith('/id-mobile/')) return void response.writeHead(404).end();
+  const path = asked.slice('/id-mobile'.length);
   const wanted = join(ROOT, path);
   const file = existsSync(wanted) && statSync(wanted).isFile() ? wanted : join(ROOT, 'index.html');
   response.setHeader('Content-Type', TYPES[extname(file)] ?? 'application/octet-stream');

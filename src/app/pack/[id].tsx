@@ -12,7 +12,7 @@ import { Page } from '../../ui/Page';
 import { Actions, Button, Empty, IconButton, Row, T } from '../../ui/primitives';
 import { Slip } from '../../ui/Slip';
 import { plainName } from '../../ui/TaxonName';
-import { describe } from '../../ui/words';
+import { describe, REFUSED } from '../../ui/words';
 
 /** A second tap meant for the last observation must not decide the next one unseen. */
 const SETTLE_MS = 400;
@@ -21,7 +21,7 @@ export default function PackScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const focused = useIsFocused();
-  const { last, decide, undo } = useApp();
+  const { last, refused, decide, undo } = useApp();
   const load = useCallback(async (store: Store) => {
     const [packs, observations, decisions, stored, picked] = await Promise.all([
       store.packs(), store.observations(id), store.decisions(), store.photoUris(),
@@ -65,18 +65,18 @@ export default function PackScreen() {
     const timer = setTimeout(() => { settling.current = false; }, SETTLE_MS);
     return () => clearTimeout(timer);
   }, [uuid]);
-  const act = (decision: Decision) => {
+  const act = async (decision: Decision) => {
     if (!shown || settling.current) return;
     settling.current = true;
     if (Platform.OS !== 'web') void Haptics.selectionAsync();
-    void decide(shown, decision);
+    if (!(await decide(shown, decision))) settling.current = false;
   };
   const name = () => shown && router.push({ pathname: '/name/[uuid]', params: { uuid: shown.uuid, pack: id } });
 
   const hidden = data?.pack?.blind === true && !data.picked.has(uuid) && !data.decided.has(uuid);
   const canAgree = !hidden && shown?.taxon != null;
-  const agree = () => shown?.taxon && act({ kind: 'identify', taxon: shown.taxon, disagreement: null, body: null });
-  const pass = () => act({ kind: 'pass' });
+  const agree = () => shown?.taxon && void act({ kind: 'identify', taxon: shown.taxon, disagreement: null, body: null });
+  const pass = () => void act({ kind: 'pass' });
 
   useEffect(() => {
     if (Platform.OS !== 'web' || !focused) return;
@@ -84,7 +84,7 @@ export default function PackScreen() {
       a: () => canAgree && agree(), i: name, r: pass, ArrowLeft: () => go(-1), ArrowRight: () => go(1),
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.target instanceof HTMLInputElement) return;
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target instanceof HTMLInputElement) return;
       const run = keys[e.key];
       if (run) { e.preventDefault(); run(); }
     };
@@ -96,7 +96,9 @@ export default function PackScreen() {
   if (!data.pack)
     return <Page><Empty title="This pack is gone">It was deleted from this phone.</Empty></Page>;
 
-  const undoRow = last ? (
+  const undoRow = refused && [uuid, last?.uuid].includes(refused.uuid) ? (
+    <T as="small" tone="warn" accessibilityLiveRegion="polite" testID="refused">{REFUSED[refused.why]}</T>
+  ) : last && data.decided.get(last.uuid)?.state === 'pending' ? (
     <Animated.View key={last.uuid} entering={FadeInUp.duration(200)} accessibilityLiveRegion="polite">
       <Row>
         <T as="small" style={{ flex: 1 }} numberOfLines={2}>Last one: {describe(last.decision)}. Not sent.</T>

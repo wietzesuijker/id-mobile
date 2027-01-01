@@ -1,0 +1,56 @@
+import { createApi } from '../../src/api/client';
+import { germanica, identify } from './helpers';
+
+const answering = (status: number, body: unknown = null) => {
+  const fetch = jest.fn(async () => new Response(body === null ? null : JSON.stringify(body), { status }));
+  return { fetch, api: createApi({ fetch, gapMs: 0, token: async () => 'jwt' }) };
+};
+
+test.each([
+  [401, 'auth'],
+  [403, 'rejected'],
+  [404, 'rejected'],
+  [422, 'rejected'],
+  [429, 'busy'],
+  [503, 'busy'],
+])('status %i is %s', async (status, kind) => {
+  await expect(answering(status).api.me()).rejects.toMatchObject({ kind, status });
+});
+
+test('a lost connection is offline, and a page that is not iNaturalist is unreadable', async () => {
+  const lost = createApi({ gapMs: 0, fetch: async () => { throw new TypeError('Network request failed'); } });
+  await expect(lost.observations([1])).rejects.toMatchObject({ kind: 'offline' });
+  const portal = createApi({ gapMs: 0, fetch: async () => new Response('<html>Sign in to this wifi</html>') });
+  await expect(portal.observations([1])).rejects.toMatchObject({ kind: 'unreadable' });
+});
+
+const raw = (id: number, over = {}) => ({
+  id, uuid: `00000000-0000-4000-8000-00000000000${id}`, quality_grade: 'needs_id', user: { login: 'ann' }, ...over,
+});
+
+test('one observation that cannot be read does not hide the others', async () => {
+  // The uuid becomes part of an address, so one that is not a uuid is never used.
+  const { api } = answering(200, { total_results: 2, results: [raw(1), raw(2, { uuid: '../users/me' })] });
+  const found = await api.observations([1, 2, 3]);
+  expect(found.get(1)).toMatchObject({ id: 1, observer: 'ann' });
+  expect(found.get(2)).toBe('unreadable');
+  expect(found.has(3)).toBe(false);
+});
+
+test('an identification whose name was deleted is left out', async () => {
+  const gone = { uuid: 'x', current: true, created_at: '', user: { login: 'bo' }, taxon: null };
+  const { api } = answering(200, { total_results: 1, results: [raw(1, { identifications: [gone] })] });
+  expect((await api.observations([1])).get(1)).toMatchObject({ identifications: [] });
+});
+
+test('the disagreement answer is sent only when it was asked', async () => {
+  const { api, fetch } = answering(200, {});
+  const sent = async (disagreement: boolean | null) => {
+    await api.send('obs-1', identify(germanica, disagreement));
+    const [, init] = fetch.mock.lastCall as unknown as [string, RequestInit];
+    return JSON.parse(String(init.body)).identification;
+  };
+  expect(await sent(null)).toEqual({ observation_id: 'obs-1', taxon_id: 4 });
+  expect(await sent(false)).toMatchObject({ disagreement: false });
+  expect(await sent(true)).toMatchObject({ disagreement: true });
+});

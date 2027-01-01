@@ -38,6 +38,10 @@ export class INaturalist {
   reviewed: string[] = [];
   /** Answers every write with this status instead of accepting it. */
   refuse: number | null = null;
+  /** Answers requests for an API token with this status. */
+  refuseToken: number | null = null;
+  /** Runs before an identification is accepted. */
+  beforeAccept: () => Promise<unknown> = async () => {};
 
   async attach(context: BrowserContext) {
     await context.route('https://api.inaturalist.org/**', (route) => this.api(route));
@@ -55,15 +59,16 @@ export class INaturalist {
     const url = new URL(route.request().url());
     if (url.pathname === '/oauth/authorize') {
       const back = new URL(url.searchParams.get('redirect_uri')!);
+      if (back.href !== 'http://localhost:4174/id-mobile/oauth') return route.fulfill({ status: 400, body: 'Unknown redirect URI' });
       back.searchParams.set('code', 'a-code');
       back.searchParams.set('state', url.searchParams.get('state')!);
       return route.fulfill({ status: 302, headers: { Location: back.href } });
     }
     if (url.pathname === '/oauth/token') return json(route, { access_token: 'access', token_type: 'Bearer' });
-    return json(route, { api_token: 'jwt' });
+    return this.refuseToken ? json(route, {}, this.refuseToken) : json(route, { api_token: 'jwt' });
   }
 
-  private api(route: Route) {
+  private async api(route: Route) {
     const request = route.request();
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     const url = new URL(request.url());
@@ -73,7 +78,10 @@ export class INaturalist {
       if (this.refuse) return json(route, { error: 'refused' }, this.refuse);
       const review = /^\/observations\/([\w-]+)\/review$/.exec(path)?.[1];
       if (review) this.reviewed.push(review);
-      else this.identified.push(request.postDataJSON().identification);
+      else {
+        await this.beforeAccept();
+        this.identified.push(request.postDataJSON().identification);
+      }
       return json(route, { results: [] });
     }
     const ids = url.searchParams.get('id')?.split(',').map(Number);

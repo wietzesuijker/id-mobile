@@ -11,8 +11,8 @@ export type Connection = {
 
 export type Db = {
   all<T>(sql: string, params?: Value[]): Promise<T[]>;
-  /** Applies every statement or none. */
-  write(...statements: Statement[]): Promise<void>;
+  /** Applies every statement or none. Returns how many rows the first one changed. */
+  write(...statements: Statement[]): Promise<number>;
 };
 
 const MIGRATIONS = [
@@ -87,16 +87,18 @@ export async function openDb(connection: Connection): Promise<Db> {
     return mine;
   };
 
-  const transact = async (body: () => Promise<void>) => {
+  const transact = async <T>(body: () => Promise<T>): Promise<T> => {
+    let result: T;
     await connection.exec('BEGIN IMMEDIATE');
     try {
-      await body();
+      result = await body();
       await connection.exec('COMMIT');
     } catch (e) {
       await connection.exec('ROLLBACK');
       throw e;
     }
     await connection.committed?.();
+    return result;
   };
 
   await connection.exec('PRAGMA foreign_keys = ON');
@@ -117,7 +119,13 @@ export async function openDb(connection: Connection): Promise<Db> {
     write: (...statements) =>
       inTurn(() =>
         transact(async () => {
-          for (const [sql, params = []] of statements) await connection.all(sql, params);
+          const run = ([sql, params = []]: Statement) => connection.all(sql, params);
+          const [first, ...rest] = statements;
+          if (!first) return 0;
+          await run(first);
+          const [row] = (await connection.all('SELECT changes() AS changed', [])) as { changed: number }[];
+          for (const statement of rest) await run(statement);
+          return row?.changed ?? 0;
         }),
       ),
   };

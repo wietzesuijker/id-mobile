@@ -69,7 +69,7 @@ test('a decision can be changed and undone until it is being sent', async () => 
   await store.decide(o, identify(vulgaris));
   expect((await store.pending()).map((d) => d.decision)).toEqual([identify(vulgaris)]);
 
-  await store.markSending(o.uuid);
+  await store.claim((await store.decisionFor(o.uuid))!);
   await store.decide(o, identify(germanica));
   await store.undo(o.uuid);
   expect(await store.decisionFor(o.uuid)).toMatchObject({ state: 'sending', decision: identify(vulgaris) });

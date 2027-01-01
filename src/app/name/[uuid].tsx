@@ -53,7 +53,8 @@ export default function NameScreen() {
 
   if (!data?.observation) return null;
   const { observation, stored, blind, preset } = data;
-  const body = typed ?? data.comment;
+  // Coming from a held decision, only the comment shown with it is sent, never a draft from somewhere else.
+  const body = step === null && preset ? (preset.body ?? '') : (typed ?? data.comment);
   const setBody = (text: string) => {
     drafts.set(uuid, text);
     setTyped(text);
@@ -63,10 +64,10 @@ export default function NameScreen() {
   const save = async (taxon: Taxon, disagreement: boolean | null) => {
     if (chosen.current) return;
     chosen.current = true;
-    await decide(observation, {
+    const taken = await decide(observation, {
       kind: 'identify', taxon, disagreement, body: body.trim() || null,
     });
-    drafts.delete(uuid);
+    if (taken) drafts.delete(uuid);
     router.back();
   };
   const settle = (taxon: Taxon) =>

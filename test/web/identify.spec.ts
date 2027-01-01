@@ -55,7 +55,7 @@ test('asks before sending a name the record has moved against', async ({ page, i
 
   await page.goto('./outbox');
   await page.getByTestId('send').click();
-  await expect(page.getByTestId('outcome')).toContainText('2 records changed while you were away');
+  await expect(page.getByTestId('outcome')).toContainText('2 names held back for you to check.');
   expect(inat.identified).toEqual([]);
 
   await page.getByTestId('decision-held').filter({ hasText: 'Someone named it something else' }).click();
@@ -191,4 +191,93 @@ test('does not download everything when a typed group was never chosen', async (
   await page.getByText(hoverfly.preferred_common_name).click();
   await page.getByTestId('download').click();
   await expect(page.getByTestId(`pack-${hoverfly.preferred_common_name}`)).toBeVisible();
+});
+
+test('a comment left unfinished is not sent with a later answer', async ({ page, inat }) => {
+  await signIn(page);
+  await downloadPack(page);
+  await openPack(page);
+  await nameIt(page, 'vespula');
+  await page.getByTestId('unsure').click();
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await page.getByLabel('Previous observation').click();
+  await page.getByTestId('name-it').click();
+  await page.getByTestId('add-comment').click();
+  await page.getByTestId('comment').fill('unfinished thought');
+  await page.goBack();
+
+  inat.observations[0]!.taxon = common;
+  await page.goBack();
+  await page.getByTestId('outbox').click();
+  await page.getByTestId('send').click();
+  await page.getByTestId('decision-held').click();
+  await page.getByTestId('confirm').click();
+  await page.getByTestId('unsure').click();
+  await expect(page.getByText('unfinished thought')).toBeHidden();
+  await page.goBack();
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('outcome')).toHaveText('1 sent.');
+  expect(inat.identified).toEqual([{ observation_id: inat.observations[0]!.uuid, taxon_id: ground.id, disagreement: false }]);
+});
+
+test('a change made while the name is on its way is refused out loud, and the pack stays put', async ({ page, inat }) => {
+  await signIn(page);
+  await downloadPack(page);
+  await openPack(page);
+  await decide(page, 'agree');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  let accept = () => {};
+  inat.beforeAccept = () => new Promise<void>((resolve) => (accept = resolve));
+  await page.goBack();
+  await page.getByTestId('outbox').click();
+  const posted = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/identifications'));
+  await page.getByTestId('send').click();
+  await posted;
+  await page.goBack();
+  await page.getByTestId('pack-Everything').click();
+  await page.getByLabel('Previous observation').click();
+  await expect(page.getByText('1 of 4', { exact: true })).toBeVisible();
+  await nameIt(page, 'vulgaris');
+  await expect(page.getByTestId('refused')).toContainText('already on its way');
+  await expect(page.getByText('1 of 4', { exact: true })).toBeVisible();
+  accept();
+  await expect(page.getByText('You sent this')).toBeVisible();
+  await expect(page.getByText('1 of 4', { exact: true })).toBeVisible();
+  expect(inat.identified.map((i) => i.taxon_id)).toEqual([german.id]);
+});
+
+test('a busy server does not sign anyone out', async ({ page, inat }) => {
+  await signIn(page);
+  await downloadPack(page);
+  await openPack(page);
+  await decide(page, 'agree');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  inat.refuseToken = 429;
+  await page.goto('./outbox');
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('outcome')).toContainText('iNaturalist is busy');
+  await expect(page.getByTestId('send')).toHaveText('Send 1 as me');
+});
+
+test('a second tab is refused instead of overwriting the first', async ({ page, context }) => {
+  await downloadPack(page);
+  const second = await context.newPage();
+  await second.goto('./');
+  await expect(second.getByText('ID Mobile is open in another tab.')).toBeVisible();
+  await page.close();
+  await second.reload();
+  await expect(second.getByTestId('pack-Everything')).toBeVisible();
+});
+
+test('holding a key down decides one observation', async ({ page }) => {
+  await downloadPack(page);
+  await openPack(page);
+  await page.waitForTimeout(500);
+  await page.keyboard.down('a');
+  for (let i = 0; i < 4; i++) {
+    await page.waitForTimeout(500);
+    await page.keyboard.down('a');
+  }
+  await page.keyboard.up('a');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
 });

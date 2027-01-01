@@ -32,7 +32,7 @@ const photo = z
     }),
   );
 
-const observation = z
+export const observation = z
   .object({
     id: z.number(),
     uuid: z.guid(),
@@ -55,7 +55,7 @@ const observation = z
           created_at: z.string(),
           body: z.string().nullish(),
           user: z.object({ login: z.string() }),
-          taxon,
+          taxon: taxon.nullish(),
         }),
       )
       .nullish(),
@@ -76,7 +76,7 @@ const observation = z
       grade: o.quality_grade,
       taxon: (optedOut ? (o.community_taxon ?? o.taxon) : o.taxon) ?? null,
       photos: o.photos ?? [],
-      identifications: (o.identifications ?? []).map((i) => ({
+      identifications: (o.identifications ?? []).flatMap((i) => i.taxon ? [{
         uuid: i.uuid,
         login: i.user.login,
         taxon: i.taxon,
@@ -84,14 +84,15 @@ const observation = z
         disagreement: i.disagreement ?? false,
         createdAt: i.created_at,
         body: i.body || null,
-      })),
+      }] : []),
     };
   });
 
 const results = <T extends z.ZodType>(item: T) =>
   z.object({ total_results: z.number(), results: z.array(item) });
 
-export const observationsPage = results(observation);
+/** Records are read one by one, so that one this version cannot read does not hide the rest. */
+export const observationsPage = results(z.looseObject({ id: z.number() }));
 export const taxaPage = results(taxon);
 export const checklistPage = results(z.object({ count: z.number(), taxon }));
 export const placesPage = results(

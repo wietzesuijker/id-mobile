@@ -40,7 +40,9 @@ export function reconcile(
   const current = live.identifications.filter((i) => i.current);
 
   const mine = current.find((i) => i.login === me);
-  if (mine?.taxon.id === pick.id) return { action: 'done' };
+  const said = (body: string | null | undefined) => body?.trim() ?? '';
+  if (mine?.taxon.id === pick.id && (!decision.body || said(decision.body) === said(mine.body)))
+    return { action: 'done' };
   if (mine && !seen.identifications.includes(mine.uuid))
     return { action: 'hold', reason: 'own-id-differs' };
 
@@ -49,7 +51,8 @@ export function reconcile(
     return { action: 'hold', reason: 'photos-changed' };
 
   const unseen = current.filter((i) => i.login !== me && !seen.identifications.includes(i.uuid));
-  if (unseen.some((i) => !sameLineage(pick, i.taxon)))
+  // A broader name given as a disagreement says the finer one is wrong.
+  if (unseen.some((i) => !sameLineage(pick, i.taxon) || (i.disagreement && isAncestor(i.taxon, pick))))
     return { action: 'hold', reason: 'contradicted' };
 
   // The record was refined past the pick while offline, so "is the finer name wrong?" was never asked.

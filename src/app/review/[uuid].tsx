@@ -7,13 +7,13 @@ import { Given, ObservationView } from '../../ui/ObservationView';
 import { Page } from '../../ui/Page';
 import { Actions, Button, Empty, T } from '../../ui/primitives';
 import { Slip } from '../../ui/Slip';
-import { describe, HELD } from '../../ui/words';
+import { describe, HELD, REFUSED } from '../../ui/words';
 
 /** One decision beside the record as it stands now. */
 export default function Review() {
   const { uuid } = useLocalSearchParams<{ uuid: string }>();
   const router = useRouter();
-  const { store, decide } = useApp();
+  const { decide, drop, refused } = useApp();
   const load = useCallback(async (s: Store) => {
     const [record, stored] = await Promise.all([s.decisionFor(uuid), s.photoUris()]);
     return { record, stored };
@@ -29,14 +29,12 @@ export default function Review() {
   const unseen = reason ? observation.identifications.filter((i) => i.current && !seen.identifications.includes(i.uuid)).reverse() : [];
   const change = (pick?: string) =>
     router.push({ pathname: '/name/[uuid]', params: { uuid, ...(pick ? { pick } : {}) } });
-  const drop = async () => {
-    await store.undo(uuid);
-    router.back();
+  const takeBack = async () => {
+    if (await drop(uuid)) router.back();
   };
   const confirm = async () => {
     if (decision.kind === 'identify' && needsDisagreementAnswer(decision.taxon, observation.taxon)) return change('mine');
-    await decide(observation, decision);
-    router.back();
+    if (await decide(observation, decision)) router.back();
   };
 
   return (
@@ -53,12 +51,13 @@ export default function Review() {
         </Slip>
       }
     >
+      {refused?.uuid === uuid ? <T as="small" tone="warn" accessibilityLiveRegion="polite">{REFUSED[refused.why]}</T> : null}
       {state === 'held' && reason !== 'gone' ? (
         <Button kind="tonal" label={decision.kind === 'pass' ? 'Try again' : `Still ${name}`} testID="confirm" onPress={() => void confirm()} />
       ) : null}
       {state === 'sending' ? <T tone="quiet">On its way to iNaturalist.</T> : (
         <Actions>
-          {state !== 'sent' ? <Button kind="plain" label="Take it back" testID="drop" onPress={() => void drop()} /> : null}
+          {state !== 'sent' ? <Button kind="plain" label="Take it back" testID="drop" onPress={() => void takeBack()} /> : null}
           {reason !== 'gone' ? <Button kind="tonal" grow label="Change the name" testID="change" onPress={() => change()} /> : null}
         </Actions>
       )}

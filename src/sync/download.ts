@@ -53,7 +53,9 @@ export async function fillPack(
     await Promise.all(Array.from({ length: PARALLEL_PHOTOS }, worker));
   };
 
-  await Promise.all([names(), photos()]);
+  // Both run to the end even if one fails, so nothing is still writing once the pack is released.
+  const [named] = await Promise.allSettled([names(), photos()]);
+  if (named.status === 'rejected') throw named.reason;
   return failed;
 }
 
