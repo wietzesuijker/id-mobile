@@ -10,7 +10,7 @@ mkdir -p "$out"
 device=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
 xcrun simctl boot "$device"
 xcrun simctl bootstatus "$device" -b
-trap 'xcrun simctl io "$device" screenshot "$out/last.png"' EXIT
+trap 'xcrun simctl io "$device" screenshot "$out/last.png" || true' EXIT
 xcrun simctl install "$device" build/Build/Products/Release-iphonesimulator/*.app
 for flow in 1-download 2-identify 3-restart; do
   maestro --device "$device" test --no-ansi --test-output-dir "$out/$flow" "test/phone/$flow.yaml"

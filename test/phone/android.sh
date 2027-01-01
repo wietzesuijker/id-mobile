@@ -6,12 +6,16 @@ app=io.github.wietzesuijker.idmobile
 out=phone-results
 export MAESTRO_CLI_NO_ANALYTICS=1
 mkdir -p "$out"
-trap 'adb logcat -d > "$out/logcat.txt"; adb exec-out screencap -p > "$out/last.png"' EXIT
+log=
+trap 'kill $log 2> /dev/null || true; adb exec-out screencap -p > "$out/last.png" || true' EXIT
 flow() { maestro test --no-ansi --test-output-dir "$out/$1" "test/phone/$1.yaml"; }
 
 # The launcher can freeze on a slow emulator, and its dialog would cover the app.
 adb shell settings put global hide_error_dialogs 1
 adb install -r android/app/build/outputs/apk/release/app-release.apk
+# Written as it comes, because the test tool clears the phone's log before every flow.
+adb logcat -T 1 > "$out/logcat.txt" &
+log=$!
 flow 1-download
 
 adb shell cmd connectivity airplane-mode enable
@@ -36,3 +40,10 @@ echo "Median cold start $start ms (at most 3000), memory $memory MB (at most 250
 adb shell settings put system font_scale 2.0
 adb shell cmd uimode night yes
 flow 4-large-text
+
+# With error dialogs off, a crash can pass unseen.
+kill -0 $log || { echo "The phone's log stopped early"; exit 1; }
+if grep -E "Process: $app,|ANR in $app|>>> $app <<<" "$out/logcat.txt"; then
+  echo "The app crashed or froze"
+  exit 1
+fi
