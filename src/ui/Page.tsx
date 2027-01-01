@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { space } from './theme';
 
@@ -11,6 +11,7 @@ export function Page({ children, bar }: { children: ReactNode; bar?: ReactNode }
     <View style={styles.fill}>
       <ScrollView
         style={styles.fill} keyboardShouldPersistTaps="handled"
+        tabIndex={Platform.OS === 'web' ? 0 : undefined}
         contentContainerStyle={[styles.column, { paddingBottom: bar ? space.l : bottom }]}
       >
         {children}

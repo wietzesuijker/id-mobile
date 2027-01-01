@@ -65,7 +65,7 @@ function Record({ observation: o }: { observation: Observation }) {
     <View style={styles.record}>
       <Pressable
         accessible accessibilityRole={expandable ? 'button' : 'text'}
-        accessibilityState={expandable ? { expanded: open } : undefined}
+        aria-expanded={expandable ? open : undefined}
         accessibilityLabel={`On record: ${o.taxon ? plainName(o.taxon) : 'no name yet'}. ${by}`}
         accessibilityHint={expandable ? (open ? 'Hides who named it' : 'Shows who named it') : undefined}
         disabled={!expandable} onPress={() => setOpen(!open)} testID="record"

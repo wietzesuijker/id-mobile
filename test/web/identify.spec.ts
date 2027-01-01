@@ -1,0 +1,140 @@
+import { expect } from '@playwright/test';
+import { common, downloadPack, german, ground, hoverfly, named, nameIt, openPack, signIn, test } from './inaturalist';
+
+test('names a whole pack with no connection, then sends it', async ({ page, context, inat }) => {
+  await signIn(page);
+  await downloadPack(page);
+  await openPack(page);
+  await context.setOffline(true);
+
+  await page.getByTestId('agree').click();
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await nameIt(page, 'drone');
+  await expect(page.getByText('3 of 4', { exact: true })).toBeVisible();
+  await nameIt(page, 'germanica');
+  await expect(page.getByText('4 of 4', { exact: true })).toBeVisible();
+  await page.getByTestId('pass').click();
+  await expect(page.getByText('All 4 done')).toBeVisible();
+  await page.getByTestId('to-outbox').click();
+  await expect(page.getByTestId('decision-pending')).toHaveCount(4);
+  await expect(page.getByTestId('send')).toHaveText('4 waiting for a connection');
+  expect(inat.identified).toEqual([]);
+
+  await context.setOffline(false);
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('outcome')).toHaveText('4 sent.');
+  expect(inat.identified.map((i) => i.taxon_id).sort()).toEqual([german.id, hoverfly.id, german.id].sort());
+  expect(inat.reviewed).toEqual([inat.observations[3]!.uuid]);
+});
+
+test('opens and shows photos with no connection after a reload', async ({ page, context }) => {
+  await downloadPack(page);
+  await page.waitForFunction(async () => {
+    const shell = await caches.open('shell');
+    return navigator.serviceWorker.controller && (await shell.keys()).some((r) => r.url.includes('/_expo/static/'));
+  });
+  await context.setOffline(true);
+  await page.reload();
+  await openPack(page);
+  const loaded = () => page.locator('img').evaluateAll((all) => all.some((i) => (i as HTMLImageElement).naturalWidth === 800));
+  await expect.poll(loaded).toBe(true);
+});
+
+test('asks before sending a name the record has moved against', async ({ page, inat }) => {
+  await signIn(page);
+  await downloadPack(page);
+  await openPack(page);
+  await page.getByTestId('agree').click();
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await page.getByTestId('agree').click();
+  await expect(page.getByText('3 of 4', { exact: true })).toBeVisible();
+
+  const [changed, gone] = inat.observations;
+  changed!.identifications.push(named('expert', hoverfly, 50, 'Look at the eyes'));
+  inat.observations = inat.observations.filter((o) => o !== gone);
+
+  await page.goto('./outbox');
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('outcome')).toContainText('2 records changed while you were away');
+  expect(inat.identified).toEqual([]);
+
+  await page.getByTestId('decision-held').filter({ hasText: 'Someone named it something else' }).click();
+  await expect(page.getByTestId('held-reason')).toHaveText('Someone named it something else');
+  await page.getByTestId('confirm').click();
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('outcome')).toHaveText('1 sent.');
+  expect(inat.identified).toEqual([{ observation_id: changed!.uuid, taxon_id: german.id }]);
+
+  await page.getByTestId('decision-held').click();
+  await expect(page.getByTestId('held-reason')).toHaveText('No longer on iNaturalist');
+  await expect(page.getByTestId('confirm')).toBeHidden();
+  await page.getByTestId('drop').click();
+  await expect(page.getByTestId('decision-held')).toHaveCount(0);
+});
+
+for (const [answer, disagreement] of [['unsure', false], ['disagree', true]] as const)
+  test(`a broader name is sent as ${answer}`, async ({ page, inat }) => {
+    await signIn(page);
+    await downloadPack(page);
+    await openPack(page);
+    await nameIt(page, 'vespula');
+    await page.getByTestId(answer).click();
+    await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+    await page.goto('./outbox');
+    await page.getByTestId('send').click();
+    await expect(page.getByTestId('outcome')).toHaveText('1 sent.');
+    expect(inat.identified).toEqual([{ observation_id: inat.observations[0]!.uuid, taxon_id: ground.id, disagreement }]);
+  });
+
+test('hides the existing name until you give yours', async ({ page }) => {
+  await downloadPack(page, { blind: true });
+  await openPack(page);
+  await expect(page.getByTestId('names-hidden')).toBeVisible();
+  await expect(page.getByText('Yellowjacket')).toHaveCount(0);
+  await expect(page.getByTestId('agree')).toHaveCount(0);
+
+  await nameIt(page, 'vulgaris');
+  await expect(page.getByText('The name on record is something else.')).toBeVisible();
+  await page.getByTestId('keep').click();
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('names-hidden')).toBeVisible();
+
+  await page.goto('./settings');
+  await expect(page.getByText(/Of 1 record you named before seeing the existing name, 0 matched it/)).toBeVisible();
+});
+
+test('undo brings back the observation', async ({ page }) => {
+  await downloadPack(page);
+  await openPack(page);
+  await page.getByTestId('agree').click();
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await page.getByTestId('undo').click();
+  await expect(page.getByText('1 of 4', { exact: true })).toBeVisible();
+  await page.goto('./outbox');
+  await expect(page.getByText('Nothing here yet')).toBeVisible();
+});
+
+test('keeps the queue and asks for a new sign-in when the old one has expired', async ({ page, inat }) => {
+  await signIn(page);
+  await downloadPack(page);
+  await openPack(page);
+  await page.getByTestId('agree').click();
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  inat.refuse = 401;
+  await page.goto('./outbox');
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('outcome')).toContainText('sign in again');
+  await expect(page.getByTestId('sign-in-to-send')).toHaveText('Sign in to send 1');
+  await expect(page.getByTestId('decision-pending')).toHaveCount(1);
+});
+
+test('searches all of iNaturalist for a name the pack lacks', async ({ page }) => {
+  await downloadPack(page);
+  await openPack(page);
+  await page.getByTestId('name-it').click();
+  await page.getByTestId('name-search').fill('zzz');
+  await expect(page.getByText('No name on this phone matches.')).toBeVisible();
+  await page.getByTestId('search-all').click();
+  await expect(page.getByTestId('result-0')).toContainText(hoverfly.preferred_common_name);
+  await expect(page.getByText(common.name)).toHaveCount(0);
+});

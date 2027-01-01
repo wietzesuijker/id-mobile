@@ -205,9 +205,10 @@ export function createStore(db: Db, now: () => number = Date.now) {
         `SELECT t.json FROM taxon t
          LEFT JOIN checklist c ON c.taxon_id = t.id AND c.pack_id = ?
          WHERE ${words.map(() => 't.search LIKE ?').join(' AND ')}
-         ORDER BY t.search LIKE ? DESC, c.count IS NULL AND t.rank_level <= 10, c.count DESC,
+         ORDER BY ? IN (lower(t.json ->> 'name'), lower(t.json ->> 'common')) DESC,
+           t.search LIKE ? DESC, c.count IS NULL AND t.rank_level <= 10, c.count DESC,
            t.rank_level, t.search LIMIT ?`,
-        [packId, ...words.map((w) => `% ${w}%`), ` ${words.join(' ')}%`, limit]);
+        [packId, ...words.map((w) => `% ${w}%`), query.trim().toLowerCase(), ` ${words.join(' ')}%`, limit]);
       return rows.map((r) => JSON.parse(r.json));
     },
 

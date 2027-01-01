@@ -44,7 +44,8 @@ test('offline name search matches word starts in either name, ignoring accents, 
   await store.saveChecklist('q', [{ taxon: germanica, count: 5 }, { taxon: accented, count: 50 }]);
   await store.saveTaxa([vespula, vespidae, insects]);
   const names = async (q: string) => (await store.searchTaxa(q, 'q')).map((t) => t.name);
-  expect(await names('vespula')).toEqual(['Vespula vulgaris', 'Vespula germanica', 'Vespula']);
+  expect(await names('vespul')).toEqual(['Vespula vulgaris', 'Vespula germanica', 'Vespula']);
+  expect(await names('Vespula ')).toEqual(['Vespula', 'Vespula vulgaris', 'Vespula germanica']);
   expect(await names('yellow germ')).toEqual(['Vespula germanica']);
   expect(await names('guepe')).toEqual(['Vespula vulgaris']);
   expect(await names('espula')).toEqual([]);

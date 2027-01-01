@@ -52,7 +52,7 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={hint}
-      accessibilityState={{ disabled: off, busy }}
+      aria-disabled={off} aria-busy={busy}
       disabled={off}
       onPress={onPress}
       testID={testID}
@@ -74,7 +74,7 @@ export function IconButton({ icon: Icon, label, onPress, color, disabled, testID
   const theme = useTheme();
   return (
     <Pressable
-      accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }}
+      accessibilityRole="button" accessibilityLabel={label} aria-disabled={disabled}
       disabled={disabled} onPress={onPress} testID={testID}
       style={({ pressed }) => [styles.iconButton, { opacity: disabled ? 0.3 : pressed ? 0.6 : 1 }]}
     >
@@ -89,7 +89,7 @@ export function Chip({ label, selected, onPress, role = 'radio' }: {
   const theme = useTheme();
   return (
     <Pressable
-      accessibilityRole={role} accessibilityState={role === 'radio' ? { checked: selected } : {}}
+      accessibilityRole={role} aria-checked={role === 'radio' ? selected : undefined}
       onPress={onPress}
       style={[styles.chip, {
         backgroundColor: selected ? theme.accent : theme.card,
@@ -122,11 +122,11 @@ export function Empty({ title, children, action }: { title: string; children: Re
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: TOUCH, borderRadius: radius.control, paddingHorizontal: space.l, paddingVertical: space.m,
+    minHeight: TOUCH, borderRadius: radius.control, paddingHorizontal: space.m, paddingVertical: space.m,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, overflow: 'hidden',
   },
   label: { flexShrink: 1, textAlign: 'center' },
-  grow: { flex: 1 },
+  grow: { flexGrow: 1, flexShrink: 1 },
   iconButton: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
   chip: {
     minHeight: TOUCH, borderRadius: radius.chip, borderWidth: 1, paddingHorizontal: space.l, justifyContent: 'center',
