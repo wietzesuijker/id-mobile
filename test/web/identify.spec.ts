@@ -213,6 +213,7 @@ test('a comment left unfinished is not sent with a later answer', async ({ page,
   await page.getByTestId('decision-held').click();
   await page.getByTestId('confirm').click();
   await page.getByTestId('unsure').click();
+  await expect(page.getByTestId('change')).toBeVisible();
   await expect(page.getByText('unfinished thought')).toBeHidden();
   await page.goBack();
   await page.getByTestId('send').click();
@@ -316,4 +317,35 @@ test('holding a key down decides one observation', async ({ page }) => {
   }
   await page.keyboard.up('a');
   await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+});
+
+test('a name chosen while a send brings in a rival name is held, not sent over it', async ({ page, inat }) => {
+  await signIn(page);
+  await downloadPack(page);
+  await openPack(page);
+  await decide(page, 'agree');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await decide(page, 'agree');
+  await expect(page.getByText('3 of 4', { exact: true })).toBeVisible();
+  inat.observations[1]!.identifications.push(named('expert', hoverfly, 50));
+  let accept = () => {};
+  inat.beforeAccept = () => new Promise<void>((resolve) => (accept = resolve));
+  await page.goto('./outbox');
+  const posted = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/identifications'));
+  await page.getByTestId('send').click();
+  await posted;
+
+  await page.getByTestId('decision-pending').click();
+  await page.getByTestId('change').click();
+  await expect(page.getByTestId('name-search')).toBeVisible();
+  accept();
+  await (await posted).response();
+  await page.waitForTimeout(500);
+  await page.getByTestId('name-search').fill('vulgaris');
+  await page.getByTestId('result-0').click();
+  await expect(page.getByText(`Yours: ${common.preferred_common_name}`)).toBeVisible();
+  await page.goBack();
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('outcome')).toHaveText(/^1 name held back/);
+  expect(inat.identified).toEqual([{ observation_id: inat.observations[0]!.uuid, taxon_id: german.id }]);
 });
