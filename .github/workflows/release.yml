@@ -12,6 +12,8 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    env:
+      PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT != '' && vars.INAT_CLIENT_ID != '' }}
     steps:
       - uses: actions/checkout@v7
       - name: Check that the tag matches the version in package.json
@@ -55,3 +57,45 @@ jobs:
             options+=(--prerelease --notes "This preview cannot sign in to iNaturalist yet. You can download packs and name them offline. Names stay on the phone.")
           fi
           gh release create "$GITHUB_REF_NAME" ./*.apk ./*.aab SHA256SUMS "${options[@]}"
+      # The listing says that names can be sent, so a build that cannot sign in stays out of the stores.
+      - name: Hand the bundle and listing to Google Play as a draft for internal testing
+        if: env.PLAY == 'true'
+        env: { SERVICE_ACCOUNT: '${{ secrets.PLAY_SERVICE_ACCOUNT }}' }
+        run: |
+          echo "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/play.json"
+          gem install --user-install --no-document fastlane
+          "$(ruby -e 'print Gem.user_dir')/bin/fastlane" supply --package_name io.github.wietzesuijker.idmobile \
+            --aab "id-mobile-$GITHUB_REF_NAME.aab" --track internal --release_status draft --json_key "$RUNNER_TEMP/play.json"
+
+  ios:
+    if: vars.APPLE_TEAM_ID != '' && vars.INAT_CLIENT_ID != ''
+    runs-on: macos-26
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tag matches the version in package.json
+        run: test "$GITHUB_REF_NAME" = "v$(jq -r .version package.json)"
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run check
+      - run: npx expo prebuild --platform ios
+      - name: Archive, sign and send to TestFlight
+        env:
+          TEAM: ${{ vars.APPLE_TEAM_ID }}
+          KEY_ID: ${{ vars.APPLE_KEY_ID }}
+          ISSUER: ${{ vars.APPLE_ISSUER_ID }}
+          KEY: ${{ secrets.APPLE_API_KEY }}
+        run: |
+          set -o pipefail
+          echo "$KEY" > "$RUNNER_TEMP/key.p8"
+          login=(-allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
+          xcodebuild archive -workspace ios/*.xcworkspace -scheme IDMobile -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$TEAM" "${login[@]}" | tail -n 200
+          jq -n --arg team "$TEAM" '{method: "app-store-connect", destination: "upload", teamID: $team}' > "$RUNNER_TEMP/export.json"
+          plutil -convert xml1 "$RUNNER_TEMP/export.json" -o "$RUNNER_TEMP/export.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" "${login[@]}"

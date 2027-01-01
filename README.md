@@ -75,6 +75,13 @@ Then set `EXPO_PUBLIC_INAT_CLIENT_ID` when you build. The app uses PKCE, so ther
 
 Change `version` in `package.json`, then push a tag such as `v0.1.0`. The release workflow builds a signed APK and app bundle and attaches them to a GitHub release. It needs the secrets `ANDROID_KEYSTORE` (base64) and `ANDROID_KEYSTORE_PASSWORD`, with the key alias `id-mobile`.
 
+The same tag also goes to the stores once their accounts are set up. These steps are skipped until then, and have not run yet.
+
+| Store | Needs |
+| --- | --- |
+| Google Play, as a draft for internal testing | The secret `PLAY_SERVICE_ACCOUNT` (JSON key of a service account with access to the app). Play wants the first bundle of a new app uploaded by hand. |
+| TestFlight | The secret `APPLE_API_KEY` (App Store Connect key, `.p8` text) and the variables `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_ISSUER_ID` |
+
 ## Privacy and licence
 
 No analytics and no servers of its own. See [PRIVACY.md](PRIVACY.md).
