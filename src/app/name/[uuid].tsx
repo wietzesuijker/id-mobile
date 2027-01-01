@@ -116,7 +116,7 @@ export default function NameScreen() {
           </Actions>
         }
       >
-        <T style={styles.words}>You and the first name differ. That is worth knowing. Keep yours only if the photo shows it.</T>
+        <T style={styles.words}>Look again. Keep yours only if the photo shows it.</T>
         <Two>
           <Half taxon={now.taxon} by="Your name" />
           <Half taxon={existing} by={by} from={suggestedTo(observation, existing)} />
@@ -173,20 +173,18 @@ function Half({ taxon, by, from }: { taxon: Taxon; by: string; from?: string | n
   const reference = useLive(load)?.get(taxon.id);
   return (
     <View style={[styles.half, { backgroundColor: theme.tint }]}>
+      {reference ? (
+        <Image
+          source={openPhoto(reference.uri)} style={styles.photo} contentFit="cover" cachePolicy="memory"
+          accessibilityLabel={`Another photo of ${plainName(taxon)}`}
+        />
+      ) : null}
       <View style={styles.cell}>
         <TaxonName taxon={taxon} large />
         <T as="small">{by}</T>
         {from ? <T as="small">{from}</T> : null}
+        {reference ? <T as="small" tone="quiet">{credit(reference.photo)}</T> : null}
       </View>
-      {reference ? (
-        <>
-          <Image
-            source={openPhoto(reference.uri)} style={styles.photo} contentFit="cover" cachePolicy="memory"
-            accessibilityLabel={`Another photo of ${plainName(taxon)}`}
-          />
-          <T as="small" tone="quiet" style={styles.cell}>{credit(reference.photo)}</T>
-        </>
-      ) : null}
     </View>
   );
 }
@@ -208,7 +206,7 @@ const styles = StyleSheet.create({
   words: { paddingHorizontal: space.l },
   two: { flexDirection: 'row', gap: 2 },
   stacked: { flexDirection: 'column' },
-  half: { flex: 1, justifyContent: 'space-between' },
+  half: { flex: 1 },
   photo: { width: '100%', aspectRatio: 4 / 3 },
   cell: { gap: space.xs, paddingHorizontal: space.l, paddingVertical: space.m },
   bar: { paddingHorizontal: space.l, paddingTop: space.s, gap: space.xs },

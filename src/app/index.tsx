@@ -62,7 +62,7 @@ export default function Home() {
           <View style={styles.section}>
             <T as="heading">Your names</T>
             {news.map((line) => <T key={line}>{line}</T>)}
-            <Button label={home.held > 0 ? 'Look again' : asking > 0 ? 'Check and send' : 'See what happened'} icon={ArrowRight} kind="tonal" onPress={() => router.push('/outbox')} testID="outbox" />
+            <Button label={home.held > 0 ? 'Look again' : asking > 0 ? 'Check and send' : home.sent > 0 ? 'See what happened' : 'See your names'} icon={ArrowRight} kind="tonal" onPress={() => router.push('/outbox')} testID="outbox" />
           </View>
         ) : null}
         {home.feeds.map((feed) => <Feed key={feed.pack.id} {...feed} />)}
