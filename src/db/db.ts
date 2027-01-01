@@ -160,6 +160,8 @@ export const MIGRATIONS = [
   `,
   // The login a name may go out under without a press of Send. Names given before this wait for the press.
   'ALTER TABLE decision ADD COLUMN release_to TEXT',
+  // When the records that wait for an answer were last read again. Null until then.
+  'ALTER TABLE pack ADD COLUMN read_at INTEGER',
 ];
 
 /** One connection, one operation at a time, so no read ever lands inside another caller's transaction. */

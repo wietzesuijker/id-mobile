@@ -33,6 +33,7 @@ export const FIRST_VERSION = `
   DROP TABLE practice;
   ALTER TABLE pack DROP COLUMN kind;
   ALTER TABLE pack DROP COLUMN exhausted;
+  ALTER TABLE pack DROP COLUMN read_at;
   DROP TABLE cut_off;
   ALTER TABLE decision DROP COLUMN sender;
   ALTER TABLE decision DROP COLUMN release_to;

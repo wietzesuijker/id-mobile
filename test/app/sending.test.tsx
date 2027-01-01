@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { ApiError, type Api } from '../../src/api/client';
 import type { Store } from '../../src/db/store';
+import { fillPack } from '../../src/sync/download';
+import { FRESH_MS } from '../../src/sync/fresh';
 import { readResults } from '../../src/sync/results';
 import { AppProvider, useApp } from '../../src/ui/app-state';
 import { RETRY_MS } from '../../src/ui/sending';
@@ -200,4 +202,21 @@ test('what a run sent is read again once, and an empty run reads nothing', async
   await expectStates({ 1: 'sent', 2: 'sent' });
   await settle();
   expect(reads).toHaveBeenCalledTimes(2);
+});
+
+test('a feed left open is read again and then topped up, and only with a connection', async () => {
+  const fills = jest.mocked(fillPack);
+  jest.spyOn(Date, 'now').mockReturnValue(FRESH_MS * 2);
+  server.records.set('obs-2', { ...records[1]!, grade: 'research' });
+  mockNetwork.isConnected = false;
+  const { app, rerender } = await open();
+  await act(() => app().freshen(pack.id, () => 'obs-1'));
+  expect(await store.observations(pack.id)).toHaveLength(4);
+  mockNetwork.isConnected = true;
+  await rerender(undefined);
+  fills.mockClear();
+  await act(() => app().freshen(pack.id, () => 'obs-1'));
+  expect((await store.observations(pack.id)).map((o) => o.id)).toEqual([1, 3, 4]);
+  await waitFor(() => expect(fills).toHaveBeenCalledTimes(1));
+  jest.mocked(Date.now).mockRestore();
 });

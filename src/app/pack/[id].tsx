@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Link, Redirect, Stack, useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { AppState, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { credit } from '../../core/photo';
 import { needsDisagreementAnswer } from '../../core/reconcile';
@@ -32,7 +32,7 @@ export default function PackScreen() {
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const { beside, short, stack } = useLayout();
-  const { store, last, refused, sending, filling, online, decide, release, undo } = useApp();
+  const { store, last, refused, sending, filling, online, decide, freshen, release, undo } = useApp();
   // Undo is only here, so the last answer may go once they leave.
   useFocusEffect(useCallback(() => () => release(), [release]));
   const picture = usePictures();
@@ -93,6 +93,14 @@ export default function PackScreen() {
     const timer = setTimeout(() => { settling.current = false; }, SETTLE_MS);
     return () => clearTimeout(timer);
   }, [sight, focused]);
+  const onScreen = useRef('');
+  useLayoutEffect(() => { onScreen.current = uuid; }, [uuid]);
+  useFocusEffect(useCallback(() => {
+    const look = () => void freshen(id, () => onScreen.current);
+    look();
+    const front = AppState.addEventListener('change', (state) => { if (state === 'active') look(); });
+    return () => front.remove();
+  }, [freshen, id]));
   const scroll = useRef<ScrollViewInstance>(null);
   useEffect(() => scroll.current?.scrollTo({ y: 0, animated: false }), [uuid]);
 

@@ -9,6 +9,7 @@ import type { Decision, Observation, Taxon } from '../core/types';
 import type { DecisionRecord, Store } from '../db/store';
 import { photoFiles } from '../platform/photos';
 import { fillPack, removePack, runsLow, wantsFill } from '../sync/download';
+import { readAgain } from '../sync/fresh';
 import { readResults } from '../sync/results';
 import type { SyncResult } from '../sync/sync';
 import { RETRY_MAX_MS, RETRY_MS, useSending } from './sending';
@@ -26,6 +27,8 @@ export type AppState = {
   filling: ReadonlySet<string>;
   /** Fetches what a feed lacks. The app does so by itself when a feed runs low, this is for a new feed or a retry. */
   fill(packId: string): Promise<void>;
+  /** Reads the records of an open feed again when the last time is a while ago, and then fills it. `onScreen` is the one that stays. */
+  freshen: (packId: string, onScreen: () => string) => Promise<void>;
   remove(packId: string): Promise<void>;
   /** Removes every feed and its photos. Names still to send, practice answers and what became of the sent names stay. */
   clear(): Promise<void>;
@@ -173,6 +176,11 @@ export function AppProvider({ store, initialLogin, children }: {
     };
   }, [store, online, fill]);
 
+  const freshen = useCallback(async (packId: string, onScreen: () => string) => {
+    // What is saved stays when iNaturalist cannot answer, and the next opening tries again.
+    if (online && await readAgain(store, api, packId, onScreen).catch(() => false)) top.current(false, packId);
+  }, [store, api, online]);
+
   const leave = useCallback(async () => {
     await signOut();
     setLogin(null);
@@ -199,7 +207,7 @@ export function AppProvider({ store, initialLogin, children }: {
   };
 
   const value: AppState = {
-    store, api, online, login, filling, fill, ...sends, last, refused,
+    store, api, online, login, filling, fill, freshen, ...sends, last, refused,
     release,
     async signIn() {
       const login = await signIn();

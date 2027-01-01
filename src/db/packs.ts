@@ -11,6 +11,8 @@ export type Pack = {
   kind: PackKind;
   blind: boolean;
   createdAt: number;
+  /** When its records were last read from iNaturalist, other than to add some. */
+  readAt: number;
   namesReady: boolean;
   /** Nothing more to fetch for it. Always so for packs from before they went on. */
   exhausted: boolean;
@@ -51,6 +53,9 @@ const ITEMS = `pack_item i JOIN pack q ON q.id = i.pack_id`;
 /** The records of a pack in order: all of them, or the first undecided ones. Takes the pack, "all" and a limit. */
 const DUE = `(SELECT i.observation_uuid, i.position FROM ${ITEMS}
   WHERE i.pack_id = ? AND (? OR NOT ${DONE}) ORDER BY i.position LIMIT ?)`;
+/** Neither named, passed nor picked for. `uuid` is the column that says which record. */
+const unanswered = (uuid: string) => `${uuid} NOT IN (SELECT observation_uuid FROM decision)
+  AND ${uuid} NOT IN (SELECT observation_uuid FROM blind_pick)`;
 const FAMILY = 30;
 const HAS_MEDIUM = `(SELECT id FROM photo WHERE size = 'medium')`;
 
@@ -81,7 +86,7 @@ export function packQueries(db: Db, { write, saveTaxa, now }: Tools) {
   return {
     async packs(only: string | null = null): Promise<Pack[]> {
       const rows = await db.all<{
-        id: string; label: string; filter: string; kind: PackKind; blind: number; created_at: number;
+        id: string; label: string; filter: string; kind: PackKind; blind: number; created_at: number; read_at: number | null;
         names_ready: number; exhausted: number; total: number; decided: number;
         photos_missing: number; references_missing: number; nearby_missing: number;
       }>(`
@@ -99,7 +104,7 @@ export function packQueries(db: Db, { write, saveTaxa, now }: Tools) {
         FROM pack q WHERE q.id = coalesce(?, q.id) ORDER BY q.created_at DESC`, [only]);
       return rows.map((r) => ({
         id: r.id, label: r.label, filter: JSON.parse(r.filter), kind: r.kind, blind: r.blind === 1,
-        createdAt: r.created_at, namesReady: r.names_ready === 1, exhausted: r.exhausted === 1,
+        createdAt: r.created_at, readAt: r.read_at ?? r.created_at, namesReady: r.names_ready === 1, exhausted: r.exhausted === 1,
         total: r.total, decided: r.decided, photosMissing: r.photos_missing,
         referencesMissing: r.references_missing, nearbyMissing: r.nearby_missing,
       }));
@@ -143,6 +148,26 @@ export function packQueries(db: Db, { write, saveTaxa, now }: Tools) {
         // The feed can have been removed meanwhile.
         ['INSERT OR IGNORE INTO rejected SELECT id, ? FROM pack WHERE id = ?', [uuid, packId]],
       ),
+
+    /** The records of a naming feed that nobody answered here, in its order. */
+    unanswered: (packId: string) =>
+      parsed<Observation>(
+        `SELECT o.json FROM pack_item i JOIN observation o ON o.uuid = i.observation_uuid
+         WHERE i.pack_id = ? AND ${unanswered('o.uuid')} ORDER BY i.position`, [packId]),
+    /** Saves a later reading of those records. `done` leave the feed for good. One answered meanwhile is left alone. */
+    freshen(packId: string, kept: Observation[], done: string[]) {
+      const uuids = JSON.stringify(done);
+      return write(
+        ['UPDATE pack SET read_at = ? WHERE id = ?', [now(), packId]],
+        saveTaxa(kept.flatMap(namesOn)),
+        ...kept.map((o): Statement => [
+          `UPDATE observation SET json = ?, fetched_at = ? WHERE uuid = ? AND ${unanswered('uuid')}`, [JSON.stringify(o), now(), o.uuid]]),
+        [`INSERT OR IGNORE INTO rejected SELECT pack_id, observation_uuid FROM pack_item
+          WHERE pack_id = ? AND observation_uuid IN (SELECT value FROM json_each(?)) AND ${unanswered('observation_uuid')}`, [packId, uuids]],
+        [`DELETE FROM pack_item
+          WHERE pack_id = ? AND observation_uuid IN (SELECT value FROM json_each(?)) AND ${unanswered('observation_uuid')}`, [packId, uuids]],
+      );
+    },
 
     /** Removes one pack, or all of them for null. Names still to send and practice answers stay. Returns the photo files nothing refers to any more, so the caller can delete them. */
     async removePack(id: string | null): Promise<string[]> {
