@@ -6,7 +6,7 @@ import { ROUND } from '../core/round';
 import { useApp } from '../ui/app-state';
 import { Choices } from '../ui/Choices';
 import { Search, X } from '../ui/icons';
-import { Button, IconButton, T } from '../ui/primitives';
+import { Button, IconButton, T, Empty } from '../ui/primitives';
 import { useGround, usePictures, useRound } from '../ui/questions';
 import { Record } from '../ui/Record';
 import { Reveal } from '../ui/Reveal';
@@ -22,19 +22,19 @@ export default function RoundScreen() {
   const insets = useSafeAreaInsets();
   const { beside, short } = useLayout();
   const picture = usePictures();
-  const { question, answer, asked, pick, next, again } = useRound(feed);
+  const { question, waiting, answer, asked, pick, next, again } = useRound(feed);
   const photo = question?.observation.photos[0];
   const source = photo && picture?.(photo, 'large');
   const ground = useGround(photo, source);
-  const over = question === null;
-  const { store } = useApp();
+  const over = question === null && !waiting;
+  const { store, online } = useApp();
   useEffect(() => { if (!feed) void store.saveSetting('welcomed', '1'); }, [feed, store]);
   const scroll = useRef<ScrollViewInstance>(null);
   const shown = question?.observation.uuid;
   useEffect(() => scroll.current?.scrollTo({ y: 0, animated: false }), [shown, answer]);
 
   if (question === undefined || !picture) return null;
-  if (question === null && asked.length === 0) return <Redirect href="/" />;
+  if (!feed && question === null && asked.length === 0) return <Redirect href="/" />;
 
   const home = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const words = question ? (
@@ -75,7 +75,21 @@ export default function RoundScreen() {
       ) : (
         <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + space.l }}>
           <View style={styles.column}>
-            <RoundEnd asked={asked} picture={picture} onName={() => router.replace('/new')} onAgain={feed ? again : undefined} />
+            {waiting ? (
+              <View style={styles.wait} accessibilityLiveRegion="polite">
+                <T as="title">Finding photos and their look-alikes</T>
+                <T>The choices are species recorded near each photo.</T>
+              </View>
+            ) : asked.length === 0 ? (
+              <Empty
+                title="No photos to learn from here yet"
+                action={<Button label="Choose another group or place" onPress={() => router.replace('/new')} />}
+              >
+                {online
+                  ? 'Too few look-alikes are recorded near these photos, or iNaturalist is busy.'
+                  : 'You are offline. This group needs a connection once, and then works without one.'}
+              </Empty>
+            ) : <RoundEnd asked={asked} picture={picture} feed={feed} again={again} />}
           </View>
         </ScrollView>
       )}
@@ -107,6 +121,7 @@ const styles = StyleSheet.create({
   body: { flexGrow: 1, gap: space.m },
   ask: { flexGrow: 1, gap: space.m },
   words: { paddingHorizontal: space.l, gap: space.xs },
+  wait: { paddingHorizontal: space.l, paddingTop: space.xl, gap: space.s },
   bar: { paddingHorizontal: space.l, paddingTop: space.s, width: '100%', maxWidth: 640, alignSelf: 'center' },
   column: { width: '100%', maxWidth: 720, alignSelf: 'center' },
 });

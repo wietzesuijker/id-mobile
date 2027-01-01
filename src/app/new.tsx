@@ -1,13 +1,12 @@
 import { Image } from 'expo-image';
-import { randomUUID } from 'expo-crypto';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ApiError } from '../api/client';
 import type { Focus, PackFilter, PackKind } from '../core/filter';
 import { here } from '../platform/here';
-import { topUp } from '../sync/download';
 import { useApp } from '../ui/app-state';
+import { useBegin } from '../ui/begin';
 import { type Choice, Finder, useFinder } from '../ui/Finder';
 import { GROUP, GROUP_KEYS, type GroupKey, GroupTile } from '../ui/Groups';
 import { ArrowRight } from '../ui/icons';
@@ -82,7 +81,8 @@ function Form({ setup, change }: { setup: Setup; change: (part: Partial<Setup>) 
   const theme = useTheme();
   const router = useRouter();
   const { width } = useWindowDimensions();
-  const { store, api, login, online, fill } = useApp();
+  const { store, api, online } = useApp();
+  const beginFeed = useBegin();
   const [busy, setBusy] = useState<PackKind | 'here' | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const taxa = useFinder(async (q) =>
@@ -112,21 +112,14 @@ function Form({ setup, change }: { setup: Setup; change: (part: Partial<Setup>) 
     }
     setBusy(kind);
     setProblem(null);
-    const id = randomUUID();
-    const label = [nameOf(what), where.kind === 'near' ? 'near me' : where.kind === 'place' ? where.place?.label : null].filter(Boolean).join(', ');
     try {
-      await store.addPack({ id, label, filter: filterOf(setup), blind: true, kind });
-      // An empty feed is not worth keeping, whether nothing was found or nothing could be asked.
-      const found = await topUp(store, api, id, login !== null).finally(async () => {
-        if ((await store.observations(id)).length === 0) await store.removePack(id);
-      });
-      if (found === 0) {
+      const id = await beginFeed(nameOf(what), filterOf(setup), kind);
+      if (!id) {
         setProblem(kind === 'practice' ? 'Nobody has settled enough records of these there yet. Try a wider group or place.'
           : order === 'waited' ? 'Nothing there has waited a week for a name. Try “A mix”, or a wider group or place.'
             : 'Nothing there waits for this right now. Try other records, or a wider group or place.');
         return;
       }
-      void fill(id);
       // Losing what this screen remembers is no reason to call it a failure.
       await store.saveSetting(SETTING, JSON.stringify(setup)).catch(() => {});
       router.replace(kind === 'practice' ? { pathname: '/round', params: { feed: id } } : { pathname: '/pack/[id]', params: { id } });

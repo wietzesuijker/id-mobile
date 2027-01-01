@@ -1,7 +1,7 @@
 import type { PackKind } from './filter';
 import type { ChecklistEntry, Taxon } from './types';
 
-const FAMILY = 30;
+export const FAMILY = 30;
 /** How many species a record is shown next to. */
 export const SHORTLIST = 9;
 

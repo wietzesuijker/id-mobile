@@ -1,41 +1,74 @@
 import { Image } from 'expo-image';
-import { useState } from 'react';
-import { Platform, Share, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { ApiError } from '../api/client';
 import type { Asked } from '../core/round';
 import type { Photo } from '../core/types';
+import type { Store } from '../db/store';
+import { useLive } from './app-state';
+import { useBegin } from './begin';
 import type { Picture } from './questions';
 import { Button, T } from './primitives';
+import { readyFamily } from './ready';
 import { plainName } from './TaxonName';
 import { space } from './theme';
+import { couldNot } from './words';
 
-const APP_URL = 'https://wietzesuijker.github.io/id-mobile/';
-
-/** The photos of a round that is over, the missed ones first because those are worth another look. */
-export function RoundEnd({ asked, picture, onName, onAgain }: {
-  asked: Asked[]; picture: (photo: Photo, size: 'medium') => Picture; onName: () => void; onAgain?: () => void;
+/** What a round leads to, then its photos, the missed ones first because those are worth another look. */
+export function RoundEnd({ asked, picture, feed, again }: {
+  asked: Asked[]; picture: (photo: Photo, size: 'medium') => Picture;
+  /** The feed the photos came from, or none for the set inside the app. */
+  feed: string | undefined; again: () => void;
 }) {
-  const [copied, setCopied] = useState(false);
+  const router = useRouter();
+  const begin = useBegin();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const load = useCallback(async (store: Store) => {
+    const from = (await store.packs()).find((p) => p.id === feed);
+    return { from, family: from ? await readyFamily(store, asked) : null };
+  }, [feed, asked]);
+  const live = useLive(load);
+  if (!live) return null;
+
+  const { from, family } = live;
   const matched = asked.filter((a) => a.matched).length;
   const shown = [...asked].sort((a, b) => Number(a.matched) - Number(b.matched));
-  /** Says nothing about which species, so that it can be sent to someone who still has to play. */
-  const share = async () => {
-    const message = `I matched ${matched} of ${asked.length} on ID Mobile. Some look almost the same. Your turn: ${APP_URL}`;
-    if (Platform.OS !== 'web' || typeof navigator.share === 'function') await Share.share({ message }).catch(() => {});
-    else {
-      await navigator.clipboard.writeText(message);
-      setCopied(true);
+  const choose = () => router.replace('/new');
+  const nameFamily = async () => {
+    if (!from || !family) return;
+    setBusy(true);
+    setProblem(null);
+    const label = plainName(family);
+    try {
+      const id = await begin(label, { ...from.filter, group: null, taxon: { id: family.id, label }, order: 'random', focus: 'finish' }, 'identify');
+      if (id) router.replace({ pathname: '/pack/[id]', params: { id } });
+      else setProblem('No record of these waits there right now. Choose a wider group or place instead.');
+    } catch (e) {
+      setProblem(couldNot[e instanceof ApiError ? e.kind : 'unsaved']);
+    } finally {
+      setBusy(false);
     }
   };
+
   return (
     <View style={styles.end} testID="round-end">
       <View style={styles.words}>
         <T as="display">You matched {matched} of {asked.length}</T>
-        <T>Photos like these wait on iNaturalist until someone names them. Pick a group you like and a place, and name what you can.</T>
+        {family ? (
+          <T><T as="strong">{plainName(family)}.</T> You matched at least 5 of your last 6. Real records of them wait for one more name.</T>
+        ) : feed ? (
+          <T>{matched < asked.length ? 'Look again at the ones you missed below, then take eight more.' : 'Take eight more, or name real records.'}</T>
+        ) : (
+          <T>Photos like these wait on iNaturalist until someone names them. Pick a group you like and a place, and name what you can.</T>
+        )}
+        {problem ? <T tone="warn" accessibilityRole="alert">{problem}</T> : null}
       </View>
       <View style={styles.actions}>
-        <Button label="See what waits near you" onPress={onName} testID="see-waiting" />
-        {onAgain ? <Button label="Eight more" kind="tonal" onPress={onAgain} testID="eight-more" /> : null}
-        <Button label={copied ? 'Copied, paste it anywhere' : 'Challenge a friend'} kind={onAgain ? 'plain' : 'tonal'} onPress={share} testID="share" />
+        {family && !problem ? <Button label="Name real ones" onPress={nameFamily} busy={busy} testID="name-family" /> : null}
+        {feed ? <Button label="Eight more photos" kind={family ? 'tonal' : 'filled'} onPress={again} testID="eight-more" /> : null}
+        {family && !problem ? null : <Button label="Choose real records to name" kind={feed ? 'tonal' : 'filled'} onPress={choose} testID="see-waiting" />}
       </View>
       <View style={styles.wall}>
         {shown.map((a) => (

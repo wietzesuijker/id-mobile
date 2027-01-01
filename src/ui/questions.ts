@@ -71,6 +71,8 @@ export async function firstQuestion(store: Store, packId?: string): Promise<Ques
 export type Round = {
   /** Undefined while loading, null when the round is over. */
   question: Question | null | undefined;
+  /** The feed is still being filled, so a next question can come. */
+  waiting: boolean;
   /** What was answered to `question`, once it was. */
   answer: Asked | null;
   asked: Asked[];
@@ -80,7 +82,7 @@ export type Round = {
 };
 
 export function useRound(packId: string | undefined): Round {
-  const { store, practise } = useApp();
+  const { store, practise, filling } = useApp();
   const [state, setState] = useState<{ asked: Asked[]; question: Question | null | undefined; answer: Asked | null }>(
     { asked: [], question: undefined, answer: null },
   );
@@ -100,8 +102,20 @@ export function useRound(packId: string | undefined): Round {
     return () => { gone = true; };
   }, [source, store, rounds]);
 
+  const { asked, question } = state;
+  const waiting = question === null && asked.length < ROUND && packId !== undefined && filling.has(packId);
+  useEffect(() => {
+    if (!waiting) return;
+    const look = async () => {
+      const found = await source.next(store, asked);
+      if (found) setState((s) => (s.question === null && s.asked === asked ? { ...s, question: found, answer: null } : s));
+    };
+    void look();
+    return store.subscribe(() => void look());
+  }, [waiting, source, store, asked]);
+
   return {
-    ...state,
+    ...state, waiting,
     async pick(taxon) {
       const { question, answer } = state;
       if (!question || answer || busy.current) return;
