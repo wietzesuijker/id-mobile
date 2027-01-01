@@ -351,11 +351,6 @@ export function createStore(db: Db, now: () => number = Date.now) {
       const rows = await db.all<{ uuid: string }>('SELECT observation_uuid AS uuid FROM blind_pick');
       return new Set(rows.map((r) => r.uuid));
     },
-    async blindTally(): Promise<Partial<Record<Agreement, number>>> {
-      const rows = await db.all<{ agreement: Agreement; n: number }>(
-        'SELECT agreement, count(*) AS n FROM blind_pick WHERE agreement IS NOT NULL GROUP BY agreement');
-      return Object.fromEntries(rows.map((r) => [r.agreement, r.n]));
-    },
 
     async setting(key: string): Promise<string | null> {
       const [row] = await db.all<{ value: string }>('SELECT value FROM setting WHERE key = ?', [key]);

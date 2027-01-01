@@ -42,7 +42,7 @@ export function ObservationView({ observation: o, stored, hidden, above, childre
       <Row>
         <T as="small" tone="quiet" style={styles.fill}>
           {placeAndDate(o)}
-          {o.obscured ? '. Position blurred' : ''}
+          {o.obscured ? '. Exact place hidden' : ''}
         </T>
         {online && !hidden ? (
           <Link href={`https://www.inaturalist.org/observations/${o.id}`} asChild>

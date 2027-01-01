@@ -18,7 +18,6 @@
     "build:web": "expo export -p web && cp dist/index.html dist/404.html"
   },
   "dependencies": {
-    "@expo-google-fonts/atkinson-hyperlegible-next": "^0.4.1",
     "@expo-google-fonts/familjen-grotesk": "^0.4.2",
     "@expo-google-fonts/truculenta": "^0.4.2",
     "expo": "~58.1.5",

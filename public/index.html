@@ -4,23 +4,22 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>%WEB_TITLE%</title>
-    <meta name="description" content="Download iNaturalist observations, name them without a connection, and send your names later." />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F4F5F7" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#13161B" />
+    <meta name="description" content="Learn to name wildlife from real photos, then name iNaturalist records that wait for a second person. Works without signal." />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ff9bb8" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#4d2a34" />
     <link rel="manifest" href="/id-mobile/manifest.json" />
     <link rel="apple-touch-icon" href="/id-mobile/icon-192.png" />
     <style>
-      html, body { height: 100%; margin: 0; background: #F4F5F7; }
+      html, body { height: 100%; margin: 0; background: #ff9bb8; }
       body { overflow: hidden; }
       #root { display: flex; height: 100%; flex: 1; }
-      :root { color-scheme: light dark; --accent: #2342B8; accent-color: var(--accent); caret-color: var(--accent); }
-      ::selection { background: var(--accent); color: #FFFFFF; }
-      :focus-visible { outline: 3px solid var(--accent) !important; outline-offset: 2px; }
-      input:focus-visible, textarea:focus-visible { outline-width: 2px !important; outline-offset: -1px; }
+      :root { color-scheme: light dark; --ink: #20151a; --page: #ff9bb8; accent-color: var(--ink); caret-color: currentColor; }
+      ::selection { background: var(--ink); color: var(--page); }
+      /* The ground takes its colour from each photo, so the ring is dark and light at once. */
+      :focus-visible { outline: 2px solid #fff !important; outline-offset: 0; box-shadow: 0 0 0 4px #20151a !important; }
       @media (prefers-color-scheme: dark) {
-        :root { --accent: #B1C0FF; }
-        html, body { background: #13161B; }
-        ::selection { color: #13161B; }
+        :root { --ink: #fef9fb; --page: #4d2a34; }
+        html, body { background: #4d2a34; }
       }
     </style>
   </head>

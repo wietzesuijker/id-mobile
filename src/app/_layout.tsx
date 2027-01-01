@@ -27,7 +27,7 @@ maybeCompleteAuthSession();
 start();
 void SplashScreen.preventAutoHideAsync();
 
-/** Opening any address directly still gives a way back to the packs. */
+/** Opening any address directly still gives a way back to Home. */
 export const unstable_settings = { initialRouteName: 'index', screenErrorBoundary: ScreenFailed };
 
 let opening: Promise<Store> | undefined;
