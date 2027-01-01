@@ -195,6 +195,8 @@ function Search({ observation, stored, packId, unsaved, body, onBody, onChoose }
           <T as="small" tone="quiet">Comment to send with the name</T>
           <Input
             value={body} onChangeText={onBody} multiline accessibilityLabel="Comment to send with the name" testID="comment"
+            // iNaturalist refuses a longer one, and only once it is sent.
+            maxLength={5000}
             autoFocus={body === ''} style={styles.comment}
           />
         </View>

@@ -84,11 +84,12 @@ export class INaturalist {
       if (request.headers().authorization !== 'jwt') return json(route, { error: 'Unauthorized' }, 401);
       if (this.refuse) return json(route, { error: 'refused' }, this.refuse);
       const review = /^\/observations\/([\w-]+)\/review$/.exec(path)?.[1];
-      if (review) this.reviewed.push(review);
-      else {
-        await this.beforeAccept();
-        this.identified.push(request.postDataJSON().identification);
+      if (review) {
+        this.reviewed.push(review);
+        return route.fulfill({ status: 204, headers: CORS });
       }
+      await this.beforeAccept();
+      this.identified.push(request.postDataJSON().identification);
       return json(route, { results: [{ id: 1 }] });
     }
     const ids = url.searchParams.get('id')?.split(',').map(Number);
