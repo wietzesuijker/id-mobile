@@ -38,6 +38,17 @@ test('one observation that cannot be read does not hide the others', async () =>
   expect(found.has(3)).toBe(false);
 });
 
+test('a pack can ask for records that have waited a week', async () => {
+  const { api, fetch } = answering(200, { total_results: 0, results: [] });
+  await api.pack({ ...pack.filter, order: 'waited' }, 20, false);
+  const asked = new URL(String((fetch.mock.calls as unknown[][])[0]![0])).searchParams;
+  expect(Date.now() - Date.parse(asked.get('created_d2')!) - 7 * 86_400_000).toBeLessThan(5_000);
+  expect(Date.now() - Date.parse(asked.get('created_d2')!)).toBeGreaterThanOrEqual(7 * 86_400_000);
+  expect([asked.get('order_by'), asked.get('order'), asked.get('quality_grade')]).toEqual(['created_at', 'desc', 'needs_id']);
+  await api.pack(pack.filter, 20, false);
+  expect(String((fetch.mock.calls as unknown[][])[1]![0])).not.toContain('created_d2');
+});
+
 test('one name that cannot be read does not cost a pack its name list', async () => {
   const good = { count: 3, taxon: { id: 4, name: 'Vespula germanica' } };
   const list = (...results: unknown[]) =>
