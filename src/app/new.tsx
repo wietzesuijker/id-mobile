@@ -17,7 +17,7 @@ const GROUP_NAMES: Record<(typeof GROUPS)[number], string> = {
   Plantae: 'Plants', Aves: 'Birds', Insecta: 'Insects', Fungi: 'Fungi', Mammalia: 'Mammals', Reptilia: 'Reptiles',
   Amphibia: 'Amphibians', Actinopterygii: 'Ray-finned fishes', Arachnida: 'Arachnids', Mollusca: 'Molluscs',
 };
-const ORDERS = { newest: 'Newest', oldest: 'Oldest', random: 'Random' } as const;
+const ORDERS = { newest: 'Newest', waited: 'Waited a week', oldest: 'Oldest', random: 'Random' } as const;
 /** Mean large photo is about 290 KB, with 1.75 photos per observation (30 and 200 sampled from the live API). */
 const MB_EACH = 0.5;
 /** Photos to compare with: about 172 of the 200 commonest species had one that may be kept, at 0.12 MB each. */
@@ -64,7 +64,9 @@ export default function NewPack() {
       const id = randomUUID();
       const found = await createPack(store, api, { id, label, filter, size, blind }, login !== null);
       if (found === 0) {
-        setProblem('Nothing needs a name there right now. Try a wider group or place.');
+        setProblem(filter.order === 'waited'
+          ? 'Nothing there has waited a week for a name. Try “Newest”, or a wider group or place.'
+          : 'Nothing needs a name there right now. Try a wider group or place.');
         return;
       }
       void fill(id);
@@ -116,6 +118,9 @@ export default function NewPack() {
             <Chip key={o} label={ORDERS[o]} selected={filter.order === o} onPress={() => change({ order: o })} />
           ))}
         </View>
+        <T as="small" tone="quiet">
+          Sending days later? Other people have often settled new records by then. Those that waited a week are seldom settled so soon.
+        </T>
       </Section>
       <Section title="How many">
         <View style={styles.wrap} accessibilityRole="radiogroup">
