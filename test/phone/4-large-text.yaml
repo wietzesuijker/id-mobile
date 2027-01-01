@@ -2,17 +2,20 @@ appId: io.github.wietzesuijker.namelywild
 name: Every control is still reachable with the largest text, in the dark theme
 ---
 - launchApp: { stopApp: true }
-- extendedWaitUntil: { visible: .*2 of .* done.*, timeout: 30000 }
-- takeScreenshot: a-home-large
+- extendedWaitUntil: { visible: { id: new-pack }, timeout: 30000 }
+- waitForAnimationToEnd
+- takeScreenshot: c-home-large
+- scrollUntilVisible: { element: { id: outbox }, centerElement: true }
 - tapOn: { id: outbox }
 - waitForAnimationToEnd
-- takeScreenshot: b-outbox-large
+- takeScreenshot: d-names-large
 - back
-- tapOn: { id: pack-Everything }
+- scrollUntilVisible: { element: { id: pack-Anything }, centerElement: true }
+- tapOn: { id: pack-Anything }
 - extendedWaitUntil: { visible: 3 of .*, timeout: 15000 }
 - scrollUntilVisible: { element: { id: pass } }
-- takeScreenshot: c-photo-large
+- takeScreenshot: e-photo-large
 - scrollUntilVisible: { element: { id: name-it } }
 - tapOn: { id: name-it }
 - waitForAnimationToEnd
-- takeScreenshot: d-search-large
+- takeScreenshot: f-search-large

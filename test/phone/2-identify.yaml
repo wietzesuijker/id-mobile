@@ -1,12 +1,13 @@
 appId: io.github.wietzesuijker.namelywild
-name: Pass one observation and name the next
+name: Pass one record and name the next
 ---
 - launchApp
-- extendedWaitUntil: { visible: .*Ready offline, timeout: 30000 }
-- tapOn: { id: pack-Everything }
+- extendedWaitUntil: { visible: { id: new-pack }, timeout: 30000 }
+- scrollUntilVisible: { element: { id: pack-Anything }, centerElement: true }
+- tapOn: { id: pack-Anything }
 - extendedWaitUntil: { visible: 1 of .*, timeout: 15000 }
 - waitForAnimationToEnd
-- takeScreenshot: 4-photo
+- takeScreenshot: 6-photo
 - tapOn: { id: pass }
 - extendedWaitUntil: { visible: 2 of .*, timeout: 15000 }
 - extendedWaitUntil: { visible: { id: undo }, timeout: 15000 }
@@ -20,16 +21,16 @@ name: Pass one observation and name the next
 - tapOn: { id: name-search }
 - inputText: plant
 - extendedWaitUntil: { visible: { id: result-0 }, timeout: 15000 }
-- takeScreenshot: 5-search
+- takeScreenshot: 7-search
 - tapOn: { id: result-0 }
 - runFlow:
     when: { visible: { id: unsure } }
     commands:
-      - takeScreenshot: 6-broader
+      - takeScreenshot: 8-broader
       - tapOn: { id: unsure }
 - runFlow:
     when: { visible: { id: keep } }
     commands:
       - tapOn: { id: keep }
 - extendedWaitUntil: { visible: { id: undo }, timeout: 15000 }
-- takeScreenshot: 7-saved
+- takeScreenshot: 9-saved

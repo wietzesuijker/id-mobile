@@ -1,18 +1,28 @@
 appId: com.apple.mobilesafari
-name: Download a pack in Safari
+name: Answer the first question, then save a trip in Safari
 ---
 - openLink: http://localhost:4174/namely-wild/
-# Safari covers the page with a tip the first time it opens.
-- extendedWaitUntil: { visible: Identify anywhere|View Bookmarks.*, timeout: 120000 }
+- extendedWaitUntil: { visible: "Not sure, show me|View Bookmarks.*", timeout: 120000 }
 - waitForAnimationToEnd
-- tapOn: { text: Close, optional: true }
-- extendedWaitUntil: { visible: Identify anywhere, timeout: 30000 }
+# Safari covers the page with a tip the first time it opens. The round has a Close button too, which leads home.
+- repeat:
+    times: 3
+    while: { visible: View Bookmarks.* }
+    commands:
+      - tapOn: { text: Close, optional: true }
+      - waitForAnimationToEnd
 - takeScreenshot: safari-1-first
-- tapOn: Download your first pack
-# The tool takes a choice under the download bar for a visible one.
-- scrollUntilVisible: { element: "20", centerElement: true }
-- tapOn: "20"
+- tapOn: I know a group
+- extendedWaitUntil: { visible: What do you know.*, timeout: 30000 }
+- scrollUntilVisible: { element: Anything, centerElement: true }
+- tapOn: Anything
+# The tool takes a choice under the bottom bar for a visible one.
+- scrollUntilVisible: { element: 50 for a trip, centerElement: true }
+- tapOn: 50 for a trip
 - takeScreenshot: safari-2-new
-- tapOn: Download 20.*
-- extendedWaitUntil: { visible: .*Ready offline, timeout: 240000 }
-- takeScreenshot: safari-3-ready
+- tapOn: Name photos
+- extendedWaitUntil: { visible: 1 of .*, timeout: 120000 }
+- tapOn: Close
+- scrollUntilVisible: { element: Anything.*to name.*, centerElement: true, timeout: 60000 }
+- extendedWaitUntil: { visible: .*works without signal, timeout: 300000 }
+- takeScreenshot: safari-3-saved

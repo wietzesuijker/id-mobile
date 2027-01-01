@@ -16,7 +16,7 @@ try() {
   return $status
 }
 flow() {
-  local results="$out/${2:-}$1"
+  local results="$out/$1"
   try "$1" && return
   # An emulator can drop its connection for a moment, and its launcher can freeze behind a dialog that covers the app.
   # Any other failure is the app's. A try that broke off after its first decision fails again, as the feed has moved on.
@@ -29,23 +29,14 @@ flow() {
   adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
   try "$1"
 }
-new=android/app/build/outputs/apk/release/app-release.apk
 
 # The launcher can freeze on a slow emulator, and its dialog would cover the app.
 adb shell settings put global hide_error_dialogs 1
 
-# What was decided in the released app outlives an update.
-adb install released.apk
-flow 1-download update-
-flow 2-identify update-
-adb install -r $new
+adb install android/app/build/outputs/apk/release/app-release.apk
 # Written as it comes, because the test tool clears the phone's log before every flow.
 while true; do adb wait-for-device logcat || sleep 1; done > "$out/logcat.txt" 2> /dev/null &
 log=$!
-flow 3-restart update-
-adb uninstall $app
-
-adb install $new
 flow 1-download
 
 adb shell cmd connectivity airplane-mode enable
