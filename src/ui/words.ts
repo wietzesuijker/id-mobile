@@ -1,10 +1,14 @@
 import type { ApiErrorKind } from '../api/client';
+import type { Question } from '../core/question';
 import type { Decision, HoldReason, Identification } from '../core/types';
 import type { DecisionRecord } from '../db/store';
 import { plainName } from './TaxonName';
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const describe = (d: Decision) => (d.kind === 'pass' ? 'Reviewed, no name' : plainName(d.taxon));
+
+export const askFor = ({ choices: [a, b, ...more] }: Question) =>
+  (a && b && more.length === 0 ? `${plainName(a.taxon)} or ${plainName(b.taxon)}?` : 'Which of these is it?');
 
 /** Who named it, and whether they agree. Newest first. */
 export const namedBy = (given: Identification[]) => {

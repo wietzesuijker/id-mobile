@@ -15,6 +15,7 @@ export type Picture = number | string;
 
 /** Where the questions of a round come from: the set inside the app, or a feed on this phone. */
 type Source = {
+  /** Only reads, because a screen that follows the store asks it again after every write. */
   start(store: Store): Promise<Asked[]>;
   next(store: Store, asked: Asked[]): Promise<Question | null>;
 };
@@ -22,7 +23,6 @@ type Source = {
 const starter: Source = {
   /** The answers given before the app was closed, so the first round goes on where it was. */
   async start(store) {
-    await store.saveTaxa(starterTaxa);
     const asked: Asked[] = [];
     for (;;) {
       const question = nextOfSet(starterQuestions, starterAgain, asked);
@@ -62,6 +62,12 @@ const feed = (packId: string): Source => ({
   },
 });
 
+/** The question a round would open with now, or null when it has none left. */
+export async function firstQuestion(store: Store, packId?: string): Promise<Question | null> {
+  const source = packId ? feed(packId) : starter;
+  return source.next(store, await source.start(store));
+}
+
 export type Round = {
   /** Undefined while loading, null when the round is over. */
   question: Question | null | undefined;
@@ -86,6 +92,7 @@ export function useRound(packId: string | undefined): Round {
   useEffect(() => {
     let gone = false;
     (async () => {
+      if (source === starter) await store.saveTaxa(starterTaxa);
       const asked = rounds === 0 ? await source.start(store) : [];
       const question = await source.next(store, asked);
       if (!gone) setState({ asked, question, answer: null });

@@ -1,0 +1,75 @@
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import type { Pack } from '../db/packs';
+import { useApp } from './app-state';
+import { Trash2 } from './icons';
+import { Actions, Button, IconButton, T } from './primitives';
+import { Thumb } from './Slip';
+import { space } from './theme';
+import { plural } from './words';
+
+const SIDE = 132;
+
+/** One group someone chose, as a row of its photos that still wait. */
+export function Feed({ pack, photos }: { pack: Pack; photos: string[] }) {
+  const { filling, fill, remove, online } = useApp();
+  const router = useRouter();
+  const [asking, setAsking] = useState(false);
+  const practice = pack.kind === 'practice';
+  const busy = filling.has(pack.id);
+  const left = pack.total - pack.decided;
+  const incomplete = pack.photosMissing > 0 || !pack.namesReady;
+  const toCome = pack.photosMissing + pack.referencesMissing;
+  const waiting = left === 0 ? 'All done' : `${left} ${practice ? 'to learn from' : 'to name'}`;
+  const status = busy && toCome > 0 ? `saving ${plural(toCome, 'photo')}`
+    : busy && incomplete ? 'saving names'
+      : incomplete ? 'not all saved on this phone yet' : 'saved on this phone';
+  const open = () => (practice
+    ? router.push({ pathname: '/round', params: { feed: pack.id } })
+    : router.push({ pathname: '/pack/[id]', params: { id: pack.id } }));
+  return (
+    <View style={styles.feed}>
+      <View style={styles.head}>
+        <Pressable
+          accessibilityRole="button" testID={`pack-${pack.label}`} style={styles.names} onPress={open}
+          accessibilityLabel={`${pack.label}. ${waiting}, ${status}`}
+        >
+          <T as="heading" accessibilityRole="text">{pack.label}</T>
+          <T as="small" tone="quiet">{waiting}, {status}</T>
+        </Pressable>
+        <IconButton icon={Trash2} label={`Delete ${pack.label}`} onPress={() => setAsking(true)} disabled={busy || asking} />
+      </View>
+      {asking ? (
+        <View style={styles.ask}>
+          <T>Delete these photos from this phone? {practice ? 'The species you matched stay.' : 'Names you have not sent stay in Your names.'}</T>
+          <Actions>
+            <Button kind="tonal" label="Keep" grow onPress={() => setAsking(false)} />
+            <Button kind="plain" label="Delete" grow disabled={busy} onPress={() => void remove(pack.id)} />
+          </Actions>
+        </View>
+      ) : photos.length > 0 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+          {photos.map((uri) => (
+            <Pressable key={uri} onPress={open} accessible={false} tabIndex={-1} style={styles.photo}><Thumb uri={uri} size={SIDE} /></Pressable>
+          ))}
+        </ScrollView>
+      ) : null}
+      {asking || busy || (!incomplete && pack.referencesMissing === 0) ? null : (
+        <View style={styles.ask}>
+          {online ? <Button kind="tonal" label="Finish the download" onPress={() => void fill(pack.id)} />
+            : incomplete ? <T as="small">Connect to finish the download.</T> : null}
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  feed: { gap: space.m },
+  head: { flexDirection: 'row', alignItems: 'center', paddingLeft: space.l, paddingRight: space.xs },
+  names: { flex: 1, minHeight: 48, justifyContent: 'center', gap: space.xs },
+  ask: { gap: space.m, paddingHorizontal: space.l },
+  strip: { gap: 2, paddingHorizontal: space.l },
+  photo: { width: SIDE, height: SIDE },
+});

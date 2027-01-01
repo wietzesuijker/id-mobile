@@ -101,15 +101,15 @@ export default function Layout() {
             contentStyle: { backgroundColor: theme.page },
           }}
         >
-          <Stack.Screen name="index" options={{ title: 'ID Mobile' }} />
+          <Stack.Screen name="index" options={{ title: 'ID Mobile', headerShown: false }} />
           <Stack.Screen name="round" options={{ headerShown: false }} />
-          <Stack.Screen name="new" options={{ title: 'New pack' }} />
+          <Stack.Screen name="new" options={{ title: 'I know a group' }} />
           <Stack.Screen name="pack/[id]" options={{ title: '' }} />
           <Stack.Screen name="name/[uuid]" options={sheet('Name it')} />
           <Stack.Screen name="photos/[uuid]" options={sheet('Photos')} />
           <Stack.Screen name="compare/[uuid]" options={sheet('Compare')} />
           <Stack.Screen name="review/[uuid]" options={{ title: 'Review' }} />
-          <Stack.Screen name="outbox" options={{ title: 'Outbox' }} />
+          <Stack.Screen name="outbox" options={{ title: 'Your names' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         </Stack>
       </AppProvider>

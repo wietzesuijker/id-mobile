@@ -3,18 +3,17 @@ import { useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ROUND } from '../core/round';
-import { credit } from '../core/photo';
+import { useApp } from '../ui/app-state';
 import { Choices } from '../ui/Choices';
 import { Search, X } from '../ui/icons';
-import { placeAndDate } from '../ui/ObservationView';
 import { Button, IconButton, T } from '../ui/primitives';
 import { useGround, usePictures, useRound } from '../ui/questions';
+import { Record } from '../ui/Record';
 import { Reveal } from '../ui/Reveal';
 import { RoundEnd } from '../ui/RoundEnd';
 import { Stand } from '../ui/Stand';
-import { plainName } from '../ui/TaxonName';
+import { askFor } from '../ui/words';
 import { BRAND, space, useLayout, useTheme } from '../ui/theme';
-import { WholePhoto } from '../ui/WholePhoto';
 
 /** Eight photos, each with a few species to pick from, and after every pick what it is. */
 export default function RoundScreen() {
@@ -28,6 +27,8 @@ export default function RoundScreen() {
   const source = photo && picture?.(photo, 'large');
   const ground = useGround(photo, source);
   const over = question === null;
+  const { store } = useApp();
+  useEffect(() => { if (!feed) void store.saveSetting('welcomed', '1'); }, [feed, store]);
   const scroll = useRef<ScrollViewInstance>(null);
   const shown = question?.observation.uuid;
   useEffect(() => scroll.current?.scrollTo({ y: 0, animated: false }), [shown, answer]);
@@ -40,7 +41,7 @@ export default function RoundScreen() {
     answer ? <Reveal asked={answer} picture={picture} /> : (
       <View style={styles.ask}>
         <View style={styles.words}>
-          <T as="title">{ask(question.choices.map((c) => plainName(c.taxon)))}</T>
+          <T as="title">{askFor(question)}</T>
           {feed || asked.length > 0 ? null : <T>Tell look-alikes apart, eight photos at a time.</T>}
         </View>
         <Choices choices={question.choices} picture={picture} onPick={pick} />
@@ -59,9 +60,9 @@ export default function RoundScreen() {
       {question && photo && source ? (
         <>
           <View style={[styles.fill, beside && styles.beside]}>
-            {beside ? <View style={styles.fill}><Record question={question} source={source} share={0.8} /></View> : null}
+            {beside ? <View style={styles.fill}><Record observation={question.observation} source={source} share={0.8} /></View> : null}
             <ScrollView ref={scroll} style={styles.fill} contentContainerStyle={styles.body}>
-              {beside ? null : <Record question={question} source={source} share={short ? 0.32 : 0.4} />}
+              {beside ? null : <Record observation={question.observation} source={source} share={short ? 0.32 : 0.4} />}
               {words}
             </ScrollView>
           </View>
@@ -79,25 +80,6 @@ export default function RoundScreen() {
         </ScrollView>
       )}
     </Stand>
-  );
-}
-
-const ask = (names: string[]) => (names.length === 2 ? `${names[0]} or ${names[1]}?` : 'Which of these is it?');
-
-function Record({ question: { observation }, source, share }: {
-  question: NonNullable<ReturnType<typeof useRound>['question']>; source: number | string; share: number;
-}) {
-  const router = useRouter();
-  return (
-    <View>
-      <WholePhoto
-        picture={source} share={share} label="Photo of the record, open it large"
-        onPress={() => router.push({ pathname: '/photos/[uuid]', params: { uuid: observation.uuid } })}
-      />
-      <View style={styles.credit}>
-        <T as="small" tone="quiet">{placeAndDate(observation)}. {credit(observation.photos[0]!)}</T>
-      </View>
-    </View>
   );
 }
 
@@ -125,7 +107,6 @@ const styles = StyleSheet.create({
   body: { flexGrow: 1, gap: space.m },
   ask: { flexGrow: 1, gap: space.m },
   words: { paddingHorizontal: space.l, gap: space.xs },
-  credit: { paddingHorizontal: space.l, paddingTop: space.s },
   bar: { paddingHorizontal: space.l, paddingTop: space.s, width: '100%', maxWidth: 640, alignSelf: 'center' },
   column: { width: '100%', maxWidth: 720, alignSelf: 'center' },
 });

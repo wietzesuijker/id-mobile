@@ -16,7 +16,15 @@ export type PackFilter = {
   order: 'newest' | 'waited' | 'oldest' | 'random';
   /** Within `NEAR_KM` of here. Missing from packs made by early builds. */
   near?: Position | null;
+  /** Missing for everything that waits. */
+  focus?: Focus | null;
 };
+
+/**
+ * Records that stop at a species and still wait, which one more person with the same name nearly always settles
+ * (497 of 500 random ones in January 2027), or only those of threatened or of introduced species.
+ */
+export type Focus = 'finish' | 'threatened' | 'introduced';
 
 export const NEAR_KM = 50;
 /** The lowest and highest record id a feed holds, which is where its next batch goes on. */
@@ -38,6 +46,8 @@ const needsName = (f: PackFilter): Record<string, string> => ({
   ...scope(f),
   quality_grade: 'needs_id',
   photos: 'true',
+  ...(f.focus ? { hrank: 'species' } : {}),
+  ...(f.focus === 'threatened' || f.focus === 'introduced' ? { [f.focus]: 'true' } : {}),
   // iNaturalist's own "unknown" group is mostly records that people have already called "Life".
   ...(!f.taxon && f.group === 'unnamed' ? { identified: 'false' } : {}),
 });
