@@ -66,7 +66,7 @@ for (const [setting, use] of Object.entries(SETTINGS))
       await page.goto('./');
       await expect(page.getByTestId('outbox')).toBeVisible();
       await check(page, 'c-home', setting);
-      await downloadPack(page, { blind: true });
+      await downloadPack(page);
       await page.getByTestId('pack-Everything').first().click();
       await expect(page.getByTestId('names-hidden')).toBeVisible();
       await check(page, 'd-hidden', setting);

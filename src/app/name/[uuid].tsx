@@ -3,7 +3,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { Agreement } from '../../core/compare';
 import { credit } from '../../core/photo';
 import { needsDisagreementAnswer } from '../../core/reconcile';
 import type { Observation, Taxon } from '../../core/types';
@@ -11,20 +10,14 @@ import type { Store } from '../../db/store';
 import { openPhoto } from '../../platform/photos';
 import { useApp, useLive } from '../../ui/app-state';
 import { NameSearch } from '../../ui/NameSearch';
-import { Button, T } from '../../ui/primitives';
+import { Actions, Button, T } from '../../ui/primitives';
 import { RecordStand } from '../../ui/RecordStand';
+import { ENOUGH, takenFor } from '../../ui/taken';
 import { Among, plainName, TaxonName } from '../../ui/TaxonName';
 import { space, useLayout, useTheme } from '../../ui/theme';
-import { namedBy } from '../../ui/words';
+import { namedBy, suggestedTo } from '../../ui/words';
 
-type Step = { at: 'search' } | { at: 'reveal'; taxon: Taxon; agreement: Agreement } | { at: 'coarser'; taxon: Taxon };
-
-const REVEAL: Record<Agreement, string> = {
-  same: 'The same name is already there.',
-  finer: 'Yours is more exact than the name on record.',
-  coarser: 'The name on record is more exact than yours.',
-  different: 'The name on record is something else.',
-};
+type Step = { at: 'search' } | { at: 'reveal' | 'coarser'; taxon: Taxon };
 
 /** Comments typed but not saved, by observation. shortcut: lost when the app is killed, store them if that bites. */
 const drafts = new Map<string, string>();
@@ -34,18 +27,22 @@ export default function NameScreen() {
   const { uuid, pack, pick } = useLocalSearchParams<{ uuid: string; pack?: string; pick?: string }>();
   const router = useRouter();
   const { store, decide } = useApp();
+  // Picked on the screen underneath, which leaves only the question about it.
+  const [picked] = useState(() => (pick === 'feed' ? takenFor(uuid) : null));
   const load = useCallback(async (s: Store) => {
-    const [observation, blindPick, [from], record] = await Promise.all([
-      s.observation(uuid), s.blindPick(uuid), s.packs(pack ?? ''), s.decisionFor(uuid),
+    const [observation, blindPick, near, record] = await Promise.all([
+      s.observation(uuid), s.blindPick(uuid), s.nearby(uuid), s.decisionFor(uuid),
     ]);
     const before = record?.decision.kind === 'identify' ? record.decision : null;
     return {
       observation,
-      blind: !blindPick && !record && from?.blind === true,
-      preset: pick ? before : null,
+      blind: !blindPick && !record,
+      /** Too few species near a record would give the hidden name away. */
+      few: (near?.species.length ?? 0) < ENOUGH,
+      preset: pick === 'mine' ? before : null,
       comment: before?.body ?? '',
     };
-  }, [uuid, pack, pick]);
+  }, [uuid, pick]);
   const data = useLive(load);
   const [step, setStep] = useState<Step | null>(null);
   const [typed, setTyped] = useState(() => drafts.get(uuid));
@@ -57,14 +54,15 @@ export default function NameScreen() {
   if (!observation && data?.observation) setObservation(data.observation);
 
   if (!data || !observation) return null;
-  const { blind, preset } = data;
+  const { blind, few, preset } = data;
   // Coming from a held decision, only the comment shown with it is sent, never a draft from somewhere else.
   const body = step === null && preset ? (preset.body ?? '') : (typed ?? data.comment);
   const setBody = (text: string) => {
     drafts.set(uuid, text);
     setTyped(text);
   };
-  const now: Step = step ?? (preset ? { at: 'coarser', taxon: preset.taxon } : { at: 'search' });
+  const ask = (taxon: Taxon): Step => ({ at: needsDisagreementAnswer(taxon, observation.taxon) ? 'coarser' : 'reveal', taxon });
+  const now: Step = step ?? (preset ? { at: 'coarser', taxon: preset.taxon } : picked ? ask(picked) : { at: 'search' });
 
   const save = async (taxon: Taxon, disagreement: boolean | null) => {
     if (chosen.current) return;
@@ -75,17 +73,15 @@ export default function NameScreen() {
     if (taken) drafts.delete(uuid);
     router.back();
   };
-  const settle = (taxon: Taxon) =>
-    needsDisagreementAnswer(taxon, observation.taxon) ? setStep({ at: 'coarser', taxon }) : save(taxon, null);
   const choose = async (taxon: Taxon) => {
     if (choosing.current) return;
     choosing.current = true;
     setUnsaved(false);
     try {
       await store.saveTaxa([taxon]);
-      const agreement = blind ? (await store.pickBlind(observation, taxon)).agreement : null;
-      if (agreement === null) await settle(taxon);
-      else setStep({ at: 'reveal', taxon, agreement });
+      const differs = blind && (await store.pickBlind(observation, taxon)).agreement === 'different';
+      if (differs || needsDisagreementAnswer(taxon, observation.taxon)) setStep(ask(taxon));
+      else await save(taxon, null);
     } catch {
       setUnsaved(true);
     } finally {
@@ -96,34 +92,39 @@ export default function NameScreen() {
   if (now.at === 'search')
     return (
       <NameSearch
-        observation={observation} packId={pack ?? null} blind={blind} unsaved={unsaved}
+        observation={observation} packId={pack ?? null} blind={blind && few} unsaved={unsaved}
         body={body} onBody={setBody} onChoose={(t) => void choose(t)}
       />
     );
 
   const existing = observation.taxon!;
   const by = namedBy(observation.identifications.filter((i) => i.current).reverse());
-  const another = <Button kind="plain" label="Choose another name" onPress={() => setStep({ at: 'search' })} />;
+  const another = (kind: 'plain' | 'tonal') => (
+    <Button kind={kind} grow={kind === 'tonal'} label="Choose another name" testID="another" onPress={() => setStep({ at: 'search' })} />
+  );
 
-  if (now.at === 'reveal' && now.agreement !== 'coarser')
+  if (now.at === 'reveal')
     return (
       <Asked
-        observation={observation} title="Your name and theirs" question={REVEAL[now.agreement]}
-        actions={<><Button label={`Keep ${plainName(now.taxon)}`} testID="keep" onPress={() => void save(now.taxon, null)} />{another}</>}
+        observation={observation} title="Two names" question="You see it differently"
+        actions={
+          <Actions>
+            <Button kind="tonal" grow label={`Keep ${plainName(now.taxon)}`} testID="keep" onPress={() => void save(now.taxon, null)} />
+            {another('tonal')}
+          </Actions>
+        }
       >
+        <T style={styles.words}>You and the first name differ. That is worth knowing. Keep yours only if the photo shows it.</T>
         <Two>
           <Half taxon={now.taxon} by="Your name" />
-          <Half taxon={existing} by={by} />
+          <Half taxon={existing} by={by} from={suggestedTo(observation, existing)} />
         </Two>
-        {now.agreement === 'different' ? (
-          <T style={styles.words}>Either of you may be right. Keep yours if the photo supports it.</T>
-        ) : null}
       </Asked>
     );
 
   const theirs = plainName(existing);
   return (
-    <Asked observation={observation} title="One question" question={`Could it still be ${theirs}?`} actions={another}>
+    <Asked observation={observation} title="One question" question={`Could it still be ${theirs}?`} actions={another('plain')}>
       <View style={styles.words}>
         <TaxonName taxon={existing} />
         <T as="small" tone="quiet">{by}</T>
@@ -164,7 +165,7 @@ function Two({ children }: { children: ReactNode }) {
 }
 
 /** One of the two names, with a photo of the species when this phone has one. */
-function Half({ taxon, by }: { taxon: Taxon; by: string }) {
+function Half({ taxon, by, from }: { taxon: Taxon; by: string; from?: string | null }) {
   const theme = useTheme();
   const load = useCallback((s: Store) => s.references([taxon.id]), [taxon.id]);
   const reference = useLive(load)?.get(taxon.id);
@@ -173,6 +174,7 @@ function Half({ taxon, by }: { taxon: Taxon; by: string }) {
       <View style={styles.cell}>
         <TaxonName taxon={taxon} large />
         <T as="small">{by}</T>
+        {from ? <T as="small">{from}</T> : null}
       </View>
       {reference ? (
         <>

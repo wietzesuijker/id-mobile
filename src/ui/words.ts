@@ -1,8 +1,10 @@
 import type { ApiErrorKind } from '../api/client';
+import { compare } from '../core/compare';
+import type { Moved } from '../core/moved';
 import type { Question } from '../core/question';
 import type { Since } from '../core/since';
 import type { Decision, HoldReason, Identification, Observation, Taxon } from '../core/types';
-import type { DecisionRecord } from '../db/store';
+import type { BlindPick, DecisionRecord } from '../db/store';
 import { plainName } from './TaxonName';
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -14,6 +16,33 @@ export const askFor = ({ choices: [a, b, ...more] }: Question) =>
 /** What to ask about a record that waits, without giving away what others called it. */
 export const waitingFor = ({ taxon }: Observation) =>
   (taxon ? 'Someone has named this. What do you see?' : 'Nobody has named this yet. What do you see?');
+
+/** What an answer just did for its record. `pick` is missing when the earlier name was already in sight. */
+export const justSaid = (d: Decision, pick: BlindPick | null) => {
+  if (d.kind === 'pass' || !pick) return describe(d);
+  const agreement = pick.existing && compare(d.taxon, pick.existing);
+  const more = !agreement ? 'Yours is the first name'
+    : agreement === 'same' ? 'The first name says the same'
+      : agreement === 'finer' ? `You took it to ${d.taxon.rank}` : null;
+  return more ? `${plainName(d.taxon)}. ${more}` : plainName(d.taxon);
+};
+
+/** What a feed moved on, one line for each thing that happened. */
+export const movedLines = (m: Moved) => [
+  m.same > 0 && `${plural(m.same, 'says', 'say')} the same as the first name`,
+  m.finer > 0 && `${plural(m.finer, 'is', 'are')} more exact than the first name`,
+  m.coarser > 0 && `${plural(m.coarser, 'is', 'are')} less exact than the first name`,
+  m.different > 0 && `${plural(m.different, 'differs', 'differ')} from ${m.same > 0 ? 'it' : 'the first name'}`,
+  m.unnamed > 0 && `${m.unnamed} had no name yet`,
+  m.passed > 0 && `${m.passed} you could not tell`,
+].filter((line) => line !== false);
+
+/** Where the first name came from, when iNaturalist's image model offered it. */
+export const suggestedTo = ({ observer, identifications }: Observation, name: Taxon) => {
+  const first = identifications.find((i) => i.current && i.taxon.id === name.id);
+  return first?.suggested
+    ? `${first.login === observer ? 'The photographer' : 'Someone'} chose this from iNaturalist's image suggestion.` : null;
+};
 
 /** What someone else did with a name after it was sent. */
 export const heard = (mine: Taxon, { kind, other }: Extract<Since, { other: Identification }>) => ({
@@ -106,7 +135,7 @@ export const STOPPED: Record<ApiErrorKind | 'unsaved', string> = {
 };
 
 export const couldNot: Record<ApiErrorKind | 'unsaved', string> = {
-  offline: 'You are offline. Connect to download a pack.',
+  offline: 'You are offline. Connect to get new photos.',
   auth: 'Your sign-in has expired. Sign in again under Settings.',
   busy: 'iNaturalist is busy. Try again in a few minutes.',
   rejected: 'iNaturalist did not accept this search. Try a different group or place.',

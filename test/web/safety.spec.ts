@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import { MIGRATIONS } from '../../src/db/db';
 import { FIRST_VERSION } from '../core/fixtures';
 import {
-  damage, decide, downloadPack, fillStorage, hoverfly, named, nameIt, openPack, save, saved, SETTLED_MS, signIn, test,
+  damage, decide, downloadPack, fillStorage, hoverfly, named, nameIt, openPack, save, saved, SETTLED_MS, signIn, startPack, test,
 } from './inaturalist';
 
 test('names from the first version open after the update, even with a full storage', async ({ page }) => {
@@ -17,12 +17,12 @@ test('names from the first version open after the update, even with a full stora
   await save(page, old);
   await page.addInitScript(fillStorage);
   await page.goto('./');
-  await page.getByTestId('pack-Everything').click();
+  await page.getByTestId('pack-Anything').click();
   await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
-  await decide(page, 'agree');
+  await decide(page, 'pass');
   await expect(page.getByTestId('refused')).toContainText('could not be saved');
   await page.evaluate(() => (window as unknown as { makeRoom(): void }).makeRoom());
-  await decide(page, 'agree');
+  await decide(page, 'pass');
   await expect(page.getByText('3 of 4', { exact: true })).toBeVisible();
   await page.goto('./outbox');
   await expect(page.getByTestId('decision-pending')).toHaveCount(2);
@@ -39,9 +39,9 @@ test('deleting a pack after a save that failed leaves nothing of it behind', asy
   await page.evaluate(() => (window as unknown as { makeRoom(): void }).makeRoom());
   // Not a reload, which would open the database afresh.
   await page.goBack();
-  await page.getByRole('button', { name: 'Delete Everything' }).click();
+  await page.getByRole('button', { name: 'Delete Anything' }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(page.getByTestId('pack-Everything')).toHaveCount(0);
+  await expect(page.getByTestId('pack-Anything')).toHaveCount(0);
   await page.goto('./manifest.json');
   const db = await saved(page);
   for (const table of ['pack', 'pack_item', 'checklist'])
@@ -50,18 +50,16 @@ test('deleting a pack after a save that failed leaves nothing of it behind', asy
 
 test('a pack whose photos were deleted on iNaturalist can be finished', async ({ page, context, inat }) => {
   await context.route(/photos\/\d+\/large/, (r) => r.fulfill({ status: 404, body: '' }));
-  await page.goto('./');
-  await page.getByTestId('new-pack').click();
-  await page.getByTestId('download').click();
+  await startPack(page);
   await expect(page.getByRole('button', { name: 'Finish the download' })).toBeVisible({ timeout: SETTLED_MS });
   await openPack(page);
   await decide(page, 'agree');
   await page.goBack();
   inat.observations = inat.observations.map((o) => ({ ...o, photos: [] }));
   await page.getByRole('button', { name: 'Finish the download' }).click();
-  await expect(page.getByText('1 of 1 done')).toBeVisible();
+  await expect(page.getByText(/^All done, /)).toBeVisible();
 
-  await page.getByTestId('pack-Everything').click();
+  await page.getByTestId('pack-Anything').click();
   await page.getByRole('button', { name: 'Look through them again' }).click();
   await expect(page.getByText('no longer on iNaturalist')).toBeVisible();
   await page.screenshot({ path: 'test-results/no-photos.png' });
@@ -70,19 +68,17 @@ test('a pack whose photos were deleted on iNaturalist can be finished', async ({
   await page.getByTestId('drop').click();
   await expect(page.getByTestId('decision-pending')).toHaveCount(0);
   await page.goto('./');
-  await expect(page.getByText('0 of 0 done')).toBeVisible();
+  await expect(page.getByText(/^All done, /)).toBeVisible();
   await page.screenshot({ path: 'test-results/empty-home.png' });
-  await page.getByTestId('pack-Everything').click();
-  await expect(page.getByText('Nothing left in this pack')).toBeVisible();
+  await page.getByTestId('pack-Anything').click();
+  await expect(page.getByText('Nothing left here')).toBeVisible();
   await page.screenshot({ path: 'test-results/empty-pack.png' });
 });
 
 test('a tap meant for a photo that has just been replaced names nothing', async ({ page, context, inat }) => {
   await context.route(/photos\/10\/large/, (r) => r.fulfill({ status: 404, body: '' }));
   inat.observations = inat.observations.slice(0, 1);
-  await page.goto('./');
-  await page.getByTestId('new-pack').click();
-  await page.getByTestId('download').click();
+  await startPack(page);
   await expect(page.getByRole('button', { name: 'Finish the download' })).toBeVisible({ timeout: SETTLED_MS });
   let answer = () => {};
   const held = new Promise<void>((resolve) => { answer = resolve; });
@@ -91,14 +87,14 @@ test('a tap meant for a photo that has just been replaced names nothing', async 
     ...o, photos: o.photos.map((p) => ({ ...p, id: 99, url: p.url.replace('/10/', '/99/'), attribution: 'The new photo' })),
   }));
   await page.getByRole('button', { name: 'Finish the download' }).click();
-  await page.getByTestId('pack-Everything').click();
-  await expect(page.getByTestId('agree')).toBeVisible();
+  await page.getByTestId('pack-Anything').click();
+  await expect(page.getByTestId('choice-4')).toBeVisible();
   await page.waitForTimeout(600);
   const tapped = page.evaluate(() => new Promise<void>((done) => {
     new MutationObserver((_, watch) => {
       if (!document.body.innerText.includes('The new photo')) return;
       watch.disconnect();
-      document.querySelector<HTMLElement>('[data-testid=agree]')?.click();
+      document.querySelector<HTMLElement>('[data-testid=choice-4]')?.click();
       done();
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
   }));
@@ -115,7 +111,7 @@ test('a species photo that cannot be had leaves the pack ready, and can be asked
   await downloadPack(page);
   await expect(page.getByText('Finish the download')).toHaveCount(0);
   const button = (await page.getByRole('button', { name: 'Get the missing species photos' }).boundingBox())!;
-  const bin = (await page.getByRole('button', { name: 'Delete Everything' }).boundingBox())!;
+  const bin = (await page.getByRole('button', { name: 'Delete Anything' }).boundingBox())!;
   expect(bin.y + bin.height).toBeLessThanOrEqual(button.y);
   await context.unroute(/photos\/505\/medium/);
   await page.getByText('Get the missing species photos').click();
@@ -173,10 +169,9 @@ test('another account sees the name that was sent from this phone, and its own g
   await page.getByTestId('sign-in').click();
   await expect(page.getByText('Signed in as other')).toBeVisible();
   await page.goto('./');
-  await page.getByTestId('pack-Everything').click();
-  await page.getByLabel('Previous observation').click();
+  await page.getByTestId('pack-Anything').click();
+  await page.getByLabel('Previous record').click();
   await expect(page.getByText('Sent to iNaturalist')).toBeVisible();
-  await page.getByRole('button', { name: /^On record/ }).click();
   await expect(page.getByText(/^me, /)).toBeVisible();
   await nameIt(page, 'vulgaris');
   await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
@@ -258,7 +253,7 @@ test('a pack with a record that cannot be drawn says so, and the names given sta
   await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
   await damage(page);
   await page.goto('./');
-  await page.getByTestId('pack-Everything').click();
+  await page.getByTestId('pack-Anything').click();
   await expect(page.getByText('This screen stopped working')).toBeVisible();
   await page.context().route('https://github.com/**', (route) => route.fulfill({ body: '' }));
   const opening = page.waitForEvent('popup');

@@ -1,90 +1,121 @@
-import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { Check, ChevronLeft, ChevronRight, PenLine, Undo2 } from '../../ui/icons';
+import { Link, Redirect, Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Platform, View } from 'react-native';
-import type { Decision, Observation } from '../../core/types';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { credit } from '../../core/photo';
+import { needsDisagreementAnswer } from '../../core/reconcile';
+import type { Observation, Taxon } from '../../core/types';
 import type { Store } from '../../db/store';
 import { useApp, useLive } from '../../ui/app-state';
-import { ObservationView } from '../../ui/ObservationView';
+import { Choices } from '../../ui/Choices';
+import { FeedEnd } from '../../ui/FeedEnd';
+import { ChevronLeft, ChevronRight, ExternalLink, Undo2, X } from '../../ui/icons';
+import { Given, placeAndDate } from '../../ui/ObservationView';
 import { Page } from '../../ui/Page';
 import { Actions, Button, Empty, IconButton, Row, T } from '../../ui/primitives';
-import { Slip } from '../../ui/Slip';
-import { plainName } from '../../ui/TaxonName';
-import { describe, HELD, lostAnswer, REFUSED } from '../../ui/words';
+import { type Picture, useGround, usePictures } from '../../ui/questions';
+import { Stand } from '../../ui/Stand';
+import { ENOUGH, take, useAround } from '../../ui/taken';
+import { space, TOUCH, useLayout, useTheme } from '../../ui/theme';
+import { WholePhoto } from '../../ui/WholePhoto';
+import { day, describe, HELD, justSaid, lostAnswer, REFUSED, waitingFor } from '../../ui/words';
 
-/** A second tap meant for the last observation must not decide the next one unseen. */
+/** A second tap meant for the last record must not decide the next one unseen. */
 const SETTLE_MS = 400;
 
+/** Waiting records one at a time. What others called each one stays hidden until the person has answered. */
 export default function PackScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const focused = useIsFocused();
-  const { last, refused, sending, decide, undo } = useApp();
-  const load = useCallback(async (store: Store) => {
+  const { beside, short, stack } = useLayout();
+  const { store, last, refused, sending, filling, online, decide, undo } = useApp();
+  const picture = usePictures();
+  const load = useCallback(async (s: Store) => {
     const [[pack], observations, decisions, stored, picked] = await Promise.all([
-      store.packs(id), store.observations(id), store.packDecisions(id), store.photoUris(),
-      store.blindPicked(),
+      s.packs(id), s.observations(id), s.packDecisions(id), s.photoUris(), s.blindPicked(),
     ]);
-    return {
-      pack, observations, stored, picked,
-      decided: new Map(decisions.map((d) => [d.observation.uuid, d])),
-    };
+    return { pack, observations, stored, picked, decided: new Map(decisions.map((d) => [d.observation.uuid, d])) };
   }, [id]);
   const data = useLive(load);
+  /** The record on the screen, or 'done' for the ending. Records that come later do not pull anyone out of that. */
   const [at, setAt] = useState<string | null>(null);
   const [handled, setHandled] = useState(last);
+  const [turned, setTurned] = useState({ uuid: '', to: 0 });
+  const [unsaved, setUnsaved] = useState<string | null>(null);
 
   const observations = data?.observations ?? [];
-  const firstOpen = (from: number) => {
-    const order = [...observations.slice(from), ...observations.slice(0, from)];
-    return order.find((o) => !data?.decided.has(o.uuid) && o.uuid !== last?.uuid) ?? null;
-  };
+  const open = (o: Observation) => !data?.decided.has(o.uuid) && o.uuid !== last?.uuid;
+  const firstOpen = (from: number) => [...observations.slice(from), ...observations.slice(0, from)].find(open) ?? null;
 
-  // A new decision moves on to the next undecided observation. Undo comes back to the one undone.
+  // A new decision moves on to the next undecided record. Undo comes back to the one undone.
   if (data && last !== handled) {
     setHandled(last);
     if (last) setAt(firstOpen(observations.findIndex((o) => o.uuid === last.uuid) + 1)?.uuid ?? 'done');
     else if (handled) setAt(handled.uuid);
   }
+  const shown = at === 'done' ? null : (observations.find((o) => o.uuid === at) ?? firstOpen(0));
+  if (!shown && at !== 'done' && observations.length > 0) setAt('done');
 
-  const position = at ? observations.findIndex((o) => o.uuid === at) : -1;
-  const shown: Observation | null = at === 'done' ? null : (observations[position] ?? firstOpen(0));
   const index = shown ? observations.indexOf(shown) : -1;
   const uuid = shown?.uuid ?? '';
+  const turn = turned.uuid === uuid ? turned.to : 0;
+  const stage = shown ?? observations.find((o) => o.uuid === last?.uuid) ?? observations.at(-1);
+  const photo = stage?.photos[turn];
+  const source = photo && picture?.(photo, 'large');
+  const ground = useGround(photo, source);
+  // A photo that is neither in the app nor on the phone comes over the network.
+  const visible = photo && (online || data?.stored.has(photo.id) || typeof source === 'number') ? source : undefined;
 
-  const go = (by: number) => {
-    const next = observations[index + by];
-    if (next) setAt(next.uuid);
-  };
-  /** The record and its photos: a download can replace a photo while it is being looked at. */
-  const sight = [uuid, ...(shown?.photos ?? []).map((p) => p.id)].join();
+  const { near, lastPick } = useAround(uuid, last?.uuid ?? '');
+  const species = (near?.species ?? []).filter((e) => e.photo).slice(0, 6);
+
+  const mine = data?.decided.get(uuid);
+  // The record moved against this one, and only the review screen shows how.
+  const held = mine?.reason ?? null;
+  const answered = mine !== undefined || data?.picked.has(uuid) === true;
+  // Without a photo to look at, a list of names only invites a guess.
+  const choices = mine || !visible || species.length < ENOUGH ? [] : species;
+  const few = !mine && near !== undefined && choices.length === 0;
+
+  /** All that is there to tap: a download can replace a photo or bring the choices while someone looks. */
+  const sight = [uuid, ...(shown?.photos ?? []).map((p) => p.id), ...choices.map((c) => c.taxon.id)].join();
   const settling = useRef(true);
   useLayoutEffect(() => {
     settling.current = true;
     const timer = setTimeout(() => { settling.current = false; }, SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [sight]);
-  const act = async (decision: Decision) => {
+  }, [sight, focused]);
+  const scroll = useRef<ScrollViewInstance>(null);
+  useEffect(() => scroll.current?.scrollTo({ y: 0, animated: false }), [uuid]);
+
+  const act = async (run: (o: Observation) => Promise<boolean>) => {
     if (!shown || settling.current) return;
     settling.current = true;
+    setUnsaved(null);
     if (Platform.OS !== 'web') void Haptics.selectionAsync();
-    if (!(await decide(shown, decision))) settling.current = false;
+    if (!(await run(shown).catch(() => setUnsaved(shown.uuid)))) settling.current = false;
   };
-  const name = () => shown && router.push({ pathname: '/name/[uuid]', params: { uuid: shown.uuid, pack: id } });
-
-  const mine = data?.decided.get(uuid);
-  // The record moved against this one, and only the review screen shows how.
-  const held = mine?.reason ?? null;
-  const hidden = data?.pack?.blind === true && !data.picked.has(uuid) && !data.decided.has(uuid);
-  const canAgree = !hidden && !held && shown?.taxon != null;
-  const agree = () => shown?.taxon && void act({ kind: 'identify', taxon: shown.taxon, disagreement: null, body: null });
-  const pass = () => void act({ kind: 'pass' });
+  const pass = () => void act((o) => decide(o, { kind: 'pass' }));
+  const choose = (taxon: Taxon) => void act(async (o) => {
+    await store.saveTaxa([taxon]);
+    const differs = !answered && (await store.pickBlind(o, taxon)).agreement === 'different';
+    if (!differs && !needsDisagreementAnswer(taxon, o.taxon))
+      return decide(o, { kind: 'identify', taxon, disagreement: null, body: null });
+    take(o.uuid, taxon);
+    router.push({ pathname: '/name/[uuid]', params: { uuid: o.uuid, pack: id, pick: 'feed' } });
+    return true;
+  });
+  const name = () => router.push({ pathname: '/name/[uuid]', params: { uuid, pack: id } });
+  const go = (by: number) => setAt(observations[index + by]?.uuid ?? at);
 
   useEffect(() => {
-    if (Platform.OS !== 'web' || !focused) return;
+    if (Platform.OS !== 'web' || !focused || !uuid) return;
     const keys: Record<string, () => unknown> = {
-      a: () => canAgree && agree(), i: () => !held && name(), r: () => !held && pass(), ArrowLeft: () => go(-1), ArrowRight: () => go(1),
+      i: () => !held && name(), r: () => !held && pass(), ArrowLeft: () => go(-1), ArrowRight: () => go(1),
+      ...Object.fromEntries(choices.map((c, i) => [i + 1, () => choose(c.taxon)])),
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target instanceof HTMLInputElement) return;
@@ -95,89 +126,173 @@ export default function PackScreen() {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  if (!data) return null;
-  if (!data.pack)
-    return <Page><Empty title="This pack is gone">It was deleted from this phone.</Empty></Page>;
-
-  const lastOne = last && data.decided.get(last.uuid);
-  const undoRow = refused && [uuid, last?.uuid].includes(refused.uuid) ? (
-    <T as="small" tone="warn" accessibilityLiveRegion="polite" testID="refused">{REFUSED[refused.why]}</T>
-  ) : last && lastOne?.state === 'pending' && lastOne.cutOff === null ? (
-    <View key={last.uuid} accessibilityLiveRegion="polite">
-      <Row>
-        <T as="small" style={{ flex: 1 }} numberOfLines={2}>Last one: {describe(last.decision)}. Not sent.</T>
-        <Button kind="plain" label="Undo" icon={Undo2} testID="undo" onPress={() => void undo()} />
-      </Row>
-    </View>
-  ) : null;
-
-  if (data.pack.total === 0)
+  if (!data || !picture) return null;
+  const { pack } = data;
+  const half = stack ? undefined : styles.half;
+  if (pack?.kind === 'practice') return <Redirect href={{ pathname: '/round', params: { feed: id } }} />;
+  if (!pack || pack.total === 0)
     return (
       <Page>
-        <Stack.Screen options={{ title: data.pack.label }} />
-        <Empty title="Nothing left in this pack">Its photos are no longer on iNaturalist.</Empty>
+        <Stack.Screen options={{ title: pack?.label ?? '', headerShown: true }} />
+        {!pack ? <Empty title="These photos are gone">They were deleted from this phone.</Empty>
+          : filling.has(id) ? <Empty title="Getting photos">They show here as they come.</Empty>
+            : <Empty title="Nothing left here">These photos are no longer on iNaturalist.</Empty>}
       </Page>
     );
 
-  if (!shown)
-    return (
-      <Page bar={undoRow}>
-        <Stack.Screen options={{ title: data.pack.label }} />
-        <Empty
-          title={`All ${data.pack.total} done`}
-          action={<Button label="Open the outbox" testID="to-outbox" onPress={() => router.replace('/outbox')} />}
-        >
-          Your names are saved on this phone. They go to iNaturalist when you send them.
-        </Empty>
-        <Button kind="tonal" label="Look through them again" onPress={() => setAt(observations[0]?.uuid ?? null)} />
-      </Page>
-    );
+  const lastOne = last && data.decided.get(last.uuid);
+  const why = unsaved === uuid && shown ? 'unsaved' : refused && [uuid, last?.uuid].includes(refused.uuid) ? refused.why : null;
+  const undoRow = why ? (
+    <T as="small" tone="warn" accessibilityLiveRegion="polite" testID="refused">{REFUSED[why]}</T>
+  ) : last && lastPick !== undefined && lastOne?.state === 'pending' && lastOne.cutOff === null && (!mine || mine === lastOne) ? (
+    <Row key={last.uuid} accessibilityLiveRegion="polite">
+      <T as="small" style={styles.fill}>{justSaid(last.decision, lastPick)}.</T>
+      <Button kind="plain" label="Undo" icon={Undo2} testID="undo" onPress={() => void undo()} />
+    </Row>
+  ) : null;
+
+  const look = shown && (
+    <Look observation={shown} at={turn} picture={visible} onTurn={(to) => setTurned({ uuid, to })} share={beside ? 0.8 : short || stack ? 0.32 : 0.4} />
+  );
 
   return (
-    <View style={{ flex: 1 }}>
-      <Stack.Screen
-        options={{
-          title: `${index + 1} of ${observations.length}`,
-          headerRight: () => (
-            <Row>
-              <IconButton icon={ChevronLeft} label="Previous observation" disabled={index === 0} onPress={() => go(-1)} />
-              <IconButton
-                icon={ChevronRight} label="Next observation" testID="next" disabled={index === observations.length - 1}
-                onPress={() => go(1)}
-              />
-            </Row>
-          ),
-        }}
-      />
-      <ObservationView
-        observation={shown} stored={data.stored} hidden={hidden}
-        above={mine ? (
-          <Slip tone={held ? 'warnTint' : 'tint'}>
-            <T as="strong">{describe(mine.decision)}</T>
-            <T as="small">
-              {held ? HELD[held].title : mine.state === 'sent' ? 'Sent to iNaturalist'
-                : lostAnswer(mine, sending)?.title ?? 'You chose this. Not sent yet'}
-            </T>
-          </Slip>
-        ) : null}
-      >
-        {undoRow}
-        {held ? (
-          <Button
-            label="Check this one" testID="to-review"
-            onPress={() => router.push({ pathname: '/review/[uuid]', params: { uuid } })}
+    <Stand colour={ground} screen style={[styles.fill, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }]}>
+      <Stack.Screen options={{ title: pack.label, headerShown: false }} />
+      <View style={styles.top}>
+        <View style={styles.side}>
+          <IconButton icon={X} label="Close" onPress={() => router.dismissTo('/')} testID="close-pack" />
+        </View>
+        {shown ? <T as="strong">{index + 1} of {observations.length}</T> : null}
+        <View style={styles.side}>
+          {shown ? <IconButton icon={ChevronLeft} label="Previous record" disabled={index === 0} onPress={() => go(-1)} testID="previous" /> : null}
+          {shown ? <IconButton icon={ChevronRight} label="Next record" disabled={index === observations.length - 1} onPress={() => go(1)} testID="next" /> : null}
+        </View>
+      </View>
+      {shown ? (
+        <View style={[styles.fill, beside && styles.beside]}>
+          {beside ? <ScrollView style={styles.fill}>{look}</ScrollView> : null}
+          <ScrollView ref={scroll} style={styles.fill} contentContainerStyle={styles.body} tabIndex={Platform.OS === 'web' ? 0 : undefined}>
+            {beside ? null : look}
+            <View style={styles.words}>
+              <T as="title">
+                {!mine ? waitingFor(shown) : mine.decision.kind === 'pass' ? 'You gave this no name' : `You said ${describe(mine.decision)}`}
+              </T>
+              {mine ? (
+                <T>
+                  {held ? HELD[held].title : mine.state === 'sent' ? 'Sent to iNaturalist'
+                    : lostAnswer(mine, sending)?.title ?? 'Not sent yet. It goes to iNaturalist when you send your names.'}
+                </T>
+              ) : choices.length > 0 ? <T as="small" tone="quiet">Seen within {near!.radiusKm} km</T> : null}
+            </View>
+            {choices.length > 0 ? (
+              <View style={[styles.near, beside && !stack && styles.low]}><Choices choices={choices} picture={picture} onPick={choose} /></View>
+            ) : null}
+            {answered ? <Said observation={shown} online={online} /> : (
+              <T as="small" tone="quiet" testID="names-hidden" style={styles.words}>Notes and comments show once you have answered.</T>
+            )}
+          </ScrollView>
+        </View>
+      ) : (
+        <ScrollView style={styles.fill} contentContainerStyle={styles.column} tabIndex={Platform.OS === 'web' ? 0 : undefined}>
+          <FeedEnd
+            pack={pack} waiting={observations.filter(open).length}
+            onContinue={() => setAt(firstOpen(0)?.uuid ?? 'done')} onAgain={() => setAt(observations[0]!.uuid)}
           />
-        ) : <Actions>
-          <Button kind="plain" label="Pass" testID="pass" onPress={pass} hint="Marks it reviewed without a name" />
-          <Button kind={canAgree ? 'tonal' : 'filled'} label="Name it" icon={PenLine} grow testID="name-it" onPress={name} />
-          {canAgree ? (
-            <Button
-              label="Agree" icon={Check} grow testID="agree" onPress={agree}
-              accessibilityLabel={`Agree with ${plainName(shown.taxon!)}`}
-            />
-          ) : null}
-        </Actions>}
-      </ObservationView>
+        </ScrollView>
+      )}
+      <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.m) }]}>
+        {undoRow}
+        {!shown ? null : held ? (
+          <Button label="Check this one" testID="to-review" onPress={() => router.push({ pathname: '/review/[uuid]', params: { uuid } })} />
+        ) : (
+          <Actions>
+            <View style={half}>
+              <Button kind={few && visible ? 'filled' : 'tonal'} grow label={mine ? 'Change' : few ? 'Search any name' : 'Another name'} testID="name-it" onPress={name} />
+            </View>
+            {mine?.decision.kind === 'pass' ? null : (
+              <View style={half}>
+                <Button kind="tonal" grow label="Can't tell from this photo" testID="pass" onPress={pass} hint="Marks it reviewed without a name" />
+              </View>
+            )}
+          </Actions>
+        )}
+      </View>
+    </Stand>
+  );
+}
+
+/** One photo of the record in full, and where, when and by whom under it. No `picture` when this phone cannot show it now. */
+function Look({ observation: o, at, onTurn, picture, share }: {
+  observation: Observation; at: number; onTurn: (to: number) => void; picture: Picture | undefined; share: number;
+}) {
+  const router = useRouter();
+  const photo = o.photos[at];
+  const count = o.photos.length;
+  return (
+    <View>
+      {photo && picture ? (
+        <WholePhoto
+          key={photo.id} picture={picture} share={share}
+          label={count > 1 ? `Photo ${at + 1} of ${count} of the record, open it large` : 'Photo of the record, open it large'}
+          onPress={() => router.push({ pathname: '/photos/[uuid]', params: { uuid: o.uuid } })}
+        />
+      ) : (
+        <T style={styles.missing}>
+          {photo ? 'This photo is not on your phone. It will load when you are online.' : 'The photos of this record are no longer on iNaturalist.'}
+        </T>
+      )}
+      <View style={styles.under}>
+        <T as="small" tone="quiet" style={styles.credit}>
+          {placeAndDate(o)}. {o.obscured ? 'Exact place hidden. ' : ''}{photo ? credit(photo) : ''}
+        </T>
+        {count > 1 ? (
+          <Row>
+            <T as="small">Photo {at + 1} of {count}</T>
+            <IconButton icon={ChevronRight} label="Next photo" onPress={() => onTurn((at + 1) % count)} testID="next-photo" />
+          </Row>
+        ) : null}
+      </View>
     </View>
   );
 }
+
+/** What others said about the record. Only for someone who has answered. */
+function Said({ observation: o, online }: { observation: Observation; online: boolean }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.said}>
+      {o.identifications.filter((i) => i.current).reverse().map((i) => <Given key={i.uuid} identification={i} />)}
+      {o.notes ? <T>{o.notes}</T> : null}
+      {o.comments?.map((c) => (
+        <View key={c.uuid}><T as="small" tone="quiet">{c.login}, {day(c.createdAt)}</T><T>{c.body}</T></View>
+      ))}
+      {online ? (
+        <Link href={`https://www.inaturalist.org/observations/${o.id}`} asChild>
+          {/* Link hands on neither its own target nor a style that is a function or a list. */}
+          <Pressable style={styles.link} {...{ hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' } }}>
+            <T as="strong">Open on iNaturalist</T><ExternalLink size={20} color={theme.ink} />
+          </Pressable>
+        </Link>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  half: { flex: 1, alignSelf: 'stretch' },
+  near: { flexGrow: 1 },
+  low: { maxHeight: 420 },
+  beside: { flexDirection: 'row', gap: space.l },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xs },
+  side: { flexDirection: 'row', width: 2 * TOUCH },
+  body: { flexGrow: 1, gap: space.m, paddingBottom: space.s },
+  words: { paddingHorizontal: space.l, gap: space.xs },
+  missing: { paddingHorizontal: space.l, paddingVertical: space.xxl },
+  under: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.s, paddingHorizontal: space.l },
+  credit: { flexGrow: 1, flexShrink: 1, flexBasis: 160, paddingVertical: space.s },
+  said: { gap: space.m, paddingHorizontal: space.l },
+  link: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: space.s, minHeight: TOUCH },
+  bar: { paddingHorizontal: space.l, paddingTop: space.s, gap: space.xs, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  column: { width: '100%', maxWidth: 720, alignSelf: 'center' },
+});

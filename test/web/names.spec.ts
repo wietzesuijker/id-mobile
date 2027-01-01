@@ -50,12 +50,12 @@ test('shows what others said about the names that were sent, a different name fi
 test('removing every group keeps the names, sent or not', async ({ page }) => {
   await sendAll(page);
   await page.goto('./');
-  await page.getByTestId('pack-Everything').click();
+  await page.getByTestId('pack-Anything').click();
   await page.getByText('Look through them again').click();
   await page.getByTestId('name-it').click();
   await page.getByTestId('name-search').fill('vulgaris');
   await page.getByTestId('result-0').click();
-  await expect(page.getByText(/^Last one: Common Yellowjacket/)).toBeVisible();
+  await expect(page.getByText(/^Common Yellowjacket\b.*\.$/).filter({ visible: true })).toBeVisible();
   await page.goto('./settings');
   await page.getByTestId('clear').click();
   await expect(page.getByText(/Names you have not sent stay/)).toBeVisible();

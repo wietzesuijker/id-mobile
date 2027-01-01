@@ -17,7 +17,7 @@ export const common = taxon(5, 'Vespula vulgaris', 'species', 10, 'Common Yellow
 export const hoverfly = taxon(9, 'Eristalis tenax', 'species', 10, 'Common Drone Fly', [1, 7, 8]);
 const insects = taxon(1, 'Insecta', 'class', 50, 'Insects', []);
 const RARE = [11, 12, 13].map((id) => taxon(id, `Vespula rara${id}`, 'species', 10, `Rare Yellowjacket ${id}`, [1, 2, 3]));
-const TAXA = [insects, wasps, ground, german, common, hoverfly];
+const TAXA = [insects, wasps, ground, german, common, hoverfly, ...RARE];
 
 /** The drone fly's photo may not be kept. */
 const toCompare = (t: RawTaxon) => ({
@@ -29,9 +29,10 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0
 
 export const named = (login: string, t: RawTaxon, n: number, body = '') => ({
   uuid: uuid(900 + n), current: true, disagreement: false, created_at: '2026-08-02T10:00:00Z', body, user: { login }, taxon: t,
+  vision: false,
 });
 
-const observation = (n: number, t: RawTaxon) => ({
+export const observation = (n: number, t: RawTaxon) => ({
   id: n, uuid: uuid(n), observed_on: '2026-08-01', place_guess: `Meadow ${n}`, obscured: false, description: '',
   // One record with a position is enough for species photos, and keeps a download to one lookup.
   location: n === 1 ? '45.5,-73.6' : null,
@@ -106,9 +107,9 @@ export class INaturalist {
     const ids = url.searchParams.get('id')?.split(',').map(Number);
     if (path === '/observations') return page(route, this.observations.filter((o) => !ids || ids.includes(o.id)));
     if (path === '/observations/species_counts') {
-      const found = [german, common, hoverfly].map((t) => ({ count: 1, taxon: { ...t, default_photo: toCompare(t) as ReturnType<typeof toCompare> | null } }));
-      // Around a record there are enough species, so that the app does not ask again for a wider circle.
-      if (url.searchParams.has('lat')) found.push(...RARE.map((t) => ({ count: 1, taxon: { ...t, default_photo: null } })));
+      const found = [german, common, hoverfly].map((t) => ({ count: 1, taxon: { ...t, default_photo: toCompare(t) } }));
+      // Around a record there are enough species to choose from, and the app does not ask again for a wider circle.
+      if (url.searchParams.has('lat')) found.push(...RARE.map((t) => ({ count: 1, taxon: { ...t, default_photo: toCompare(t) } })));
       return page(route, found);
     }
     if (path === '/taxa') return page(route, TAXA.filter((t) => ids?.includes(t.id)));
@@ -133,23 +134,45 @@ export const test = base.extend<{ inat: INaturalist }>({
 /** A download asks iNaturalist up to six times, a second apart, before it says how it ended. */
 export const SETTLED_MS = 15_000;
 
-export async function downloadPack(p: Page, { blind = false } = {}) {
+/** Starts a feed of everything and goes back to Home, while the rest of it is still on its way. */
+export async function startPack(p: Page) {
   await p.goto('./');
-  await p.getByTestId('new-pack').click();
-  if (blind) await p.getByTestId('blind').click();
-  await p.getByTestId('download').click();
-  await expect(p.getByText('Ready offline').first()).toBeVisible({ timeout: SETTLED_MS });
+  // A phone without feeds opens on the first round, which has the same button.
+  await p.getByRole('button', { name: 'I know a group' }).click();
+  const tile = p.getByTestId('group-any');
+  const begin = p.getByTestId('download');
+  await expect(tile.or(begin)).toBeVisible();
+  // The second time the form opens on what was chosen the first time.
+  if (await tile.isVisible()) await tile.click();
+  await begin.click();
+  await expect(p).toHaveURL(/\/pack\//);
+  await p.getByTestId('close-pack').click();
+}
+
+/** Leaves the app on Home, with one feed of four records complete on the phone. */
+export async function downloadPack(p: Page) {
+  await startPack(p);
+  await expect(p.getByText(/, saved on this phone$/).first()).toBeVisible({ timeout: SETTLED_MS });
+  // The round stays mounted below the screens that came after it.
+  await p.goto('./');
 }
 
 export async function openPack(p: Page) {
-  await p.getByTestId('pack-Everything').click();
+  await p.getByTestId('pack-Anything').click();
   await expect(p.getByText('1 of 4', { exact: true })).toBeVisible();
 }
 
-/** Waits out the moment in which the app ignores a second tap. */
+/** The first name of each of the four records, as someone would type it. */
+const FIRST = ['germanica', 'germanica', 'vespula', 'vulgaris'];
+
+/** Waits out the moment in which the app ignores a second tap. To agree is to give the name that the record has, unseen. */
 export async function decide(p: Page, how: 'agree' | 'pass') {
   await p.waitForTimeout(500);
-  await p.getByTestId(how).click();
+  if (how === 'pass') return p.getByTestId('pass').click();
+  const choice = p.getByTestId(`choice-${german.id}`);
+  if (await choice.isVisible()) return choice.click();
+  const at = await p.getByText(/^\d of \d$/).textContent();
+  await nameIt(p, FIRST[Number(at![0]) - 1]!);
 }
 
 export async function nameIt(p: Page, typed: string) {
