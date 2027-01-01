@@ -66,6 +66,35 @@ test('deleting a pack after a save that failed leaves nothing of it behind', asy
     expect(db.exec(`SELECT count(*) FROM ${table}`)[0]!.values).toEqual([[0]]);
 });
 
+test('a pack whose photos were deleted on iNaturalist can be finished', async ({ page, context, inat }) => {
+  await context.route(/photos\/\d+\/large/, (r) => r.fulfill({ status: 404, body: '' }));
+  await page.goto('./');
+  await page.getByTestId('new-pack').click();
+  await page.getByTestId('download').click();
+  await expect(page.getByRole('button', { name: 'Finish the download' })).toBeVisible();
+  await openPack(page);
+  await decide(page, 'agree');
+  await page.goBack();
+  inat.observations = inat.observations.map((o) => ({ ...o, photos: [] }));
+  await page.getByRole('button', { name: 'Finish the download' }).click();
+  await expect(page.getByText('1 of 1 done')).toBeVisible();
+
+  await page.getByTestId('pack-Everything').click();
+  await page.getByRole('button', { name: 'Look through them again' }).click();
+  await expect(page.getByText('no longer on iNaturalist')).toBeVisible();
+  await page.screenshot({ path: 'test-results/no-photos.png' });
+  await page.goto('./outbox');
+  await page.getByTestId('decision-pending').click();
+  await page.getByTestId('drop').click();
+  await expect(page.getByTestId('decision-pending')).toHaveCount(0);
+  await page.goto('./');
+  await expect(page.getByText('0 of 0 done')).toBeVisible();
+  await page.screenshot({ path: 'test-results/empty-home.png' });
+  await page.getByTestId('pack-Everything').click();
+  await expect(page.getByText('Nothing left in this pack')).toBeVisible();
+  await page.screenshot({ path: 'test-results/empty-pack.png' });
+});
+
 test('a species photo that cannot be had leaves the pack ready, and can be asked for later', async ({ page, context }) => {
   await context.route(/photos\/505\/medium/, (r) => r.fulfill({ status: 403, headers: { 'Access-Control-Allow-Origin': '*' }, body: 'no' }));
   await downloadPack(page);

@@ -129,6 +129,12 @@ export function PhotoPager({ photos, stored, subject }: {
     const { width, height } = e.nativeEvent.layout;
     setSize({ width, height });
   };
+  if (photos.length === 0)
+    return (
+      <View style={[styles.mount, styles.missing]}>
+        <Text style={styles.missingText}>The photos of this record are no longer on iNaturalist.</Text>
+      </View>
+    );
   return (
     <View style={styles.mount} onLayout={onLayout}>
       <ScrollView
