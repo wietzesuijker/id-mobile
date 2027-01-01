@@ -1,0 +1,280 @@
+import { ApiError, type Api } from '../../src/api/client';
+import type { Held } from '../../src/core/filter';
+import type { ChecklistEntry, Observation, Taxon } from '../../src/core/types';
+import type { WantedPhoto } from '../../src/db/store';
+import { fillPack, removePack, topUp, wantsFill, type PhotoFiles } from '../../src/sync/download';
+import {
+  germanica, identification, identify, insects, memoryStore, observation, pack, taxon, vespidae, vespula, vulgaris,
+} from './helpers';
+
+const here = { lat: 45.5, lng: -73.6 };
+const located = (id: number, over: Partial<Observation> = {}) => observation(id, { location: here, ...over });
+const entry = (t: Taxon, count: number, photo: number | null = t.id + 70): ChecklistEntry =>
+  ({ taxon: t, count, photo: photo === null ? null : { id: photo, template: `https://photos.test/${photo}/{size}.jpg`, attribution: '' } });
+const others = [6, 7, 8, 9, 10].map((id) => entry(taxon(id, `Vespula ${id}`, [insects, vespidae, vespula]), 1, null));
+const wifi = { signedIn: false, cellular: false };
+const practice = { ...pack, id: 'p', kind: 'practice' as const };
+
+/** Behaves like iNaturalist for what a feed reads, newest record first. */
+function fakeServer(observations: Observation[]) {
+  const records = new Map(observations.map((o) => [o.id, o]));
+  const asked = { pack: [] as (Held | null)[], nearby: [] as (number | null)[], radius: [] as number[] };
+  const server = {
+    records, asked,
+    near: [entry(germanica, 9), ...others] as ChecklistEntry[],
+    unreadable: new Set<number>(),
+    api: {
+      pack: async (_: unknown, size: number, __: boolean, kind: string, held: Held | null) => {
+        asked.pack.push(held);
+        const all = [...records.values()].sort((a, b) => b.id - a.id);
+        return (kind === 'practice' || !held ? all : all.filter((o) => o.id < held.min)).slice(0, size);
+      },
+      observations: async (ids: number[]) =>
+        new Map(ids.flatMap((id) => (records.has(id) ? [[id, server.unreadable.has(id) ? 'unreadable' : records.get(id)!]] : []))),
+      nearby: async (_: unknown, within: number | null, radius: number) => {
+        asked.nearby.push(within);
+        asked.radius.push(radius);
+        return server.near;
+      },
+      checklist: async () => [entry(vulgaris, 9)],
+      taxa: async (ids: number[]) => [insects, vespidae, vespula].filter((t) => ids.includes(t.id)),
+    } as unknown as Api,
+  };
+  return server;
+}
+
+function fakeFiles(fails: (w: WantedPhoto) => boolean = () => false) {
+  const saved: string[] = [];
+  const removed: string[] = [];
+  const files: PhotoFiles = {
+    save: async (w) => {
+      if (fails(w)) throw new Error('network');
+      saved.push(`${w.photo.id} ${w.size}`);
+      return { uri: `file://${w.photo.id}-${w.size}`, bytes: 100 };
+    },
+    remove: async (uri) => void removed.push(uri),
+  };
+  return { files, saved, removed };
+}
+
+test('a new feed gets its records, their photos, the species near each one and the names, and removing it removes the files', async () => {
+  const store = await memoryStore();
+  const server = fakeServer([located(1), located(2, { taxon: germanica }), observation(3)]);
+  const { files, saved, removed } = fakeFiles();
+  await store.addPack(pack);
+  expect(wantsFill((await store.packs())[0]!)).toBe(true);
+  expect(await fillPack(store, server.api, files, 'q', wifi)).toBe(0);
+
+  const [filled] = await store.packs();
+  expect(filled).toMatchObject({ total: 3, exhausted: true, photosMissing: 0, referencesMissing: 0, nearbyMissing: 0, namesReady: true });
+  expect(wantsFill(filled!)).toBe(false);
+  expect(saved.sort()).toEqual(['10 large', '20 large', '30 large', '74 medium']);
+  expect(server.asked.nearby).toEqual([vespidae.id, vespidae.id]);
+  expect(await store.nearby('obs-2')).toMatchObject({ radiusKm: 50, species: [{ taxon: germanica, count: 9, uri: 'file://74-medium' }] });
+  expect(await store.nearby('obs-3')).toEqual({ radiusKm: 50, species: [] });
+  expect((await store.searchTaxa('vespidae', 'q')).length).toBe(1);
+  expect((await store.searchTaxa('common yellowjacket', 'q')).length).toBe(1);
+
+  await removePack(store, files, 'q');
+  expect(removed).toHaveLength(4);
+  expect(await store.photoBytes()).toBe(0);
+});
+
+test('a feed that runs low goes on below the records it has, until there are no more', async () => {
+  const store = await memoryStore();
+  const server = fakeServer(Array.from({ length: 25 }, (_, i) => observation(i + 1)));
+  const { files } = fakeFiles();
+  await store.addPack(pack);
+  await fillPack(store, server.api, files, 'q', wifi);
+  expect(await store.packs()).toMatchObject([{ total: 20, exhausted: false }]);
+  await fillPack(store, server.api, files, 'q', wifi);
+  expect(server.asked.pack).toEqual([null]);
+
+  for (const o of (await store.observations('q')).slice(0, 11)) await store.decide(o, identify(germanica));
+  await fillPack(store, server.api, files, 'q', wifi);
+  expect(server.asked.pack).toEqual([null, { min: 6, max: 25 }]);
+  expect(await store.packs()).toMatchObject([{ total: 25, exhausted: true, photosMissing: 0 }]);
+  expect((await store.observations('q')).map((o) => o.id).slice(18)).toEqual([7, 6, 5, 4, 3, 2, 1]);
+  for (const o of await store.observations('q')) await store.decide(o, identify(germanica));
+  await fillPack(store, server.api, files, 'q', wifi);
+  expect(server.asked.pack).toHaveLength(2);
+});
+
+test('few species near a record widens the lookup once', async () => {
+  const store = await memoryStore();
+  const server = fakeServer([located(1)]);
+  server.near = [entry(germanica, 2)];
+  await store.addPack(pack);
+  await fillPack(store, server.api, fakeFiles().files, 'q', wifi);
+  expect(server.asked.radius).toEqual([50, 500]);
+  expect(await store.nearby('obs-1')).toMatchObject({ radiusKm: 500 });
+});
+
+test('a fill that iNaturalist is too busy for stops at that record, keeps the photos, and goes on the next time', async () => {
+  const store = await memoryStore();
+  const server = fakeServer([located(1), located(2), located(3)]);
+  const { files } = fakeFiles();
+  let busy = true;
+  const api = { ...server.api, nearby: async (...a: Parameters<Api['nearby']>) => {
+    if (busy && server.asked.nearby.length === 1) throw new ApiError('busy', '', 429);
+    return server.api.nearby(...a);
+  } } as Api;
+  await store.addPack(pack);
+  await expect(fillPack(store, api, files, 'q', wifi)).rejects.toMatchObject({ kind: 'busy' });
+  expect(server.asked.nearby).toHaveLength(1);
+  expect(await store.packs()).toMatchObject([{ total: 3, photosMissing: 0, nearbyMissing: 2, namesReady: false }]);
+  busy = false;
+  await fillPack(store, api, files, 'q', wifi);
+  expect(server.asked.nearby).toHaveLength(3);
+  expect(await store.packs()).toMatchObject([{ nearbyMissing: 0, namesReady: true }]);
+});
+
+test('a record iNaturalist will not answer for does not hold up the ones after it', async () => {
+  const store = await memoryStore();
+  const server = fakeServer([located(1), located(2)]);
+  let first = true;
+  const api = { ...server.api, nearby: async (...a: Parameters<Api['nearby']>) => {
+    if (first) { first = false; throw new ApiError('rejected', '', 422); }
+    return server.api.nearby(...a);
+  } } as Api;
+  await store.addPack(pack);
+  await fillPack(store, api, fakeFiles().files, 'q', wifi);
+  expect(await store.packs()).toMatchObject([{ nearbyMissing: 0 }]);
+  expect((await store.nearby('obs-2'))!.species).toEqual([]);
+  expect((await store.nearby('obs-1'))!.species).toHaveLength(1);
+});
+
+test('a download that fails to get names still finishes its photos first', async () => {
+  const store = await memoryStore();
+  const server = fakeServer([located(1), located(2)]);
+  const api = { ...server.api, checklist: async () => { throw new ApiError('busy', ''); } } as Api;
+  await store.addPack(pack);
+  await expect(fillPack(store, api, fakeFiles().files, 'q', wifi)).rejects.toMatchObject({ kind: 'busy' });
+  expect(await store.packs()).toMatchObject([{ photosMissing: 0, referencesMissing: 0, namesReady: false }]);
+});
+
+test('a name given to a record, and its genus, can be found offline even if the area checklist lacks them', async () => {
+  const polistes = taxon(6, 'Polistes', [insects, vespidae]);
+  const rare = taxon(7, 'Polistes dominula', [insects, vespidae, polistes]);
+  const rival = taxon(8, 'Polistes gallicus', [insects, vespidae, polistes]);
+  const store = await memoryStore();
+  const server = fakeServer([observation(1, { taxon: rare, identifications: [identification('ann', rival)] })]);
+  const api = { ...server.api, taxa: async (ids: number[]) => [insects, vespidae, vespula, polistes].filter((t) => ids.includes(t.id)) } as Api;
+  await store.addPack(pack);
+  await fillPack(store, api, fakeFiles().files, 'q', wifi);
+  expect((await store.searchTaxa('polistes', 'q')).map((t) => t.name).sort())
+    .toEqual(['Polistes', 'Polistes dominula', 'Polistes gallicus']);
+});
+
+test('a download resumes where it stopped', async () => {
+  const store = await memoryStore();
+  const server = fakeServer([located(1), located(2), located(3)]);
+  let broken = true;
+  const { files, saved } = fakeFiles((w) => broken && w.photo.id === 20);
+  await store.addPack(pack);
+  expect(await fillPack(store, server.api, files, 'q', wifi)).toBe(1);
+  expect(await store.packs()).toMatchObject([{ photosMissing: 1, namesReady: true }]);
+  broken = false;
+  expect(await fillPack(store, server.api, files, 'q', wifi)).toBe(0);
+  expect(saved.sort()).toEqual(['10 large', '20 large', '30 large', '74 medium']);
+  expect(server.asked.nearby).toHaveLength(3);
+});
+
+test('a photo no longer on iNaturalist does not keep a pack unfinished', async () => {
+  const photo = (id: number, at = 'a') => ({ id, template: `https://photos.test/${id}/${at}/{size}.jpg`, attribution: '' });
+  const start = [
+    observation(1, { photos: [photo(10), photo(11)] }), observation(2), observation(3),
+    observation(4, { photos: [photo(40)] }), observation(5), observation(6),
+  ];
+  const store = await memoryStore();
+  const server = fakeServer(start);
+  const { files } = fakeFiles(({ photo: { id, template } }) => [11, 20, 30, 50, 60].includes(id) || template.includes('40/a'));
+  await store.addPack(pack);
+  await topUp(store, server.api, 'q', false);
+  await store.decide(start[2]!, identify(germanica));
+  server.records.set(1, { ...start[0]!, photos: [photo(10)], identifications: [] });
+  server.records.delete(2);
+  server.records.delete(3);
+  server.records.set(4, { ...start[3]!, photos: [photo(40, 'b')] });
+  server.unreadable.add(5);
+  server.records.set(6, { ...start[5]!, photos: [photo(61)] });
+
+  expect(await fillPack(store, server.api, files, 'q', wifi)).toBe(1);
+
+  const kept = (await store.observations('q')).sort((a, b) => a.id - b.id);
+  expect(kept.map((o) => [o.id, o.photos.map((p) => p.id)])).toEqual([[1, [10]], [3, []], [4, [40]], [5, [50]], [6, [61]]]);
+  expect(kept[0]!.identifications).toEqual(start[0]!.identifications);
+  expect(await store.packs()).toMatchObject([{ total: 5, photosMissing: 1 }]);
+
+  expect(await store.undo('obs-3')).toBe(true);
+  expect(await store.packs()).toMatchObject([{ total: 4 }]);
+});
+
+test('a download that fails offline keeps every record', async () => {
+  const store = await memoryStore();
+  const server = fakeServer([located(1)]);
+  const api = { ...server.api, observations: async () => { throw new ApiError('offline', 'no network'); } } as Api;
+  await store.addPack(pack);
+  expect(await fillPack(store, api, fakeFiles(() => true).files, 'q', wifi)).toBe(2);
+  expect(await store.packs()).toMatchObject([{ total: 1, photosMissing: 1, namesReady: true }]);
+});
+
+test('a species photo that cannot be had leaves the pack ready', async () => {
+  const store = await memoryStore();
+  const server = fakeServer([located(1)]);
+  await store.addPack(pack);
+  expect(await fillPack(store, server.api, fakeFiles((w) => w.size === 'medium').files, 'q', wifi)).toBe(1);
+  expect(await store.packs()).toMatchObject([{ namesReady: true, photosMissing: 0, referencesMissing: 1 }]);
+});
+
+test('two feeds that want the same photo fetch it once', async () => {
+  const store = await memoryStore();
+  const { api } = fakeServer([located(1)]);
+  await store.addPack(pack);
+  await store.addPack({ ...pack, id: 'r' });
+  const saved: string[] = [];
+  const save: PhotoFiles['save'] = async ({ photo, size }) => {
+    saved.push(`${photo.id} ${size}`);
+    await new Promise((done) => setTimeout(done, 5));
+    return { uri: `${photo.id}`, bytes: 1 };
+  };
+  const files = { save, remove: async () => {} };
+  await Promise.all([fillPack(store, api, files, 'q', wifi), fillPack(store, api, files, 'r', wifi)]);
+  expect(saved.sort()).toEqual(['10 large', '74 medium']);
+});
+
+test('asking twice for the same feed at once fills it once', async () => {
+  const store = await memoryStore();
+  const server = fakeServer([located(1)]);
+  await store.addPack(pack);
+  const { files } = fakeFiles();
+  await Promise.all([fillPack(store, server.api, files, 'q', wifi), fillPack(store, server.api, files, 'q', wifi)]);
+  expect(server.asked.pack).toHaveLength(1);
+});
+
+test('on mobile data only the next five records get their photos', async () => {
+  const store = await memoryStore();
+  const server = fakeServer(Array.from({ length: 8 }, (_, i) => located(i + 1)));
+  const { files, saved } = fakeFiles();
+  await store.addPack(pack);
+  await fillPack(store, server.api, files, 'q', { signedIn: false, cellular: true });
+  expect(saved.sort()).toEqual(['40 large', '50 large', '60 large', '70 large', '74 medium', '80 large']);
+  expect(await store.packs()).toMatchObject([{ photosMissing: 3, nearbyMissing: 0 }]);
+});
+
+test('a practice feed keeps only records whose species can be picked among enough others', async () => {
+  const store = await memoryStore();
+  const settled = (id: number, t: Taxon) => located(id, { grade: 'research', taxon: t });
+  const server = fakeServer([settled(1, germanica), settled(2, vulgaris), settled(3, germanica)]);
+  server.near = [entry(germanica, 9), ...[6, 7, 8].map((id) => entry(taxon(id, `Vespula ${id}`, [insects, vespidae, vespula]), 3))];
+  await store.addPack(practice);
+  await fillPack(store, server.api, fakeFiles().files, 'p', wifi);
+  expect((await store.observations('p')).map((o) => o.id)).toEqual([3, 1]);
+  expect((await store.nearby('obs-1'))!.species.map((e) => e.taxon.id)).toEqual([4, 6, 7, 8]);
+
+  await store.practise(settled(3, germanica), germanica, 4);
+  await store.removePack('p');
+  await store.addPack(practice);
+  await fillPack(store, server.api, fakeFiles().files, 'p', wifi);
+  expect((await store.observations('p')).map((o) => o.id)).toEqual([1]);
+});
