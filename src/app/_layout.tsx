@@ -26,6 +26,16 @@ void SplashScreen.preventAutoHideAsync();
 /** Opening any address directly still gives a way back to the packs. */
 export const unstable_settings = { initialRouteName: 'index' };
 
+let opening: Promise<Store> | undefined;
+/** Once per run. Android can rebuild the screens at any time, and a send under way must not be recovered then. */
+const openStore = () => (opening ??= (async () => {
+  const store = createStore(await openAppDb());
+  // A name caught mid-send by a crash belongs to the person again until they press Send.
+  // With no space to save that, the app still opens. Sending recovers it too.
+  await store.recover().catch(() => {});
+  return store;
+})());
+
 type Boot = { store: Store; login: string | null } | { error: string } | null;
 
 export default function Layout() {
@@ -38,9 +48,7 @@ export default function Layout() {
 
   useEffect(() => {
     (async () => {
-      const store = createStore(await openAppDb());
-      // A name caught mid-send by a crash belongs to the person again until they press Send.
-      await store.recover();
+      const store = await openStore();
       // A browser forgets the sign-in when the tab closes, while the store remembers who it was.
       setBoot({ store, login: (await isSignedIn()) ? (await store.setting('login')) || null : null });
     })().catch((e: unknown) => setBoot({ error: e instanceof Error ? e.message : String(e) }));

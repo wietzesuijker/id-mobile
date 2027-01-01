@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
+import { View } from 'react-native';
 import { needsDisagreementAnswer } from '../../core/reconcile';
 import type { Store } from '../../db/store';
 import { useApp, useLive } from '../../ui/app-state';
@@ -7,7 +8,7 @@ import { Given, ObservationView } from '../../ui/ObservationView';
 import { Page } from '../../ui/Page';
 import { Actions, Button, Empty, T } from '../../ui/primitives';
 import { Slip } from '../../ui/Slip';
-import { describe, HELD, REFUSED } from '../../ui/words';
+import { describe, HELD, MAYBE_SENT, REFUSED } from '../../ui/words';
 
 /** One decision beside the record as it stands now. */
 export default function Review() {
@@ -24,7 +25,7 @@ export default function Review() {
   if (!record)
     return <Page><Empty title="Nothing to review">You took this one back.</Empty></Page>;
 
-  const { observation, decision, state, reason, detail, seen } = record;
+  const { observation, decision, state, reason, detail, seen, maybeSent } = record;
   const name = describe(decision);
   const unseen = reason ? observation.identifications.filter((i) => i.current && !seen.identifications.includes(i.uuid)).reverse() : [];
   const change = (pick?: string) =>
@@ -47,6 +48,9 @@ export default function Review() {
           {decision.kind === 'identify' && decision.body ? <T as="small">{decision.body}</T> : null}
           {unseen.map((i) => <Given key={i.uuid} identification={i} />)}
           {reason ? <T as="small">{HELD[reason].text}</T> : null}
+          {state === 'pending' && maybeSent ? (
+            <View testID="maybe-sent"><T as="strong">{MAYBE_SENT.title}</T><T as="small">{MAYBE_SENT.text}</T></View>
+          ) : null}
           {detail ? <T as="small">iNaturalist said: {detail}</T> : null}
         </Slip>
       }

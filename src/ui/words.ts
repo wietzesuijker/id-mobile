@@ -35,6 +35,10 @@ export const HELD: Record<HoldReason, { title: string; text: string }> = {
     title: 'You have already named it',
     text: 'Your account has a name on this observation. Sending this one replaces it.',
   },
+  withdrawn: {
+    title: 'You withdrew this name',
+    text: 'It reached iNaturalist from your account and was withdrawn there. Sending it again adds it back.',
+  },
   contradicted: {
     title: 'Someone named it something else',
     text: 'Added while you were away, and it may not fit with yours.',
@@ -53,24 +57,32 @@ export const HELD: Record<HoldReason, { title: string; text: string }> = {
   },
 };
 
+/** For a name whose answer from iNaturalist was lost. */
+export const MAYBE_SENT = {
+  title: 'May already be sent',
+  text: 'The answer from iNaturalist never arrived. Press Send in the outbox to find out. The app checks the record first. Taking it back here does not remove it there.',
+};
+
 /** Why a decision was not taken. */
 export const REFUSED = {
   sending: 'That one was already on its way to iNaturalist, so nothing changed. You can change it once it is sent.',
   unsaved: 'That could not be saved. Check that this phone has free space, then try again.',
 };
 
-export const STOPPED: Record<ApiErrorKind, string> = {
+export const STOPPED: Record<ApiErrorKind | 'unsaved', string> = {
   offline: 'The connection dropped. Everything unsent is still here.',
   auth: 'iNaturalist asked you to sign in again. Everything unsent is still here.',
   busy: 'iNaturalist is busy. Everything unsent is still here. Try again in a few minutes.',
   rejected: 'iNaturalist refused the request. Everything unsent is still here.',
   unreadable: 'iNaturalist sent something this version cannot read. Everything unsent is still here.',
+  unsaved: 'This phone could not save what was sent. Check that it has free space, then send again. The app checks each record first.',
 };
 
-export const couldNot: Record<ApiErrorKind, string> = {
+export const couldNot: Record<ApiErrorKind | 'unsaved', string> = {
   offline: 'You are offline. Connect to download a pack.',
   auth: 'Your sign-in has expired. Sign in again under Settings.',
   busy: 'iNaturalist is busy. Try again in a few minutes.',
   rejected: 'iNaturalist did not accept this search. Try a different group or place.',
   unreadable: 'iNaturalist sent something this version cannot read.',
+  unsaved: REFUSED.unsaved,
 };

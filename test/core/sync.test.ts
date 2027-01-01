@@ -97,6 +97,68 @@ test('a refusal from the server holds that one and carries on', async () => {
   expect(await store.decisionFor('obs-1')).toMatchObject({ reason: 'rejected', detail: 'Taxon is inactive' });
 });
 
+test('a name whose answer was lost is marked as possibly sent, until the record shows what happened', async () => {
+  const { store, server, observations } = await decided(1);
+  const maybeSent = async () => (await store.decisionFor('obs-1'))!.maybeSent;
+  expect(await maybeSent()).toBe(false);
+  server.failWith(() => { throw new ApiError('auth', '', 401); });
+  await sync(store, server.api, 'me');
+  expect(await maybeSent()).toBe(false);
+  server.failWith((_, land) => { land(); throw new ApiError('offline', 'timeout'); });
+  await sync(store, server.api, 'me');
+  expect(await maybeSent()).toBe(true);
+  await store.decide(observations[0]!, identify(vulgaris));
+  expect(await maybeSent()).toBe(true);
+  expect(await sync(store, server.api, 'me')).toMatchObject({ held: 1 });
+  expect(await store.decisionFor('obs-1')).toMatchObject({ reason: 'own-id-differs', maybeSent: false });
+});
+
+test('a name that landed and was then withdrawn is not posted again unasked', async () => {
+  const { store, server } = await decided(1);
+  server.failWith((_, land) => { land(); throw new ApiError('offline', 'timeout'); });
+  await sync(store, server.api, 'me');
+  server.failWith(null);
+  const landed = server.records.get('obs-1')!;
+  server.records.set('obs-1', { ...landed, identifications: landed.identifications.map((i) => ({ ...i, current: false })) });
+  expect(await sync(store, server.api, 'me')).toMatchObject({ sent: 0, held: 1 });
+  const held = (await store.decisionFor('obs-1'))!;
+  expect(held.reason).toBe('withdrawn');
+  await store.decide(held.observation, held.decision);
+  expect(await sync(store, server.api, 'me')).toMatchObject({ sent: 1 });
+});
+
+test('records are read again when sending a batch takes long', async () => {
+  const { store, server, observations } = await decided(3);
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(0);
+  server.failWith((uuid, land) => {
+    land();
+    if (uuid !== 'obs-1') return;
+    clock.mockReturnValue(61_000);
+    server.records.set('obs-2', { ...observations[1]!, identifications: [identification('ann', vulgaris)] });
+  });
+  expect(await sync(store, server.api, 'me')).toEqual({ sent: 2, held: 1, stopped: null });
+  clock.mockRestore();
+  expect(await store.decisionFor('obs-2')).toMatchObject({ reason: 'contradicted' });
+});
+
+test('a second send started during the first joins it', async () => {
+  const { store, server } = await decided(2);
+  let second: ReturnType<typeof sync> | undefined;
+  server.failWith((_, land) => { second ??= sync(store, server.api, 'me'); land(); });
+  const first = await sync(store, server.api, 'me');
+  expect(first).toEqual({ sent: 2, held: 0, stopped: null });
+  expect(await second).toBe(first);
+  expect(server.mine()).toBe(2);
+});
+
+test('a phone with no space left stops the send and says so', async () => {
+  const { store, server } = await decided(2);
+  const full = { ...store, markSent: async () => { throw new Error('database or disk is full'); } };
+  expect(await sync(full, server.api, 'me')).toEqual({ sent: 0, held: 0, stopped: 'unsaved' });
+  expect(await sync(store, server.api, 'me')).toMatchObject({ sent: 2 });
+  expect(server.mine()).toBe(2);
+});
+
 test('an undo made while syncing is respected', async () => {
   const { store, server } = await decided(2);
   server.failWith((uuid, land) => { land(); if (uuid === 'obs-1') void store.undo('obs-2'); });

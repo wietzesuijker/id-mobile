@@ -7,7 +7,8 @@ ID Mobile collects nothing about you. It has no analytics, no advertising, no cr
 - The packs you download: observations, names, notes and photos that are public on iNaturalist.
 - The names and comments you give. Unsent ones stay until you send or undo them. Sent ones go when you delete the pack.
 - In a pack that hides existing names, the name you gave first and the name it was compared with.
-- Your iNaturalist username and sign-in, if you sign in. On Android and iOS the sign-in is kept in the system's secure storage. In a browser it lasts until you close the tab. The app never sees your password.
+- The choices you made for your last pack, to fill in the next one.
+- Your iNaturalist username and sign-in, if you sign in. On Android and iOS the sign-in is kept in the system's secure storage. In a browser the sign-in lasts until you close the tab, and the username until you sign out or clear the site's data. The app never sees your password.
 
 Android backups are turned off for the app. Uninstalling it, or clearing the site's data in a browser, removes everything above, with one exception. iOS can keep a saved sign-in after you uninstall an app, so sign out first.
 

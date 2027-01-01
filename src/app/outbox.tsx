@@ -9,7 +9,7 @@ import { Button, Empty, Row, T } from '../ui/primitives';
 import { Slip, Thumb } from '../ui/Slip';
 import { space } from '../ui/theme';
 import { CLIENT_ID } from '../api/session';
-import { describe, HELD, plural, STOPPED } from '../ui/words';
+import { describe, HELD, MAYBE_SENT, plural, STOPPED } from '../ui/words';
 
 const STATE = { pending: 'Ready to send', sending: 'Sending', sent: 'Sent' } as const;
 
@@ -62,6 +62,8 @@ export default function Outbox() {
 function Line({ record: r, photo }: { record: DecisionRecord; photo: string | undefined }) {
   const router = useRouter();
   const held = r.state === 'held' && r.reason;
+  const state = held ? HELD[held].title
+    : r.state === 'pending' && r.maybeSent ? MAYBE_SENT.title : STATE[r.state as keyof typeof STATE];
   return (
     <Pressable
       accessibilityRole="button" testID={`decision-${r.state}`}
@@ -73,7 +75,7 @@ function Line({ record: r, photo }: { record: DecisionRecord; photo: string | un
           <Thumb uri={photo} size={64} />
           <View style={styles.words}>
             <T as="strong">{describe(r.decision)}</T>
-            <T as="small" tone={held ? 'warn' : 'quiet'}>{held ? HELD[held].title : STATE[r.state as keyof typeof STATE]}</T>
+            <T as="small" tone={held ? 'warn' : 'quiet'}>{state}</T>
             <T as="small" tone="quiet" numberOfLines={2}>{r.observation.observer}{r.observation.place ? `, ${r.observation.place}` : ''}</T>
           </View>
         </Row>

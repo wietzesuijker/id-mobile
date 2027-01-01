@@ -64,6 +64,7 @@ export type HoldReason =
   | 'gone'
   | 'photos-changed'
   | 'own-id-differs'
+  | 'withdrawn'
   | 'contradicted'
   | 'refined'
   | 'rejected'

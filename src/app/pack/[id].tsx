@@ -11,7 +11,7 @@ import { Page } from '../../ui/Page';
 import { Actions, Button, Empty, IconButton, Row, T } from '../../ui/primitives';
 import { Slip } from '../../ui/Slip';
 import { plainName } from '../../ui/TaxonName';
-import { describe, REFUSED } from '../../ui/words';
+import { describe, HELD, MAYBE_SENT, REFUSED } from '../../ui/words';
 
 /** A second tap meant for the last observation must not decide the next one unseen. */
 const SETTLE_MS = 400;
@@ -72,15 +72,18 @@ export default function PackScreen() {
   };
   const name = () => shown && router.push({ pathname: '/name/[uuid]', params: { uuid: shown.uuid, pack: id } });
 
+  const mine = data?.decided.get(uuid);
+  // The record moved against this one, and only the review screen shows how.
+  const held = mine?.reason ?? null;
   const hidden = data?.pack?.blind === true && !data.picked.has(uuid) && !data.decided.has(uuid);
-  const canAgree = !hidden && shown?.taxon != null;
+  const canAgree = !hidden && !held && shown?.taxon != null;
   const agree = () => shown?.taxon && void act({ kind: 'identify', taxon: shown.taxon, disagreement: null, body: null });
   const pass = () => void act({ kind: 'pass' });
 
   useEffect(() => {
     if (Platform.OS !== 'web' || !focused) return;
     const keys: Record<string, () => unknown> = {
-      a: () => canAgree && agree(), i: name, r: pass, ArrowLeft: () => go(-1), ArrowRight: () => go(1),
+      a: () => canAgree && agree(), i: () => !held && name(), r: () => !held && pass(), ArrowLeft: () => go(-1), ArrowRight: () => go(1),
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target instanceof HTMLInputElement) return;
@@ -95,10 +98,11 @@ export default function PackScreen() {
   if (!data.pack)
     return <Page><Empty title="This pack is gone">It was deleted from this phone.</Empty></Page>;
 
+  const lastOne = last && data.decided.get(last.uuid);
   const undoRow = refused && [uuid, last?.uuid].includes(refused.uuid) ? (
     <T as="small" tone="warn" accessibilityLiveRegion="polite" testID="refused">{REFUSED[refused.why]}</T>
-  ) : last && data.decided.get(last.uuid)?.state === 'pending' ? (
-    <View accessibilityLiveRegion="polite">
+  ) : last && lastOne?.state === 'pending' && !lastOne.maybeSent ? (
+    <View key={last.uuid} accessibilityLiveRegion="polite">
       <Row>
         <T as="small" style={{ flex: 1 }} numberOfLines={2}>Last one: {describe(last.decision)}. Not sent.</T>
         <Button kind="plain" label="Undo" icon={Undo2} testID="undo" onPress={() => void undo()} />
@@ -120,7 +124,6 @@ export default function PackScreen() {
       </Page>
     );
 
-  const mine = data.decided.get(shown.uuid);
   return (
     <View style={{ flex: 1 }}>
       <Stack.Screen
@@ -140,14 +143,22 @@ export default function PackScreen() {
       <ObservationView
         observation={shown} stored={data.stored} hidden={hidden}
         above={mine ? (
-          <Slip tone="tint">
+          <Slip tone={held ? 'warnTint' : 'tint'}>
             <T as="strong">{describe(mine.decision)}</T>
-            <T as="small">{mine.state === 'sent' ? 'You sent this' : 'You chose this. Not sent yet'}</T>
+            <T as="small">
+              {held ? HELD[held].title : mine.state === 'sent' ? 'You sent this'
+                : mine.maybeSent ? MAYBE_SENT.title : 'You chose this. Not sent yet'}
+            </T>
           </Slip>
         ) : null}
       >
         {undoRow}
-        <Actions>
+        {held ? (
+          <Button
+            label="Check this one" testID="to-review"
+            onPress={() => router.push({ pathname: '/review/[uuid]', params: { uuid } })}
+          />
+        ) : <Actions>
           <Button kind="plain" label="Pass" testID="pass" onPress={pass} hint="Marks it reviewed without a name" />
           <Button kind={canAgree ? 'tonal' : 'filled'} label="Name it" icon={PenLine} grow testID="name-it" onPress={name} />
           {canAgree ? (
@@ -156,7 +167,7 @@ export default function PackScreen() {
               accessibilityLabel={`Agree with ${plainName(shown.taxon!)}`}
             />
           ) : null}
-        </Actions>
+        </Actions>}
       </ObservationView>
     </View>
   );

@@ -68,8 +68,7 @@ export default function NewPack() {
       void fill(id);
       router.back();
     } catch (e) {
-      if (!(e instanceof ApiError)) throw e;
-      setProblem(couldNot[e.kind]);
+      setProblem(couldNot[e instanceof ApiError ? e.kind : 'unsaved']);
     } finally {
       setBusy(false);
     }

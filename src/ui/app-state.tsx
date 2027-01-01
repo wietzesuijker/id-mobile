@@ -91,7 +91,6 @@ export function AppProvider({ store, initialLogin, children }: {
   const [last, setLast] = useState<LastDecision | null>(null);
   const [refused, setRefused] = useState<AppState['refused']>(null);
   const active = useRef(new Set<string>());
-  const sendLock = useRef(false);
 
   const fill = useCallback(async (packId: string) => {
     if (active.current.has(packId)) return;
@@ -147,15 +146,13 @@ export function AppProvider({ store, initialLogin, children }: {
     signOut: leave,
     remove: (packId) => removePack(store, photoFiles, packId),
     async send() {
-      if (sendLock.current || !login) return;
-      sendLock.current = true;
+      if (!login) return;
       setSending(true);
       try {
         const result = await sync(store, api, login);
         setLastSend(result);
         if (result.stopped === 'auth') await leave();
       } finally {
-        sendLock.current = false;
         setSending(false);
         setRefused(null);
       }

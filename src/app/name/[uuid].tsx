@@ -15,7 +15,7 @@ import { Button, T } from '../../ui/primitives';
 import { Slip } from '../../ui/Slip';
 import { plainName, TaxonName } from '../../ui/TaxonName';
 import { font, radius, space, TOUCH, useTheme } from '../../ui/theme';
-import { couldNot, namedBy } from '../../ui/words';
+import { couldNot, namedBy, REFUSED } from '../../ui/words';
 
 type Step = { at: 'search' } | { at: 'reveal'; taxon: Taxon; agreement: Agreement } | { at: 'coarser'; taxon: Taxon };
 
@@ -50,6 +50,8 @@ export default function NameScreen() {
   const [step, setStep] = useState<Step | null>(null);
   const [typed, setTyped] = useState(() => drafts.get(uuid));
   const chosen = useRef(false);
+  const choosing = useRef(false);
+  const [unsaved, setUnsaved] = useState(false);
   // A send can replace the record meanwhile. The name is judged against the one this screen showed.
   const [observation, setObservation] = useState<Observation | null>(null);
   if (!observation && data?.observation) setObservation(data.observation);
@@ -76,15 +78,23 @@ export default function NameScreen() {
   const settle = (taxon: Taxon) =>
     needsDisagreementAnswer(taxon, observation.taxon) ? setStep({ at: 'coarser', taxon }) : save(taxon, null);
   const choose = async (taxon: Taxon) => {
-    await store.saveTaxa([taxon]);
-    if (!blind) return settle(taxon);
-    const { agreement } = await store.pickBlind(observation, taxon);
-    if (agreement === null) return settle(taxon);
-    setStep({ at: 'reveal', taxon, agreement });
+    if (choosing.current) return;
+    choosing.current = true;
+    setUnsaved(false);
+    try {
+      await store.saveTaxa([taxon]);
+      const agreement = blind ? (await store.pickBlind(observation, taxon)).agreement : null;
+      if (agreement === null) await settle(taxon);
+      else setStep({ at: 'reveal', taxon, agreement });
+    } catch {
+      setUnsaved(true);
+    } finally {
+      choosing.current = false;
+    }
   };
 
   if (now.at === 'search')
-    return <Search observation={observation} stored={stored} packId={pack ?? null} body={body} onBody={setBody} onChoose={(t) => void choose(t)} />;
+    return <Search observation={observation} stored={stored} packId={pack ?? null} unsaved={unsaved} body={body} onBody={setBody} onChoose={(t) => void choose(t)} />;
 
   const existing = observation.taxon!;
   const pair = (
@@ -133,9 +143,9 @@ export default function NameScreen() {
   );
 }
 
-function Search({ observation, stored, packId, body, onBody, onChoose }: {
+function Search({ observation, stored, packId, unsaved, body, onBody, onChoose }: {
   observation: Observation; stored: Map<number, string>;
-  packId: string | null; body: string; onBody: (b: string) => void; onChoose: (t: Taxon) => void;
+  packId: string | null; unsaved: boolean; body: string; onBody: (b: string) => void; onChoose: (t: Taxon) => void;
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -182,6 +192,7 @@ function Search({ observation, stored, packId, body, onBody, onChoose }: {
       ) : (
         <Button kind="plain" icon={MessageSquare} label="Add a comment" testID="add-comment" onPress={() => setCommenting(true)} />
       )}
+      {unsaved ? <T tone="warn" accessibilityLiveRegion="polite" testID="unsaved">{REFUSED.unsaved}</T> : null}
       <FlatList
         keyboardDismissMode="on-drag"
         data={[...local, ...(extra ?? [])]} keyExtractor={(t) => String(t.id)} keyboardShouldPersistTaps="handled"

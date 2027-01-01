@@ -76,6 +76,7 @@ const MIGRATIONS = [
   );
   CREATE TABLE setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `,
+  'ALTER TABLE decision ADD COLUMN maybe_sent INTEGER NOT NULL DEFAULT 0',
 ];
 
 /** One connection, one operation at a time, so no read ever lands inside another caller's transaction. */

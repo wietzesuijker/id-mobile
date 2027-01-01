@@ -52,8 +52,8 @@ export async function openAppDb() {
     },
     exec: async (sql) => void sqlite.exec(sql),
     async committed() {
-      const bytes = sqlite.export();
       try {
+        const bytes = sqlite.export();
         const tx = idb.transaction('files', 'readwrite');
         tx.objectStore('files').put(bytes, 'db');
         await finished(tx);

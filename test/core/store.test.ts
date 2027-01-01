@@ -21,6 +21,17 @@ test('everything survives closing and reopening the file', async () => {
   expect(await again.pending()).toMatchObject([{ decision: { taxon: { id: 4 } }, state: 'pending' }]);
 });
 
+test('a name given in the first version survives the update', async () => {
+  const sqlite = new DatabaseSync(':memory:');
+  const store = createStore(await openDb(connection(sqlite)));
+  await store.addPack(pack, [observation(1)]);
+  await store.decide(observation(1), identify(germanica));
+  sqlite.exec('ALTER TABLE decision DROP COLUMN maybe_sent; PRAGMA user_version = 1');
+
+  const updated = createStore(await openDb(connection(sqlite)));
+  expect(await updated.pending()).toMatchObject([{ decision: { taxon: { id: 4 } }, maybeSent: false }]);
+});
+
 test('data from a newer version is refused, not damaged', async () => {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec('PRAGMA user_version = 99');
@@ -101,4 +112,27 @@ test('the first blind name stands', async () => {
   await store.addPack({ ...pack, blind: true }, [o]);
   expect(await store.pickBlind(o, germanica)).toMatchObject({ agreement: 'finer' });
   expect(await store.pickBlind(o, vespula)).toMatchObject({ pick: germanica, agreement: 'finer' });
+});
+
+test('undoing a change to a sent name leaves it sent', async () => {
+  const store = await memoryStore();
+  const o = observation(1);
+  await store.addPack(pack, [o]);
+  await store.decide(o, identify(germanica));
+  await store.markSent(o.uuid);
+  const sent = (await store.decisionFor(o.uuid))!;
+  await store.decide(o, identify(vulgaris));
+  await store.restore(sent);
+  expect(await store.decisionFor(o.uuid)).toEqual(sent);
+  expect(await store.pending()).toEqual([]);
+});
+
+test('a pack card shows first photos that are stored, undecided observations first', async () => {
+  const store = await memoryStore();
+  const all = [1, 2, 3, 4].map((n) => observation(n));
+  await store.addPack(pack, all);
+  for (const n of [1, 3, 4]) await store.savePhoto(n * 10, `file://${n}`, 1);
+  await store.decide(all[0]!, identify(germanica));
+  expect(await store.packPhotos('q')).toEqual(['file://3', 'file://4', 'file://1']);
+  expect(await store.packPhotos('q', 1)).toEqual(['file://3']);
 });

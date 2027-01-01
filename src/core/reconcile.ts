@@ -32,6 +32,7 @@ export function reconcile(
   seen: Seen,
   live: Observation | null,
   me: string,
+  maybeSent = false,
 ): Outcome {
   if (decision.kind === 'pass') return { action: live ? 'send' : 'done' };
   if (!live) return { action: 'hold', reason: 'gone' };
@@ -47,6 +48,8 @@ export function reconcile(
   if (landed) return { action: 'done' };
   if (mine && !seen.identifications.includes(mine.uuid))
     return { action: 'hold', reason: 'own-id-differs' };
+  if (maybeSent && live.identifications.some((i) => !i.current && i.login === me && i.taxon.id === pick.id))
+    return { action: 'hold', reason: 'withdrawn' };
 
   const livePhotos = new Set(live.photos.map((p) => p.id));
   if (seen.photos.some((id) => !livePhotos.has(id)) || livePhotos.size > seen.photos.length)

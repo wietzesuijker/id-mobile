@@ -270,17 +270,31 @@ test('a second tab is refused instead of overwriting the first', async ({ page, 
   await expect(second.getByTestId('pack-Everything')).toBeVisible();
 });
 
+/** Runs in the page. */
+const fillStorage = () => {
+  const put = IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put = function () { throw new DOMException('Full', 'QuotaExceededError'); };
+  Object.assign(window, { makeRoom: () => { IDBObjectStore.prototype.put = put; } });
+};
+
+test('a pack that could not be saved says so', async ({ page }) => {
+  await page.goto('./new');
+  await expect(page.getByTestId('download')).toBeEnabled();
+  await page.evaluate(fillStorage);
+  await page.getByTestId('download').click();
+  await expect(page.getByText('That could not be saved.')).toBeVisible();
+});
+
 test('a name that could not be saved is not kept or sent', async ({ page }) => {
   await downloadPack(page);
   await openPack(page);
-  await page.evaluate(() => {
-    const put = IDBObjectStore.prototype.put;
-    IDBObjectStore.prototype.put = function () { throw new DOMException('Full', 'QuotaExceededError'); };
-    Object.assign(window, { makeRoom: () => { IDBObjectStore.prototype.put = put; } });
-  });
+  await page.evaluate(fillStorage);
   await decide(page, 'agree');
   await expect(page.getByTestId('refused')).toContainText('could not be saved');
   await expect(page.getByText('1 of 4', { exact: true })).toBeVisible();
+  await nameIt(page, 'vulgaris');
+  await expect(page.getByTestId('unsaved')).toContainText('could not be saved');
+  await page.goBack();
   await page.evaluate(() => (window as unknown as { makeRoom(): void }).makeRoom());
   await page.keyboard.press('ArrowRight');
   await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
@@ -290,7 +304,7 @@ test('a name that could not be saved is not kept or sent', async ({ page }) => {
   await expect(page.getByTestId('decision-pending')).toHaveCount(1);
 });
 
-test('a name caught mid-send by a reload can be taken back', async ({ page, inat }) => {
+test('a name caught mid-send by a reload may have arrived, and says so before it is taken back', async ({ page, inat }) => {
   await signIn(page);
   await downloadPack(page);
   await openPack(page);
@@ -301,9 +315,50 @@ test('a name caught mid-send by a reload can be taken back', async ({ page, inat
   await page.getByTestId('send').click();
   await expect(page.getByTestId('decision-sending')).toBeVisible();
   await page.reload();
+  await expect(page.getByTestId('decision-pending')).toContainText('May already be sent');
   await page.getByTestId('decision-pending').click();
+  await expect(page.getByTestId('maybe-sent')).toContainText('does not remove it there');
   await page.getByTestId('drop').click();
   await expect(page.getByText('Nothing here yet')).toBeVisible();
+});
+
+test('the app opens with a full storage and a name caught mid-send', async ({ page, inat }) => {
+  await signIn(page);
+  await downloadPack(page);
+  await openPack(page);
+  await decide(page, 'agree');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  inat.beforeAccept = () => new Promise(() => {});
+  await page.goto('./outbox');
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('decision-sending')).toBeVisible();
+  await page.addInitScript(fillStorage);
+  await page.goto('./');
+  await expect(page.getByTestId('pack-Everything')).toBeVisible();
+});
+
+test('a held name can only be settled where the change is shown', async ({ page, inat }) => {
+  await signIn(page);
+  await downloadPack(page);
+  await openPack(page);
+  await decide(page, 'agree');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  inat.observations[0]!.identifications.push(named('expert', hoverfly, 50));
+  await page.goto('./outbox');
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('outcome')).toContainText('1 name held back');
+
+  await page.goto('./');
+  await page.getByTestId('pack-Everything').click();
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await page.getByLabel('Previous observation').click();
+  await expect(page.getByTestId('to-review')).toBeVisible();
+  for (const id of ['agree', 'pass', 'name-it']) await expect(page.getByTestId(id)).toHaveCount(0);
+  await page.waitForTimeout(500);
+  for (const key of ['a', 'r', 'i']) await page.keyboard.press(key);
+  await page.getByTestId('to-review').click();
+  await expect(page.getByTestId('held-reason')).toBeVisible();
+  await expect(page.getByText('expert', { exact: false }).first()).toBeVisible();
 });
 
 test('holding a key down decides one observation', async ({ page }) => {
