@@ -62,15 +62,12 @@ export async function openAppDb() {
         // What was not saved must not be sent either, so go back to what is on disk.
         sqlite.close();
         sqlite = new SQL.Database(saved);
-        throw e;
-      } finally {
-        // export() and reopening both turn this off.
         sqlite.exec('PRAGMA foreign_keys = ON');
+        throw e;
       }
     },
   });
   // A failed save goes back to these bytes, and they must have the layout this version reads.
   saved = sqlite.export();
-  sqlite.exec('PRAGMA foreign_keys = ON');
   return db;
 }

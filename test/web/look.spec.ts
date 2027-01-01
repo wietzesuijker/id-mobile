@@ -46,6 +46,10 @@ for (const [setting, use] of Object.entries(SETTINGS))
       await page.getByTestId('name-it').click();
       await page.getByTestId('name-search').fill('y');
       await check(page, '8-search', setting);
+      await page.getByTestId('compare-0').click();
+      await expect(page.getByText('The one to name')).toBeVisible();
+      await check(page, '8-compare', setting);
+      await page.goBack();
       await page.getByTestId('result-0').click();
       await expect(page.getByText('3 of 4', { exact: true })).toBeVisible();
       await check(page, '9-undo', setting);

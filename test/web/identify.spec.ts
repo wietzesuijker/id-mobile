@@ -1,6 +1,5 @@
 import { expect } from '@playwright/test';
-import initSqlJs from 'sql.js';
-import { common, decide, downloadPack, german, ground, hoverfly, named, nameIt, openPack, signIn, test } from './inaturalist';
+import { common, decide, downloadPack, fillStorage, german, ground, hoverfly, named, nameIt, openPack, signIn, test } from './inaturalist';
 
 test('names a whole pack with no connection, then sends it', async ({ page, context, inat }) => {
   await signIn(page);
@@ -39,6 +38,23 @@ test('opens and shows photos with no connection after a reload', async ({ page, 
   await openPack(page);
   const loaded = () => page.locator('img').evaluateAll((all) => all.some((i) => (i as HTMLImageElement).naturalWidth === 800));
   await expect.poll(loaded).toBe(true);
+});
+
+test('an error answer is not kept as a photo', async ({ page, context }) => {
+  let down = true;
+  // Photos without an open licence may be shown but not read. Playwright allows all sites unless told otherwise.
+  const headers = { 'Access-Control-Allow-Origin': 'https://www.inaturalist.org' };
+  await context.route(/photos\/10\//, (route) => route.fulfill(down
+    ? { status: 503, headers, contentType: 'text/html', body: 'busy' }
+    : { headers, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"/>' }));
+  await page.goto('./');
+  await page.getByTestId('new-pack').click();
+  await page.getByTestId('download').click();
+  await expect(page.getByText('1 photo not on this phone yet')).toBeVisible();
+
+  down = false;
+  await page.getByRole('button', { name: 'Finish the download' }).click();
+  await expect(page.getByText('Ready offline')).toBeVisible();
 });
 
 test('asks before sending a name the record has moved against', async ({ page, inat }) => {
@@ -184,6 +200,25 @@ test('looking at the photos keeps what was typed', async ({ page }) => {
   await expect(page.getByTestId('name-search')).toHaveValue('vulg');
 });
 
+test('compares a species with the photo while offline, then names it', async ({ page, context, inat }) => {
+  await downloadPack(page);
+  await context.setOffline(true);
+  await openPack(page);
+  await page.getByTestId('name-it').click();
+  await page.getByTestId('name-search').fill('common');
+  await expect(page.getByTestId('result-1')).toBeVisible();
+  await expect(page.getByTestId(/^compare-/)).toHaveCount(1);
+  await page.getByRole('button', { name: 'Compare with Common Yellowjacket' }).click();
+  for (const file of ['10/large', '505/medium'])
+    await expect.poll(() => page.locator(`img[src*="/${file}."]:visible`).evaluateAll((all) => all.map((i) => (i as HTMLImageElement).naturalWidth))).toEqual([800]);
+  await expect(page.getByText('(c) ann, some rights reserved')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId('name-search')).toHaveValue('common');
+  await page.getByText('Common Yellowjacket', { exact: true }).click();
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  expect(inat.identified).toEqual([]);
+});
+
 test('does not download everything when a typed group was never chosen', async ({ page }) => {
   await page.goto('./new');
   await page.getByLabel('Or one taxon, such as a family or genus', { exact: true }).fill('tenax');
@@ -271,13 +306,6 @@ test('a second tab is refused instead of overwriting the first', async ({ page, 
   await expect(second.getByTestId('pack-Everything')).toBeVisible();
 });
 
-/** Runs in the page. */
-const fillStorage = () => {
-  const put = IDBObjectStore.prototype.put;
-  IDBObjectStore.prototype.put = function () { throw new DOMException('Full', 'QuotaExceededError'); };
-  Object.assign(window, { makeRoom: () => { IDBObjectStore.prototype.put = put; } });
-};
-
 test('a pack that could not be saved says so', async ({ page }) => {
   await page.goto('./new');
   await expect(page.getByTestId('download')).toBeEnabled();
@@ -336,43 +364,6 @@ test('the app opens with a full storage and a name caught mid-send', async ({ pa
   await page.addInitScript(fillStorage);
   await page.goto('./');
   await expect(page.getByTestId('pack-Everything')).toBeVisible();
-});
-
-test('names from the first version open after the update, even with a full storage', async ({ page }) => {
-  await downloadPack(page);
-  await openPack(page);
-  await decide(page, 'agree');
-  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
-  await page.goto('./favicon.ico');
-  const bytes = await page.evaluate(() => new Promise<number[]>((resolve) => {
-    const opening = indexedDB.open('id-mobile', 1);
-    opening.onsuccess = () => {
-      const read = opening.result.transaction('files').objectStore('files').get('db');
-      read.onsuccess = () => { opening.result.close(); resolve(Array.from(read.result as Uint8Array)); };
-    };
-  }));
-  const SQL = await initSqlJs();
-  const old = new SQL.Database(Uint8Array.from(bytes));
-  old.exec('ALTER TABLE decision DROP COLUMN cut_off_at; PRAGMA user_version = 1');
-  await page.evaluate((b) => new Promise<void>((resolve) => {
-    const opening = indexedDB.open('id-mobile', 1);
-    opening.onsuccess = () => {
-      const tx = opening.result.transaction('files', 'readwrite');
-      tx.objectStore('files').put(Uint8Array.from(b), 'db');
-      tx.oncomplete = () => { opening.result.close(); resolve(); };
-    };
-  }), Array.from(old.export()));
-  await page.addInitScript(fillStorage);
-  await page.goto('./');
-  await page.getByTestId('pack-Everything').click();
-  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
-  await decide(page, 'agree');
-  await expect(page.getByTestId('refused')).toContainText('could not be saved');
-  await page.evaluate(() => (window as unknown as { makeRoom(): void }).makeRoom());
-  await decide(page, 'agree');
-  await expect(page.getByText('3 of 4', { exact: true })).toBeVisible();
-  await page.goto('./outbox');
-  await expect(page.getByTestId('decision-pending')).toHaveCount(2);
 });
 
 test('a name that was posted but could not be saved is not shown as on its way', async ({ page, inat }) => {

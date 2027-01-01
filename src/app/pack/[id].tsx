@@ -100,7 +100,7 @@ export default function PackScreen() {
   const lastOne = last && data.decided.get(last.uuid);
   const undoRow = refused && [uuid, last?.uuid].includes(refused.uuid) ? (
     <T as="small" tone="warn" accessibilityLiveRegion="polite" testID="refused">{REFUSED[refused.why]}</T>
-  ) : last && lastOne?.state === 'pending' && lastOne.cutOffAt === null ? (
+  ) : last && lastOne?.state === 'pending' && lastOne.cutOff === null ? (
     <View key={last.uuid} accessibilityLiveRegion="polite">
       <Row>
         <T as="small" style={{ flex: 1 }} numberOfLines={2}>Last one: {describe(last.decision)}. Not sent.</T>

@@ -17,6 +17,12 @@ export const hoverfly = taxon(9, 'Eristalis tenax', 'species', 10, 'Common Drone
 const insects = taxon(1, 'Insecta', 'class', 50, 'Insects', []);
 const TAXA = [insects, wasps, ground, german, common, hoverfly];
 
+/** The drone fly's photo may not be kept. */
+const toCompare = (t: RawTaxon) => ({
+  id: 500 + t.id, url: `https://inaturalist-open-data.s3.amazonaws.com/photos/${500 + t.id}/square.jpg`,
+  attribution: '(c) ann, some rights reserved', license_code: t === hoverfly ? null : 'cc-by',
+});
+
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 export const named = (login: string, t: RawTaxon, n: number, body = '') => ({
@@ -82,12 +88,12 @@ export class INaturalist {
         await this.beforeAccept();
         this.identified.push(request.postDataJSON().identification);
       }
-      return json(route, { results: [] });
+      return json(route, { results: [{ id: 1 }] });
     }
     const ids = url.searchParams.get('id')?.split(',').map(Number);
     if (path === '/observations') return page(route, this.observations.filter((o) => !ids || ids.includes(o.id)));
     if (path === '/observations/species_counts')
-      return page(route, [german, common, hoverfly].map((t) => ({ count: 1, taxon: t })));
+      return page(route, [german, common, hoverfly].map((t) => ({ count: 1, taxon: { ...t, default_photo: toCompare(t) } })));
     if (path === '/taxa') return page(route, TAXA.filter((t) => ids?.includes(t.id)));
     if (path === '/taxa/autocomplete') return page(route, [hoverfly]);
     if (path === '/users/me') return page(route, [{ id: 1, login: 'me' }]);
@@ -139,3 +145,10 @@ export async function signIn(p: Page) {
   await popup;
   await expect(p.getByText('Signed in as me')).toBeVisible();
 }
+
+/** Runs in the page. */
+export const fillStorage = () => {
+  const put = IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put = function () { throw new DOMException('Full', 'QuotaExceededError'); };
+  Object.assign(window, { makeRoom: () => { IDBObjectStore.prototype.put = put; } });
+};

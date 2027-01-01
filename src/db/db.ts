@@ -15,7 +15,7 @@ export type Db = {
   write(...statements: Statement[]): Promise<number>;
 };
 
-const MIGRATIONS = [
+export const MIGRATIONS = [
   `
   CREATE TABLE pack (
     id TEXT PRIMARY KEY,
@@ -77,6 +77,32 @@ const MIGRATIONS = [
   CREATE TABLE setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `,
   'ALTER TABLE decision ADD COLUMN cut_off_at INTEGER',
+  // The same photo can be kept large, to be named, and medium, to compare with.
+  `
+  CREATE TABLE sized_photo (
+    id INTEGER NOT NULL,
+    size TEXT NOT NULL,
+    uri TEXT NOT NULL,
+    bytes INTEGER NOT NULL,
+    PRIMARY KEY (id, size)
+  ) WITHOUT ROWID;
+  INSERT INTO sized_photo SELECT id, 'large', uri, bytes FROM photo;
+  DROP TABLE photo;
+  ALTER TABLE sized_photo RENAME TO photo;
+  ALTER TABLE checklist ADD COLUMN photo TEXT;
+  `,
+  // On its own, because a name that may still arrive outlives the decision it came from.
+  `
+  CREATE TABLE cut_off (
+    observation_uuid TEXT PRIMARY KEY,
+    login TEXT NOT NULL,
+    at INTEGER NOT NULL
+  ) WITHOUT ROWID;
+  INSERT INTO cut_off SELECT observation_uuid, '', cut_off_at FROM decision WHERE cut_off_at IS NOT NULL;
+  ALTER TABLE decision DROP COLUMN cut_off_at;
+  ALTER TABLE decision ADD COLUMN sender TEXT;
+  UPDATE decision SET sender = '' WHERE state = 'sending';
+  `,
 ];
 
 /** One connection, one operation at a time, so no read ever lands inside another caller's transaction. */

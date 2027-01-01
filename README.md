@@ -16,11 +16,12 @@ Downloading and naming need no account. Sending needs an iNaturalist account and
 ## What it does
 
 - **Works offline from start to finish.** Photos, names on record and a searchable species list for the area are all on the phone. Every decision is saved the moment you make it.
+- **Shows species next to the photo.** The commonest species of the area come with a photo, so you can compare them with the one you are naming, also offline.
 - **Never sends over a record that changed.** Before sending, each name is compared with the live observation. If someone added a name that does not fit with yours, or the photos changed, the app keeps yours and shows you what is new.
 - **Asks the disagreement question while you can still see the photo.** When your name is broader than the one on record, iNaturalist needs to know whether you think the finer name is wrong.
 - **Lets you name it first.** A pack can hide existing names until you have given yours.
 
-Every name comes from a person. The app never suggests one from a photo, and nothing is sent until you press Send.
+Every name comes from a person. The app never suggests a name from a photo, and nothing is sent until you press Send.
 
 ## How a name is checked before it is sent
 
@@ -35,6 +36,7 @@ The app stores what you saw along with what you decided. When you send, it fetch
 | A photo was added, removed or replaced | Held |
 | Your account gave another name elsewhere | Held |
 | The observation is gone | Held |
+| The answer to an earlier try got lost | Nothing is posted for two minutes. Then the record is read again, which shows whether the name arrived |
 
 The rules are one pure function in [`src/core/reconcile.ts`](src/core/reconcile.ts).
 

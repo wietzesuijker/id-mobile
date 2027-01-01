@@ -49,13 +49,19 @@ test('a comment is not dropped when the same name is already there', () => {
 test('a changed answer about the finer name is not dropped when the same name is already there', () => {
   const unsure = observation(1, { identifications: [identification('me', vespula)], taxon: germanica });
   expect(reconcile(identify(vespula, true), snapshot(unsure), unsure, 'me')).toEqual({ action: 'send' });
-  expect(reconcile(identify(vespula, false), snapshot(unsure), unsure, 'me')).toEqual({ action: 'done' });
+  expect(reconcile(identify(vespula, false), snapshot(unsure), unsure, 'me')).toEqual({ action: 'already' });
+});
+
+test('a name someone else already had is not taken for the one sent from their account', () => {
+  const live = withIds(identification('ann', germanica));
+  expect(reconcile(identify(germanica), snapshot(live), live, 'me', 'ann')).toEqual({ action: 'send' });
+  expect(reconcile(identify(germanica), seen, live, 'me', 'ann')).toEqual({ action: 'done' });
 });
 
 test('only a name withdrawn after the decision can be the one whose answer was lost', () => {
   const withdrawn = withIds(identification('me', germanica, { current: false }));
-  expect(reconcile(identify(germanica), seen, withdrawn, 'me', true)).toEqual({ action: 'hold', reason: 'withdrawn' });
-  expect(reconcile(identify(germanica), snapshot(withdrawn), withdrawn, 'me', true)).toEqual({ action: 'send' });
+  expect(reconcile(identify(germanica), seen, withdrawn, 'me', 'me')).toEqual({ action: 'hold', reason: 'withdrawn' });
+  expect(reconcile(identify(germanica), snapshot(withdrawn), withdrawn, 'me', 'me')).toEqual({ action: 'send' });
 });
 
 test('a pass is sent whatever changed, and is finished if the record is gone', () => {

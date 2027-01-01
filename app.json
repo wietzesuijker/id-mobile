@@ -20,7 +20,7 @@
     "web": { "output": "single", "bundler": "metro", "favicon": "./assets/favicon.png" },
     "experiments": { "baseUrl": "/id-mobile", "typedRoutes": true, "reactCompiler": true },
     "plugins": [
-      ["expo-router", { "asyncRoutes": false }], "expo-sqlite", "expo-image", "expo-secure-store", "expo-web-browser", "expo-font", "expo-status-bar",
+      ["expo-router", { "asyncRoutes": false }], "expo-sqlite", "expo-image", "expo-secure-store", "expo-web-browser", "expo-font", "expo-status-bar", "./plugins/post-once",
       ["expo-splash-screen", { "image": "./assets/icon-foreground.png", "imageWidth": 220, "backgroundColor": "#2342B8" }]
     ]
   }

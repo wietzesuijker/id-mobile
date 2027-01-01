@@ -11,6 +11,7 @@ test.each([
   [403, 'rejected'],
   [404, 'rejected'],
   [422, 'rejected'],
+  [408, 'busy'],
   [429, 'busy'],
   [503, 'busy'],
 ])('status %i is %s', async (status, kind) => {
@@ -46,6 +47,18 @@ test('one name that cannot be read does not cost a pack its name list', async ()
   await expect(list({ count: 1, taxon: null })).rejects.toMatchObject({ kind: 'unreadable' });
 });
 
+test('a species brings a photo to compare with only when its licence allows keeping one', async () => {
+  const url = 'https://photos.test/9/square.jpeg';
+  const listed = async (default_photo: unknown) => {
+    const results = [{ count: 3, taxon: { id: 4, name: 'Vespula germanica', default_photo } }];
+    return (await answering(200, { total_results: 1, results }).api.checklist(pack.filter))[0]!;
+  };
+  expect((await listed({ id: 9, url, attribution: '(c) ann', license_code: 'cc-by' })).photo)
+    .toEqual({ id: 9, template: 'https://photos.test/9/{size}.jpeg', attribution: '(c) ann' });
+  for (const none of [{ id: 9, url, attribution: '(c) ann', license_code: null }, null, undefined, { id: 'x' }])
+    expect(await listed(none)).toMatchObject({ taxon: { id: 4 }, photo: null });
+});
+
 test('records are read fresh, past the five minutes that iNaturalist lets caches keep them', async () => {
   const { api, fetch } = answering(200, { total_results: 0, results: [] });
   await api.observations([1]);
@@ -61,7 +74,7 @@ test('an identification whose name was deleted is left out', async () => {
 });
 
 test('the disagreement answer is sent only when it was asked', async () => {
-  const { api, fetch } = answering(200, {});
+  const { api, fetch } = answering(200, { results: [{ id: 9 }] });
   const sent = async (disagreement: boolean | null) => {
     await api.send('obs-1', identify(germanica, disagreement));
     const [, init] = fetch.mock.lastCall as unknown as [string, RequestInit];
@@ -70,4 +83,8 @@ test('the disagreement answer is sent only when it was asked', async () => {
   expect(await sent(null)).toEqual({ observation_id: 'obs-1', taxon_id: 4 });
   expect(await sent(false)).toMatchObject({ disagreement: false });
   expect(await sent(true)).toMatchObject({ disagreement: true });
+});
+
+test.each([[null], [{}], [{ results: [] }]])('a name counts as sent only when the answer has it, unlike %j', async (body) => {
+  await expect(answering(200, body).api.send('obs-1', identify(germanica))).rejects.toMatchObject({ kind: 'unreadable' });
 });

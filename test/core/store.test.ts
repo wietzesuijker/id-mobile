@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { openDb } from '../../src/db/db';
 import { createStore, SENT_SHOWN } from '../../src/db/store';
 import {
-  connection, germanica, identify, insects, memoryStore, observation, pack, vespidae, vespula, vulgaris,
+  FIRST_VERSION, connection, germanica, identify, insects, memoryStore, observation, pack, vespidae, vespula, vulgaris,
 } from './helpers';
 
 test('everything survives closing and reopening the file', async () => {
@@ -26,10 +26,52 @@ test('a name given in the first version survives the update', async () => {
   const store = createStore(await openDb(connection(sqlite)));
   await store.addPack(pack, [observation(1)]);
   await store.decide(observation(1), identify(germanica));
-  sqlite.exec('ALTER TABLE decision DROP COLUMN cut_off_at; PRAGMA user_version = 1');
+  sqlite.exec(FIRST_VERSION);
+  sqlite.exec(`INSERT INTO photo VALUES (10, 'file://10', 7)`);
 
   const updated = createStore(await openDb(connection(sqlite)));
-  expect(await updated.pending()).toMatchObject([{ decision: { taxon: { id: 4 } }, cutOffAt: null }]);
+  expect(await updated.pending()).toMatchObject([{ decision: { taxon: { id: 4 } }, cutOff: null }]);
+  expect(await updated.photoUris()).toEqual(new Map([[10, 'file://10']]));
+  expect(await updated.packs()).toMatchObject([{ photosMissing: 0 }]);
+});
+
+test.each([
+  ['never finished', `state = 'sending'`],
+  ['got no answer to', `cut_off_at = 9`],
+])('a name the first version %s can go on after the update', async (_, left) => {
+  const sqlite = new DatabaseSync(':memory:');
+  const store = createStore(await openDb(connection(sqlite)));
+  await store.addPack(pack, [observation(1)]);
+  await store.decide(observation(1), identify(germanica));
+  sqlite.exec(FIRST_VERSION);
+  sqlite.exec(`UPDATE decision SET ${left}`);
+
+  const updated = createStore(await openDb(connection(sqlite)));
+  await updated.recover();
+  expect(await updated.pending()).toMatchObject([{ state: 'pending', cutOff: { by: '' } }]);
+});
+
+test('a photo can be kept large to name and medium to compare, and each goes when nothing needs it', async () => {
+  const store = await memoryStore();
+  const o = observation(1);
+  const entry = { taxon: germanica, count: 5, photo: o.photos[0]! };
+  await store.addPack(pack, [o]);
+  await store.addPack({ ...pack, id: 'other' }, []);
+  for (const id of ['q', 'other']) await store.saveChecklist(id, [entry, { taxon: vulgaris, count: 9, photo: null }]);
+  expect((await store.missingPhotos('q')).map((w) => w.size)).toEqual(['large', 'medium']);
+  expect(await store.references([4, 5])).toEqual(new Map());
+
+  await store.savePhoto(10, 'medium', 'file://10-medium', 1);
+  expect(await store.photoUris()).toEqual(new Map());
+  expect(await store.packPhotos('q')).toEqual([]);
+  expect(await store.packs('q')).toMatchObject([{ photosMissing: 1 }]);
+  await store.savePhoto(10, 'large', 'file://10', 1);
+  expect(await store.missingPhotos('q')).toEqual([]);
+  expect(await store.references([4, 5])).toEqual(new Map([[4, { taxon: germanica, photo: entry.photo, uri: 'file://10-medium' }]]));
+
+  expect(await store.removePack('q')).toEqual(['file://10']);
+  await store.forgetPhotos(['file://10']);
+  expect(await store.removePack('other')).toEqual(['file://10-medium']);
 });
 
 test('data from a newer version is refused, not damaged', async () => {
@@ -52,7 +94,7 @@ test('offline name search matches word starts in either name, ignoring accents, 
   const store = await memoryStore();
   await store.addPack(pack, [observation(1)]);
   const accented = { ...vulgaris, common: 'Guêpe commune' };
-  await store.saveChecklist('q', [{ taxon: germanica, count: 5 }, { taxon: accented, count: 50 }]);
+  await store.saveChecklist('q', [{ taxon: germanica, count: 5, photo: null }, { taxon: accented, count: 50, photo: null }]);
   await store.saveTaxa([vespula, vespidae, insects]);
   const names = async (q: string) => (await store.searchTaxa(q, 'q')).map((t) => t.name);
   expect(await names('vespul')).toEqual(['Vespula vulgaris', 'Vespula germanica', 'Vespula']);
@@ -66,7 +108,7 @@ test('offline name search matches word starts in either name, ignoring accents, 
 test('names still to fetch are the ancestors nobody has yet', async () => {
   const store = await memoryStore();
   await store.addPack(pack, [observation(1, { taxon: null, identifications: [] })]);
-  await store.saveChecklist('q', [{ taxon: germanica, count: 5 }]);
+  await store.saveChecklist('q', [{ taxon: germanica, count: 5, photo: null }]);
   expect((await store.unknownAncestors()).sort()).toEqual([1, 2, 3]);
   await store.saveTaxa([insects, vespidae, vespula]);
   expect(await store.unknownAncestors()).toEqual([]);
@@ -80,7 +122,7 @@ test('a decision can be changed and undone until it is being sent', async () => 
   await store.decide(o, identify(vulgaris));
   expect((await store.pending()).map((d) => d.decision)).toEqual([identify(vulgaris)]);
 
-  await store.claim((await store.decisionFor(o.uuid))!);
+  await store.claim((await store.decisionFor(o.uuid))!, 'me');
   await store.decide(o, identify(germanica));
   await store.undo(o.uuid);
   expect(await store.decisionFor(o.uuid)).toMatchObject({ state: 'sending', decision: identify(vulgaris) });
@@ -95,13 +137,13 @@ test('deleting a pack keeps unsent work and anything another pack uses', async (
   const [a, b, c, d] = [observation(1), observation(2), observation(3), observation(4)];
   await store.addPack(pack, [a, b, c, d]);
   await store.addPack({ ...pack, id: 'other' }, [b]);
-  for (const o of [a, b, c, d]) await store.savePhoto(o.photos[0]!.id, `file://${o.id}`, 1);
+  for (const o of [a, b, c, d]) await store.savePhoto(o.photos[0]!.id, 'large', `file://${o.id}`, 1);
   await store.decide(c, identify(germanica));
   await store.decide(d, identify(germanica));
-  await store.markSent(d.uuid);
+  await store.markSent(d.uuid, true);
 
   const orphans = await store.removePack('q');
-  expect(orphans.map((p) => p.id).sort()).toEqual([10, 40]);
+  expect(orphans.sort()).toEqual(['file://1', 'file://4']);
   expect((await store.pending()).map((p) => p.observation.uuid)).toEqual([c.uuid]);
   expect((await store.observations('other')).map((o) => o.uuid)).toEqual([b.uuid]);
 });
@@ -119,7 +161,7 @@ test('undoing a change to a sent name leaves it sent', async () => {
   const o = observation(1);
   await store.addPack(pack, [o]);
   await store.decide(o, identify(germanica));
-  await store.markSent(o.uuid);
+  await store.markSent(o.uuid, true);
   const sent = (await store.decisionFor(o.uuid))!;
   await store.decide(o, identify(vulgaris));
   await store.restore(sent);
@@ -131,7 +173,7 @@ test('a pack card shows first photos that are stored, undecided observations fir
   const store = await memoryStore();
   const all = [1, 2, 3, 4].map((n) => observation(n));
   await store.addPack(pack, all);
-  for (const n of [1, 3, 4]) await store.savePhoto(n * 10, `file://${n}`, 1);
+  for (const n of [1, 3, 4]) await store.savePhoto(n * 10, 'large', `file://${n}`, 1);
   await store.decide(all[0]!, identify(germanica));
   expect(await store.packPhotos('q')).toEqual(['file://3', 'file://4', 'file://1']);
   expect(await store.packPhotos('q', 1)).toEqual(['file://3']);
@@ -142,12 +184,13 @@ test('the outbox keeps every unsent name and only the latest sent ones', async (
   const all = Array.from({ length: SENT_SHOWN + 2 }, (_, i) => observation(i + 1));
   await store.addPack(pack, all);
   for (const o of all) await store.decide(o, identify(germanica));
-  for (const o of all.slice(1)) await store.markSent(o.uuid);
+  for (const o of all.slice(1).reverse()) await store.markSent(o.uuid, true);
 
   const shown = (await store.decisions()).map((d) => d.observation.id);
   expect(shown).toHaveLength(SENT_SHOWN + 1);
   expect(shown).toContain(1);
-  expect(shown).not.toContain(2);
+  expect(shown).toContain(2);
+  expect(shown).not.toContain(SENT_SHOWN + 2);
   expect(await store.decisionTally()).toEqual({ pending: 1, sent: SENT_SHOWN + 1 });
 });
 

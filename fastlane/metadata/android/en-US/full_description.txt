@@ -3,6 +3,7 @@ Help name what people have seen on iNaturalist, with or without a connection.
 Download a pack of observations on wifi. Look at the photos and give your names on the train, in the field or anywhere without a signal. Send them when you are back online.
 
 • Photos, names on record and the names likely in the area are all stored on your phone.
+• Compare the photo with one of a common species of the area while you search for a name.
 • Every name is saved the moment you give it.
 • Before sending, each name is compared with the live observation. If someone gave a name that does not fit with yours, or the photos changed, yours is held until you have looked again.
 • When your name is broader than the one on record, the app asks whether you think the finer name is wrong, while you can still see the photo.

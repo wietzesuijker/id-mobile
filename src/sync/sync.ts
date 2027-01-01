@@ -1,5 +1,5 @@
 import { ApiError, type Api, type ApiErrorKind } from '../api/client';
-import { reconcile } from '../core/reconcile';
+import { reconcile, type Outcome } from '../core/reconcile';
 import type { Observation } from '../core/types';
 import type { Store } from '../db/store';
 
@@ -7,7 +7,10 @@ const BATCH = 10;
 /** Names are sent one by one, so on a slow connection the end of a batch would be judged against an old read. */
 const READ_LASTS_MS = 60_000;
 
-/** A request the phone gave up on can still reach iNaturalist, so a name is not posted again until this has passed. */
+/**
+ * A request the phone gave up on can still reach iNaturalist, so a name is not posted again until this has passed.
+ * shortcut: goes by the phone's clock, so setting it ahead ends the wait early. Count time since start-up if that happens.
+ */
 const CAN_STILL_LAND_MS = 120_000;
 
 /** `unsure` counts the names cut off so recently that they may yet arrive. */
@@ -36,7 +39,8 @@ async function run(store: Store, api: Api, me: string): Promise<SyncResult> {
     let live = new Map<number, Observation | 'unreadable'>();
     let readAt = 0;
     let readTo = 0;
-    const readIsOld = () => Date.now() - readAt > READ_LASTS_MS;
+    // A clock can also be set back.
+    const readIsOld = () => Math.abs(Date.now() - readAt) > READ_LASTS_MS;
     for (let i = 0; i < pending.length; i++) {
       const record = pending[i]!;
       if (i >= readTo || readIsOld()) {
@@ -45,26 +49,27 @@ async function run(store: Store, api: Api, me: string): Promise<SyncResult> {
         readTo = i + BATCH;
         live = await api.observations(batch.map((p) => p.observation.id));
       }
-      const { observation: { id, uuid }, decision, seen, cutOffAt } = record;
-      if (!(await store.claim(record))) continue;
-      const now = live.get(id) ?? null;
-      if (now === 'unreadable') {
-        await store.hold(uuid, 'unreadable', null);
+      const { observation: { id, uuid }, decision, seen, cutOff } = record;
+      const found = live.get(id) ?? null;
+      const now = found === 'unreadable' ? null : found;
+      const outcome: Outcome = found === 'unreadable'
+        ? { action: 'hold', reason: 'unreadable' } : reconcile(decision, seen, now, me, cutOff?.by ?? null);
+      const canStillLand = cutOff !== null && Math.abs(readAt - cutOff.at) < CAN_STILL_LAND_MS;
+      // An earlier name can still arrive on top of this one, even when this one is already there.
+      const wait = canStillLand && decision.kind === 'identify' && outcome.action !== 'hold'
+        && (outcome.action !== 'done' || cutOff.at < record.decidedAt);
+      if (!(await store.claim(record, outcome.action === 'send' && !wait ? me : null))) continue;
+      if (outcome.action === 'hold') {
+        await store.hold(uuid, outcome.reason, now, now !== null && !canStillLand);
         result.held++;
         continue;
       }
-      const outcome = reconcile(decision, seen, now, me, cutOffAt !== null);
-      if (outcome.action === 'hold') {
-        await store.hold(uuid, outcome.reason, now);
-        result.held++;
+      if (wait) {
+        await store.markPending(uuid, false);
+        result.unsure++;
         continue;
       }
       if (outcome.action === 'send') {
-        if (cutOffAt !== null && decision.kind === 'identify' && Math.abs(Date.now() - cutOffAt) < CAN_STILL_LAND_MS) {
-          await store.markPending(uuid, false);
-          result.unsure++;
-          continue;
-        }
         let posted = false;
         try {
           await api.send(uuid, decision, () => {
@@ -79,16 +84,18 @@ async function run(store: Store, api: Api, me: string): Promise<SyncResult> {
             continue;
           }
           if (posted && e instanceof ApiError && e.kind === 'rejected') {
-            await store.hold(uuid, 'rejected', now, e.message);
+            await store.hold(uuid, 'rejected', now, !canStillLand, e.message);
             result.held++;
             continue;
           }
-          // Only an answer below 500 proves that it did not land.
-          await store.markPending(uuid, posted && !(e instanceof ApiError && e.status > 0 && e.status < 500));
+          // Only an answer below 500 proves that it did not land, except 408, where the server stopped waiting.
+          const refused = e instanceof ApiError && e.status > 0 && e.status < 500 && e.status !== 408;
+          await store.markPending(uuid, posted && !refused);
           throw e;
         }
       }
-      await store.markSent(uuid);
+      // Passing a record says nothing about an earlier name for it.
+      await store.markSent(uuid, decision.kind === 'identify');
       result.sent++;
     }
   } catch (e) {

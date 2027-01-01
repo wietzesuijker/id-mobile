@@ -17,6 +17,9 @@ export type Photo = {
 
 export type PhotoSize = 'small' | 'medium' | 'large' | 'original';
 
+/** One species recorded in a pack's area. `photo` shows what it looks like, when one may be kept. */
+export type ChecklistEntry = { taxon: Taxon; count: number; photo: Photo | null };
+
 export type Identification = {
   uuid: string;
   login: string;

@@ -1,8 +1,10 @@
-import type { Decision, HoldReason, Observation, Seen, Taxon } from './types';
+import type { Decision, HoldReason, Identification, Observation, Seen, Taxon } from './types';
 
 export type Outcome =
   | { action: 'send' }
   | { action: 'done' }
+  /** The same name was already theirs when they decided, so it says nothing about a later one. */
+  | { action: 'already' }
   | { action: 'hold'; reason: HoldReason };
 
 export const isAncestor = (ancestor: Taxon, of: Taxon) => of.ancestors.includes(ancestor.id);
@@ -33,7 +35,8 @@ export function reconcile(
   seen: Seen,
   live: Observation | null,
   me: string,
-  maybeSent = false,
+  /** Who last posted a name for this record without getting an answer. */
+  sentBy: string | null = null,
 ): Outcome {
   if (decision.kind === 'pass') return { action: live ? 'send' : 'done' };
   if (!live) return { action: 'hold', reason: 'gone' };
@@ -42,22 +45,26 @@ export function reconcile(
   const current = live.identifications.filter((i) => i.current);
 
   const mine = current.find((i) => i.login === me);
+  const isNew = (i: Identification) => !seen.identifications.includes(i.uuid);
   const said = (body: string | null | undefined) => body?.trim() ?? '';
-  const landed = mine?.taxon.id === pick.id
-    && (!decision.body || said(decision.body) === said(mine.body))
-    && (decision.disagreement === null || decision.disagreement === mine.disagreement);
-  if (landed) return { action: 'done' };
-  if (mine && !seen.identifications.includes(mine.uuid))
+  const same = (i: Identification) => i.taxon.id === pick.id
+    && (!decision.body || said(decision.body) === said(i.body))
+    && (decision.disagreement === null || decision.disagreement === i.disagreement);
+  // Someone may have signed in with another account since.
+  if (current.some((i) => same(i) && isNew(i) && (i.login === me || i.login === sentBy)))
+    return { action: 'done' };
+  if (mine && same(mine)) return { action: 'already' };
+  if (mine && isNew(mine))
     return { action: 'hold', reason: 'own-id-differs' };
-  if (maybeSent && live.identifications.some((i) =>
-    !i.current && i.login === me && i.taxon.id === pick.id && !seen.withdrawn?.includes(i.uuid)))
+  if (sentBy !== null && live.identifications.some((i) =>
+    !i.current && i.login === sentBy && i.taxon.id === pick.id && isNew(i) && !seen.withdrawn?.includes(i.uuid)))
     return { action: 'hold', reason: 'withdrawn' };
 
   const livePhotos = new Set(live.photos.map((p) => p.id));
   if (seen.photos.some((id) => !livePhotos.has(id)) || livePhotos.size > seen.photos.length)
     return { action: 'hold', reason: 'photos-changed' };
 
-  const unseen = current.filter((i) => i.login !== me && !seen.identifications.includes(i.uuid));
+  const unseen = current.filter((i) => i.login !== me && isNew(i));
   // A broader name given as a disagreement says the finer one is wrong.
   if (unseen.some((i) => !sameLineage(pick, i.taxon) || (i.disagreement && isAncestor(i.taxon, pick))))
     return { action: 'hold', reason: 'contradicted' };

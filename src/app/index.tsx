@@ -94,57 +94,65 @@ function PackCard({ pack: p }: { pack: Pack }) {
   const photos = useLive(look) ?? [];
   const busy = filling.has(p.id);
   const incomplete = p.photosMissing > 0 || !p.namesReady;
-  const status = !incomplete
-    ? 'Ready offline'
-    : busy
-      ? p.photosMissing > 0 ? `Downloading, ${plural(p.photosMissing, 'photo')} to go` : 'Downloading names'
-      : p.photosMissing > 0 ? `${plural(p.photosMissing, 'photo')} not on this phone yet` : 'Names not on this phone yet';
-  const Status = incomplete ? Download : Check;
+  const toCome = p.photosMissing + p.referencesMissing;
+  const status = busy && toCome > 0
+    ? `Downloading, ${plural(toCome, 'photo')} to go`
+    : !incomplete
+      ? 'Ready offline'
+      : busy ? 'Downloading names' : p.photosMissing > 0 ? `${plural(p.photosMissing, 'photo')} not on this phone yet` : 'Names not on this phone yet';
+  const Status = incomplete || (busy && toCome > 0) ? Download : Check;
   const tone = incomplete && !busy ? 'warn' : 'quiet';
   return (
     <Card style={styles.pack}>
-      <Pressable
-        accessibilityRole="button" testID={`pack-${p.label}`}
-        accessibilityLabel={`${p.label}. ${p.decided} of ${p.total} done. ${status}${p.blind ? '. Names hidden' : ''}`}
-        onPress={() => router.push({ pathname: '/pack/[id]', params: { id: p.id } })}
-        style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
-      >
-        <View style={styles.strip}>
-          {[0, 1, 2, 3].map((i) => <Thumb key={i} uri={photos[i]} />)}
-        </View>
-        <View style={[styles.track, { backgroundColor: theme.line }]}>
-          <View style={[styles.done, { backgroundColor: theme.accent, width: `${(100 * p.decided) / p.total}%` }]} />
-        </View>
-        <View style={styles.facts}>
-          <Row>
-            <T as="heading" style={styles.shrink} accessibilityRole="text">{p.label}</T>
-            {p.blind ? <EyeOff size={20} color={theme.quiet} /> : null}
-          </Row>
-          <T as="small">{p.decided} of {p.total} done</T>
-          <Row>
-            <Status size={16} color={theme[tone]} />
-            <T as="small" tone={tone} style={styles.shrink}>{status}</T>
-          </Row>
-        </View>
-      </Pressable>
+      <View>
+        <Pressable
+          accessibilityRole="button" testID={`pack-${p.label}`}
+          accessibilityLabel={`${p.label}. ${p.decided} of ${p.total} done. ${status}${p.blind ? '. Names hidden' : ''}`}
+          onPress={() => router.push({ pathname: '/pack/[id]', params: { id: p.id } })}
+          style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
+        >
+          <View style={styles.strip}>
+            {[0, 1, 2, 3].map((i) => <Thumb key={i} uri={photos[i]} />)}
+          </View>
+          <View style={[styles.track, { backgroundColor: theme.line }]}>
+            <View style={[styles.done, { backgroundColor: theme.accent, width: `${(100 * p.decided) / p.total}%` }]} />
+          </View>
+          <View style={styles.facts}>
+            <Row>
+              <T as="heading" style={styles.shrink} accessibilityRole="text">{p.label}</T>
+              {p.blind ? <EyeOff size={20} color={theme.quiet} /> : null}
+            </Row>
+            <T as="small">{p.decided} of {p.total} done</T>
+            <Row>
+              <Status size={16} color={theme[tone]} />
+              <T as="small" tone={tone} style={styles.shrink}>{status}</T>
+            </Row>
+          </View>
+        </Pressable>
+        {asking ? null : (
+          <View style={styles.corner}>
+            <IconButton icon={Trash2} label={`Delete ${p.label}`} color={theme.quiet} onPress={() => setAsking(true)} disabled={busy} />
+          </View>
+        )}
+      </View>
       {asking ? (
         <View style={styles.ask}>
           <T as="small">Delete this pack and its photos? Names you have not sent stay in the outbox.</T>
           <Actions>
             <Button kind="tonal" label="Keep" grow onPress={() => setAsking(false)} />
-            <Button kind="plain" label="Delete" grow onPress={() => void remove(p.id)} />
+            <Button kind="plain" label="Delete" grow disabled={busy} onPress={() => void remove(p.id)} />
           </Actions>
         </View>
-      ) : (
-        <View style={styles.corner}>
-          <IconButton icon={Trash2} label={`Delete ${p.label}`} color={theme.quiet} onPress={() => setAsking(true)} disabled={busy} />
-        </View>
-      )}
+      ) : null}
       {incomplete && !busy ? (
         <View style={styles.ask}>
           {online
             ? <Button kind="tonal" label="Finish the download" onPress={() => void fill(p.id)} />
             : <T as="small">Connect to finish the download.</T>}
+        </View>
+      ) : p.referencesMissing > 0 && !busy && online ? (
+        <View style={styles.ask}>
+          <Button kind="plain" label="Get the missing species photos" onPress={() => void fill(p.id)} />
         </View>
       ) : null}
     </Card>

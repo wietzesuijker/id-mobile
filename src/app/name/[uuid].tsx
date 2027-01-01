@@ -12,7 +12,7 @@ import { useApp, useLive } from '../../ui/app-state';
 import { PhotoPanel } from '../../ui/PhotoPanel';
 import { PhotoStrip } from '../../ui/PhotoStrip';
 import { Button, Input, T } from '../../ui/primitives';
-import { Slip } from '../../ui/Slip';
+import { Slip, Thumb } from '../../ui/Slip';
 import { plainName, TaxonName } from '../../ui/TaxonName';
 import { space, TOUCH, useTheme } from '../../ui/theme';
 import { couldNot, namedBy, REFUSED } from '../../ui/words';
@@ -149,6 +149,7 @@ function Search({ observation, stored, packId, unsaved, body, onBody, onChoose }
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { api, online } = useApp();
   const [query, setQuery] = useState('');
   const [remote, setRemote] = useState<{ query: string; taxa: Taxon[] } | null>(null);
@@ -157,9 +158,13 @@ function Search({ observation, stored, packId, unsaved, body, onBody, onChoose }
   const [commenting, setCommenting] = useState(body !== '');
   const typed = query.trim();
   const look = useCallback(
-    (s: Store) => (typed ? s.searchTaxa(typed, packId) : s.recentTaxa()), [typed, packId],
+    async (s: Store) => {
+      const taxa = await (typed ? s.searchTaxa(typed, packId) : s.recentTaxa());
+      return { taxa, references: await s.references(taxa.map((t) => t.id)) };
+    }, [typed, packId],
   );
-  const local = useLive(look) ?? [];
+  const found = useLive(look);
+  const local = found?.taxa ?? [];
 
   const known = new Set(local.map((t) => t.id));
   const extra = remote?.query === typed ? remote.taxa.filter((t) => !known.has(t.id)) : null;
@@ -202,14 +207,28 @@ function Search({ observation, stored, packId, unsaved, body, onBody, onChoose }
         data={[...local, ...(extra ?? [])]} keyExtractor={(t) => String(t.id)} keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, space.l) }}
         ListHeaderComponent={!typed && local.length > 0 ? <T as="small" tone="quiet" style={styles.note}>Names you used lately</T> : undefined}
-        renderItem={({ item, index }) => (
-          <Pressable
-            accessibilityRole="button" testID={`result-${index}`} onPress={() => onChoose(item)}
-            style={({ pressed }) => [styles.result, { borderColor: theme.line, backgroundColor: pressed ? theme.tint : 'transparent' }]}
-          >
-            <TaxonName taxon={item} />
-          </Pressable>
-        )}
+        renderItem={({ item, index }) => {
+          const reference = found?.references.get(item.id);
+          return (
+            <View style={[styles.result, { borderColor: theme.line }]}>
+              <Pressable
+                accessibilityRole="button" testID={`result-${index}`} onPress={() => onChoose(item)}
+                style={({ pressed }) => [styles.name, { backgroundColor: pressed ? theme.tint : 'transparent' }]}
+              >
+                <TaxonName taxon={item} />
+              </Pressable>
+              {reference ? (
+                <Pressable
+                  accessibilityRole="button" accessibilityLabel={`Compare with ${plainName(item)}`} testID={`compare-${index}`}
+                  onPress={() => router.push({ pathname: '/compare/[uuid]', params: { uuid: observation.uuid, taxon: item.id } })}
+                  style={({ pressed }) => [styles.compare, { opacity: pressed ? 0.8 : 1 }]}
+                >
+                  <Thumb uri={reference.uri} size={56} />
+                </Pressable>
+              ) : null}
+            </View>
+          );
+        }}
         ListFooterComponent={
           <View style={styles.footer}>
             {typed && local.length === 0 && !extra ? <T tone="quiet">No name on this phone matches.</T> : null}
@@ -229,7 +248,9 @@ const styles = StyleSheet.create({
   search: { flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center', padding: space.l, paddingBottom: 0, gap: space.s },
   field: { gap: space.xs },
   comment: { minHeight: 72, paddingVertical: space.m, textAlignVertical: 'top' },
-  result: { minHeight: TOUCH, paddingVertical: space.m, borderBottomWidth: 1 },
+  result: { flexDirection: 'row', borderBottomWidth: 1 },
+  name: { flex: 1, minHeight: TOUCH, paddingVertical: space.m, justifyContent: 'center' },
+  compare: { paddingVertical: space.s, paddingLeft: space.m, justifyContent: 'center' },
   note: { paddingVertical: space.s },
   footer: { gap: space.m, paddingVertical: space.l },
   pair: { gap: space.m },
