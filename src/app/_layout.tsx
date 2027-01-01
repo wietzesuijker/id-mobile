@@ -34,7 +34,7 @@ let opening: Promise<Store> | undefined;
 /** Once per run. Android can rebuild the screens at any time, and a send under way must not be recovered then. */
 const openStore = () => (opening ??= (async () => {
   const store = createStore(await openAppDb());
-  // A name caught mid-send by a crash belongs to the person again until they press Send.
+  // A name caught mid-send by a crash belongs to the person again until the next send.
   // With no space to save that, the app still opens. Sending recovers it too.
   await store.recover().catch(() => {});
   return store;

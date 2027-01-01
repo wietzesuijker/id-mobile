@@ -1,46 +1,12 @@
 import { ApiError, createApi, type Api } from '../../src/api/client';
-import { sync } from '../../src/sync/sync';
-import type { Decision, Observation, Taxon } from '../../src/core/types';
+import { openDb } from '../../src/db/db';
+import { createStore } from '../../src/db/store';
+import { CAN_STILL_LAND_MS, sendUnderWay, sync } from '../../src/sync/sync';
+import type { Observation, Taxon } from '../../src/core/types';
+import { fakeServer } from './fake-server';
 import {
-  germanica, identification, identify, insects, memoryStore, observation, pack, taxon, vespidae, vespula, vulgaris,
+  connection, germanica, identification, identify, memoryStore, observation, pack, vespula, vulgaris,
 } from './helpers';
-
-/** Behaves like iNaturalist for the calls the app makes, and can fail on cue. */
-function fakeServer(observations: Observation[]) {
-  const records = new Map(observations.map((o) => [o.uuid, o]));
-  const reviewed: string[] = [];
-  const unreadable = new Set<number>();
-  let onRead: (() => void) | null = null;
-  let onSend: ((uuid: string, land: () => void) => void) | null = null;
-  const api = {
-    pack: async () => [...records.values()],
-    observations: async (ids: number[]) => {
-      onRead?.();
-      return new Map([...records.values()].filter((o) => ids.includes(o.id)).map((o) => [o.id, unreadable.has(o.id) ? 'unreadable' : o]));
-    },
-    checklist: async () => [{ taxon: germanica, count: 9, photo: { id: 77, template: 'https://photos.test/77/{size}.jpg', attribution: '(c) ann' } }],
-    taxa: async (ids: number[]) => [insects, vespidae, vespula].filter((t) => ids.includes(t.id)),
-    send: async (uuid: string, decision: Decision, onPost?: () => void) => {
-      onPost?.();
-      const land = () => {
-        if (decision.kind === 'pass') return void reviewed.push(uuid);
-        const o = records.get(uuid)!;
-        const mine = identification('me', decision.taxon);
-        records.set(uuid, { ...o, identifications: [
-          ...o.identifications.map((i) => i.login === 'me' ? { ...i, current: false } : i), mine] });
-        return { uuid: mine.uuid, asSent: true };
-      };
-      if (onSend) return void onSend(uuid, land);
-      return land();
-    },
-  } as unknown as Api;
-  return {
-    api, records, reviewed, unreadable,
-    whenRead: (f: typeof onRead) => (onRead = f),
-    failWith: (f: typeof onSend) => (onSend = f),
-    mine: () => [...records.values()].flatMap((o) => o.identifications).filter((i) => i.login === 'me').length,
-  };
-}
 
 async function decided(count: number) {
   const observations = Array.from({ length: count }, (_, i) => observation(i + 1));
@@ -328,4 +294,88 @@ test('a name refused before it was posted stays in line', async () => {
   const api = { ...server.api, send: async () => { throw new ApiError('rejected', '', 403); } } as Api;
   expect(await sync(store, api, 'me')).toEqual({ sent: 0, held: 0, unsure: 0, stopped: 'rejected' });
   expect(await store.decisionFor('obs-1')).toMatchObject({ state: 'pending', cutOff: null });
+});
+
+describe('sending without being asked', () => {
+  const ALL = { except: null };
+  /** Names given on records 1 to `count`, each to go out as this login, or only when they press send. */
+  async function given(...releases: (string | null)[]) {
+    const observations = releases.map((_, i) => observation(i + 1));
+    const store = await memoryStore();
+    const server = fakeServer(observations);
+    await store.addPack(pack, observations);
+    for (const [i, o] of observations.entries()) await store.decide(o, identify(germanica), releases[i]);
+    return { store, server, observations };
+  }
+  const stateOf = async (store: Awaited<ReturnType<typeof memoryStore>>, uuid: string) => (await store.decisionFor(uuid))?.state;
+
+  test('takes only the names given to go out as this person', async () => {
+    const { store, server } = await given('me', null, 'bob');
+    expect(await sync(store, server.api, 'me', ALL)).toEqual({ sent: 1, held: 0, unsure: 0, stopped: null });
+    expect(await Promise.all(['obs-1', 'obs-2', 'obs-3'].map((id) => stateOf(store, id)))).toEqual(['sent', 'pending', 'pending']);
+    expect(await sync(store, server.api, 'me')).toMatchObject({ sent: 2 });
+  });
+
+  test('leaves the name that can still be undone', async () => {
+    const { store, server } = await given('me', 'me');
+    expect(await sync(store, server.api, 'me', { except: 'obs-2' })).toMatchObject({ sent: 1 });
+    expect(await stateOf(store, 'obs-2')).toBe('pending');
+    expect(server.mine()).toBe(1);
+  });
+
+  test('follows the latest answer, also when it is put back', async () => {
+    const { store, server, observations: [o] } = await given('me');
+    const first = (await store.decisionFor('obs-1'))!;
+    await store.decide(o!, identify(vulgaris));
+    expect(await sync(store, server.api, 'me', ALL)).toMatchObject({ sent: 0 });
+    await store.restore(first);
+    expect(await sync(store, server.api, 'me', ALL)).toMatchObject({ sent: 1 });
+  });
+
+  test('holds a conflict for the person and does not try it again', async () => {
+    const { store, server, observations: [o] } = await given('me');
+    server.records.set(o!.uuid, { ...o!, identifications: [...o!.identifications, identification('ann', vulgaris)] });
+    expect(await sync(store, server.api, 'me', ALL)).toMatchObject({ sent: 0, held: 1 });
+    expect(await sync(store, server.api, 'me', ALL)).toEqual({ sent: 0, held: 0, unsure: 0, stopped: null });
+    expect(server.mine()).toBe(0);
+  });
+
+  test('a press in the meantime still sends the rest', async () => {
+    const { store, server } = await given('me', null);
+    const [unasked, pressed, again] = await Promise.all([
+      sync(store, server.api, 'me', ALL), sync(store, server.api, 'me'), sync(store, server.api, 'me', ALL),
+    ]);
+    expect([unasked.sent, pressed.sent]).toEqual([1, 1]);
+    expect(again).toBe(pressed);
+    expect(sendUnderWay()).toBeNull();
+    expect(server.mine()).toBe(2);
+  });
+
+  test('a name that was cut off is not asked about until it can no longer land, and is posted once', async () => {
+    const clock = jest.spyOn(Date, 'now');
+    let time = 10_000;
+    clock.mockImplementation(() => time);
+    try {
+      const observations = [observation(1)];
+      const store = createStore(await openDb(connection()), () => time);
+      const server = fakeServer(observations);
+      await store.addPack(pack, observations);
+      await store.decide(observations[0]!, identify(germanica), 'me');
+      let arrive = () => {};
+      server.failWith((_, land) => { arrive = land; throw new ApiError('offline', 'timeout'); });
+      expect(await sync(store, server.api, 'me', ALL)).toMatchObject({ stopped: 'offline' });
+      server.failWith(null);
+      const read = jest.fn();
+      server.whenRead(read);
+      time += CAN_STILL_LAND_MS - 1;
+      expect(await sync(store, server.api, 'me', ALL)).toEqual({ sent: 0, held: 0, unsure: 1, stopped: null });
+      expect(read).not.toHaveBeenCalled();
+      arrive();
+      time += 1;
+      expect(await sync(store, server.api, 'me', ALL)).toMatchObject({ sent: 1, unsure: 0 });
+      expect(server.mine()).toBe(1);
+    } finally {
+      clock.mockRestore();
+    }
+  });
 });

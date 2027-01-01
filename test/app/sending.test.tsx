@@ -1,0 +1,185 @@
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+import { AppState } from 'react-native';
+import { ApiError, type Api } from '../../src/api/client';
+import type { Store } from '../../src/db/store';
+import { AppProvider, useApp } from '../../src/ui/app-state';
+import { RETRY_MS } from '../../src/ui/sending';
+import { fakeServer } from '../core/fake-server';
+import { germanica, identification, identify, memoryStore, observation, pack, vulgaris } from '../core/helpers';
+
+const mockNetwork = { isConnected: true, type: 'WIFI' };
+let mockApi: Api;
+jest.mock('expo-network', () => ({ NetworkStateType: { CELLULAR: 'CELLULAR' }, useNetworkState: () => ({ ...mockNetwork }) }));
+jest.mock('../../src/platform/photos', () => ({ photoFiles: {} }));
+jest.mock('../../src/api/session', () => ({ signOut: jest.fn(async () => {}) }));
+jest.mock('../../src/api/client', () => ({ ...jest.requireActual<object>('../../src/api/client'), createApi: () => mockApi }));
+jest.mock('../../src/sync/results', () => ({ readResults: jest.fn(async () => {}) }));
+jest.mock('../../src/sync/download', () => ({ ...jest.requireActual<object>('../../src/sync/download'), fillPack: jest.fn(async () => 0) }));
+
+const records = [1, 2, 3, 4].map((id) => observation(id));
+let store: Store;
+let server: ReturnType<typeof fakeServer>;
+
+beforeEach(async () => {
+  store = await memoryStore();
+  await store.addPack(pack, records);
+  server = fakeServer(records);
+  mockApi = server.api;
+});
+afterEach(() => { mockNetwork.isConnected = true; });
+
+const open = async (login: string | null = 'me') => {
+  const view = await renderHook(useApp, {
+    wrapper: ({ children }: { children: ReactNode }) => <AppProvider store={store} initialLogin={login}>{children}</AppProvider>,
+  });
+  return {
+    ...view, app: () => view.result.current,
+    name: (id: number, taxon = germanica) => act(() => view.result.current.decide(records[id - 1]!, identify(taxon))),
+  };
+};
+const states = async () => Object.fromEntries((await store.decisions()).map((d) => [d.observation.id, d.state]));
+const expectStates = (expected: Record<number, string>) => waitFor(async () => expect(await states()).toEqual(expected));
+/** Lets every step that is ready to run finish, so that what did not happen is not just late. */
+const settle = () => act(async () => { for (let i = 0; i < 100; i++) await Promise.resolve(); });
+
+test('a name goes once the next one is given, and the last one when they leave', async () => {
+  const { app, name } = await open();
+  await name(1);
+  await settle();
+  expect(server.mine()).toBe(0);
+  await name(2);
+  await expectStates({ 1: 'sent', 2: 'pending' });
+  await act(async () => app().release());
+  await expectStates({ 1: 'sent', 2: 'sent' });
+  expect(server.mine()).toBe(2);
+});
+
+test('a name that is undone is never sent, and one that was put back is', async () => {
+  const { app, name } = await open();
+  await name(1);
+  await act(() => app().undo());
+  await act(async () => app().release());
+  await settle();
+  expect(server.mine()).toBe(0);
+  await name(2);
+  await name(2, vulgaris);
+  await act(() => app().undo());
+  await act(async () => app().release());
+  await expectStates({ 2: 'sent' });
+  expect(server.records.get('obs-2')!.identifications.filter((i) => i.login === 'me').map((i) => i.taxon.id)).toEqual([germanica.id]);
+});
+
+test('names given without a connection go when it is back', async () => {
+  mockNetwork.isConnected = false;
+  const { app, name, rerender } = await open();
+  await name(1);
+  await name(2);
+  await act(async () => app().release());
+  await settle();
+  expect(server.mine()).toBe(0);
+  mockNetwork.isConnected = true;
+  await rerender(undefined);
+  await expectStates({ 1: 'sent', 2: 'sent' });
+});
+
+test('names left when the app was closed go when it opens, also the one that could be undone', async () => {
+  for (const o of records.slice(0, 2)) await store.decide(o, identify(germanica), 'me');
+  await store.claim((await store.decisionFor('obs-1'))!, 'me');
+  await server.api.send('obs-1', identify(germanica));
+  await store.recover();
+  await open();
+  await expectStates({ 1: 'sent', 2: 'sent' });
+  expect(server.mine()).toBe(2);
+});
+
+test('names go when the app comes back to the front', async () => {
+  await open();
+  await store.decide(records[0]!, identify(germanica), 'me');
+  await act(async () => jest.mocked(AppState.addEventListener).mock.calls.at(-1)![1]('active'));
+  await expectStates({ 1: 'sent' });
+});
+
+test('names from before signing in, or by another account, wait for a press', async () => {
+  const { name, unmount } = await open(null);
+  await name(1);
+  await store.decide(records[1]!, identify(germanica), 'bob');
+  await unmount();
+  const { app } = await open();
+  await settle();
+  expect(await states()).toEqual({ 1: 'pending', 2: 'pending' });
+  await act(() => app().send());
+  expect(await states()).toEqual({ 1: 'sent', 2: 'sent' });
+});
+
+test('nothing goes by itself when they chose to press send', async () => {
+  const { app, name } = await open();
+  await name(1);
+  await store.saveSetting('sending', 'asked');
+  await name(2);
+  await act(async () => app().release());
+  await settle();
+  expect(server.mine()).toBe(0);
+  await store.saveSetting('sending', 'auto');
+  await name(3);
+  await expectStates({ 1: 'sent', 2: 'pending', 3: 'pending' });
+});
+
+test('a name that no longer fits is held, and the others go', async () => {
+  const { app, name } = await open();
+  server.records.set('obs-1', { ...records[0]!, identifications: [identification('ann', vulgaris)] });
+  await name(1);
+  await name(2);
+  await act(async () => app().release());
+  await expectStates({ 1: 'held', 2: 'sent' });
+});
+
+test('names released during a run go in one more run, and a press sends the rest', async () => {
+  let finish = () => {};
+  const reads = jest.spyOn(mockApi, 'observations');
+  reads.mockImplementationOnce(async (ids) => {
+    await new Promise<void>((done) => { finish = done; });
+    return new Map(records.filter((o) => ids.includes(o.id)).map((o) => [o.id, o]));
+  });
+  await store.decide(records[3]!, identify(germanica));
+  const { app, name } = await open();
+  await name(1);
+  await name(2);
+  await name(3);
+  await act(async () => app().release());
+  await waitFor(() => expect(app()).toMatchObject({ sending: true, pressed: false }));
+  let pressed!: Promise<void>;
+  await act(async () => { pressed = app().send(); });
+  expect(app().pressed).toBe(true);
+  await act(async () => { finish(); await pressed; });
+  await expectStates({ 1: 'sent', 2: 'sent', 3: 'sent', 4: 'sent' });
+  expect(reads).toHaveBeenCalledTimes(2);
+  expect(server.mine()).toBe(4);
+});
+
+test('after a failure the next name does not try again, the wait does', async () => {
+  const timers = jest.spyOn(global, 'setTimeout');
+  const reads = jest.spyOn(mockApi, 'observations').mockRejectedValue(new ApiError('busy', '', 503));
+  const { name } = await open();
+  await name(1);
+  await name(2);
+  await waitFor(() => expect(timers.mock.calls.map(([, ms]) => ms)).toContain(RETRY_MS));
+  await name(3);
+  await settle();
+  expect(reads).toHaveBeenCalledTimes(1);
+  reads.mockRestore();
+  const again = timers.mock.calls.find(([, ms]) => ms === RETRY_MS)![0];
+  timers.mockRestore();
+  await act(async () => again());
+  await expectStates({ 1: 'sent', 2: 'sent', 3: 'pending' });
+});
+
+test('a sign-in that ended signs them out, and keeps the names', async () => {
+  const { app, name } = await open();
+  server.failWith(() => { throw new ApiError('auth', '', 401); });
+  await name(1);
+  await name(2);
+  await waitFor(() => expect(app().login).toBeNull());
+  expect(app().lastSend?.stopped).toBe('auth');
+  expect(await states()).toEqual({ 1: 'pending', 2: 'pending' });
+});

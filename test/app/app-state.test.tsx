@@ -20,7 +20,7 @@ jest.mock('../../src/sync/results', () => ({ readResults: jest.fn(async () => {}
 jest.mock('../../src/sync/download', () => ({ ...jest.requireActual<object>('../../src/sync/download'), fillPack: jest.fn() }));
 
 const wrapper = ({ children }: { children: ReactNode }) =>
-  <AppProvider store={{ subscribe: () => () => {}, packs: async () => [] } as unknown as Store} initialLogin="ann">{children}</AppProvider>;
+  <AppProvider store={{ subscribe: () => () => {}, packs: async () => [], setting: async () => null } as unknown as Store} initialLogin="ann">{children}</AppProvider>;
 
 /** The app's screens as Android rebuilds them while a send is running. */
 const rebuilt = async () => {
@@ -67,6 +67,7 @@ describe('a feed that runs low', () => {
   const low = { id: 'q', filter: {}, exhausted: false, total: 20, decided: 11, photosMissing: 0, referencesMissing: 0, nearbyMissing: 0, namesReady: true };
   const store = {
     subscribe: () => () => {}, packs: async () => [low as Pack], decisionFor: async () => null, decide: async () => true,
+    setting: async () => null,
   } as unknown as Store;
   const open = () => renderHook(useApp, {
     wrapper: ({ children }: { children: ReactNode }) => <AppProvider store={store} initialLogin="ann">{children}</AppProvider>,
@@ -114,7 +115,7 @@ describe('a feed that runs low', () => {
 
 describe('what became of the sent names', () => {
   const reads = jest.mocked(readResults);
-  const store = { subscribe: () => () => {}, packs: async () => [] } as unknown as Store;
+  const store = { subscribe: () => () => {}, packs: async () => [], setting: async () => null } as unknown as Store;
   const open = (login: string | null) => renderHook(useApp, {
     wrapper: ({ children }: { children: ReactNode }) => <AppProvider store={store} initialLogin={login}>{children}</AppProvider>,
   });

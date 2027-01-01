@@ -158,6 +158,8 @@ export const MIGRATIONS = [
   ALTER TABLE sent_name ADD COLUMN grade_before TEXT;
   ALTER TABLE sent_name ADD COLUMN research INTEGER;
   `,
+  // The login a name may go out under without a press of Send. Names given before this wait for the press.
+  'ALTER TABLE decision ADD COLUMN release_to TEXT',
 ];
 
 /** One connection, one operation at a time, so no read ever lands inside another caller's transaction. */

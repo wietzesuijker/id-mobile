@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { Link, Redirect, Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { Link, Redirect, Stack, useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,7 +31,9 @@ export default function PackScreen() {
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const { beside, short, stack } = useLayout();
-  const { store, last, refused, sending, filling, online, decide, undo } = useApp();
+  const { store, last, refused, sending, filling, online, decide, release, undo } = useApp();
+  // Undo is only here, so the last answer may go once they leave.
+  useFocusEffect(useCallback(() => () => release(), [release]));
   const picture = usePictures();
   const load = useCallback(async (s: Store) => {
     const [[pack], observations, decisions, stored, picked] = await Promise.all([

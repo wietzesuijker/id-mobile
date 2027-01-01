@@ -10,7 +10,8 @@ import type { DecisionRecord, Store } from '../db/store';
 import { photoFiles } from '../platform/photos';
 import { fillPack, removePack, runsLow, wantsFill } from '../sync/download';
 import { readResults } from '../sync/results';
-import { sendUnderWay, sync, type SyncResult } from '../sync/sync';
+import type { SyncResult } from '../sync/sync';
+import { RETRY_MAX_MS, RETRY_MS, useSending } from './sending';
 import type { REFUSED } from './words';
 
 type LastDecision = { uuid: string; decision: Decision; replaced: DecisionRecord | null };
@@ -28,9 +29,15 @@ export type AppState = {
   remove(packId: string): Promise<void>;
   /** Removes every feed and its photos. Names still to send, practice answers and what became of the sent names stay. */
   clear(): Promise<void>;
+  /** Whether names are being sent, by themselves or because they pressed Send. */
   sending: boolean;
+  pressed: boolean;
+  /** How the last send they pressed for ended. */
   lastSend: SyncResult | null;
+  /** Sends every name, also those that wait for this press. */
   send(): Promise<void>;
+  /** The latest answer can no longer be undone here, so it may go. Call it when they leave the place to undo it. */
+  release: () => void;
   /** Asks what became of the sent names, except those read in the last hour. The app does so by itself when it opens and after a send. */
   readResults(): Promise<void>;
   last: LastDecision | null;
@@ -45,9 +52,6 @@ export type AppState = {
   drop(uuid: string): Promise<boolean>;
 };
 
-/** After a fill that failed, the next try waits this long, and twice as long each time after. */
-const RETRY_MS = 60_000;
-const RETRY_MAX_MS = 30 * 60_000;
 
 const Context = createContext<AppState | null>(null);
 
@@ -111,8 +115,6 @@ export function AppProvider({ store, initialLogin, children }: {
   const online = network.isConnected !== false;
   const [login, setLogin] = useState(initialLogin);
   const [filling, setFilling] = useState<ReadonlySet<string>>(new Set());
-  const [sending, setSending] = useState(() => sendUnderWay() !== null);
-  const [lastSend, setLastSend] = useState<SyncResult | null>(null);
   const [last, setLast] = useState<LastDecision | null>(null);
   const [refused, setRefused] = useState<AppState['refused']>(null);
   const active = useRef(new Set<string>());
@@ -169,22 +171,9 @@ export function AppProvider({ store, initialLogin, children }: {
     setLogin(null);
   }, []);
 
-  const follow = useCallback(async (send: Promise<SyncResult> | null) => {
-    try {
-      const result = await send;
-      if (!result) return;
-      setLastSend(result);
-      if (result.stopped === 'auth') await leave();
-    } finally {
-      setSending(false);
-      setRefused(null);
-    }
-  }, [leave]);
-
-  // Android can rebuild the screens in the middle of a send.
-  useEffect(() => {
-    void follow(sendUnderWay());
-  }, [follow]);
+  const ended = useCallback(() => setRefused(null), []);
+  const { release, ...sends } = useSending({ store, api, login, online, leave, ended });
+  const { lastSend } = sends;
 
   const look = useCallback(async () => {
     // The last results stay when iNaturalist cannot answer, and the next time reads on.
@@ -201,7 +190,8 @@ export function AppProvider({ store, initialLogin, children }: {
   };
 
   const value: AppState = {
-    store, api, online, login, filling, fill, sending, lastSend, last, refused,
+    store, api, online, login, filling, fill, ...sends, last, refused,
+    release,
     async signIn() {
       const login = await signIn();
       if (login) setLogin(login);
@@ -215,20 +205,19 @@ export function AppProvider({ store, initialLogin, children }: {
       top.current(true);
       return answer;
     },
-    async send() {
-      if (!login) return;
-      setSending(true);
-      await follow(sync(store, api, login));
-    },
+
     async decide(observation, decision) {
       let replaced: DecisionRecord | null = null;
       const taken = await take(observation.uuid, async () => {
         replaced = await store.decisionFor(observation.uuid);
-        return store.decide(observation, decision);
+        const unasked = (await store.setting('sending')) !== 'asked';
+        return store.decide(observation, decision, unasked ? login : null);
       });
-      if (taken) setLast({ uuid: observation.uuid, decision, replaced });
-      if (taken) top.current(true);
-      return taken;
+      if (!taken) return false;
+      setLast({ uuid: observation.uuid, decision, replaced });
+      release(observation.uuid);
+      top.current(true);
+      return true;
     },
     async undo() {
       if (!last) return;

@@ -21,6 +21,8 @@ export type DecisionRecord = {
   sentAt: number | null;
   /** The last name posted for this record without an answer, as whom and when. Null once the record has shown what happened. */
   cutOff: { by: string; at: number } | null;
+  /** The login it may go out under without a press of Send. Null when it waits for the press. */
+  releaseTo: string | null;
 };
 
 /** A name on iNaturalist, which outlives its feed. */
@@ -53,7 +55,7 @@ export type BlindPick = { pick: Taxon; existing: Taxon | null; agreement: Agreem
 type DecisionRow = {
   observation: string; json: string; seen: string; state: DecisionState;
   reason: HoldReason | null; detail: string | null; decided_at: number; sent_at: number | null;
-  cut_off_by: string | null; cut_off_at: number | null;
+  cut_off_by: string | null; cut_off_at: number | null; release_to: string | null;
 };
 
 /** How many sent names `decisions` goes back, and how many are kept with what became of them. */
@@ -72,6 +74,7 @@ const toRecord = (r: DecisionRow): DecisionRecord => ({
   decidedAt: r.decided_at,
   sentAt: r.sent_at,
   cutOff: r.cut_off_by === null || r.cut_off_at === null ? null : { by: r.cut_off_by, at: r.cut_off_at },
+  releaseTo: r.release_to,
 });
 
 /** A record left without photos leaves its packs, unless it has been decided on. */
@@ -206,15 +209,16 @@ export function createStore(db: Db, now: () => number = Date.now) {
     },
 
     /** Records or replaces a decision. Like `undo` and `restore`, false means it is already on its way. */
-    async decide(observation: Observation, decision: Decision) {
+    async decide(observation: Observation, decision: Decision, releaseTo: string | null = null) {
       const taken = await write([
-        `INSERT INTO decision (observation_uuid, json, seen, state, decided_at)
-         SELECT ?, ?, ?, 'pending', ? WHERE NOT ${ONLY_PRACTICE}
+        `INSERT INTO decision (observation_uuid, json, seen, state, decided_at, release_to)
+         SELECT ?, ?, ?, 'pending', ?, ? WHERE NOT ${ONLY_PRACTICE}
          ON CONFLICT (observation_uuid) DO UPDATE SET json = excluded.json,
            seen = json_patch(excluded.seen, json_object('sent', seen -> '$.sent')),
-           state = 'pending', reason = NULL, detail = NULL, sent_at = NULL, decided_at = excluded.decided_at
+           state = 'pending', reason = NULL, detail = NULL, sent_at = NULL, decided_at = excluded.decided_at,
+           release_to = excluded.release_to
          WHERE state != 'sending'`,
-        [observation.uuid, JSON.stringify(decision), JSON.stringify(snapshot(observation)), now(), observation.uuid],
+        [observation.uuid, JSON.stringify(decision), JSON.stringify(snapshot(observation)), now(), releaseTo, observation.uuid],
       ]);
       if (!taken && (await db.all<{ only: number }>(`SELECT ${ONLY_PRACTICE} AS only`, [observation.uuid]))[0]?.only)
         throw new Error('A record that is only for practice is never named');
@@ -225,9 +229,9 @@ export function createStore(db: Db, now: () => number = Date.now) {
     /** Puts back what a later decision replaced. */
     restore: (r: DecisionRecord) =>
       write([
-        `UPDATE decision SET json = ?, seen = ?, state = ?, reason = ?, detail = ?, decided_at = ?, sent_at = ?
+        `UPDATE decision SET json = ?, seen = ?, state = ?, reason = ?, detail = ?, decided_at = ?, sent_at = ?, release_to = ?
          WHERE observation_uuid = ? AND state IN ('pending', 'held')`,
-        [JSON.stringify(r.decision), JSON.stringify(r.seen), r.state === 'sending' ? 'pending' : r.state, r.reason, r.detail, r.decidedAt, r.sentAt,
+        [JSON.stringify(r.decision), JSON.stringify(r.seen), r.state === 'sending' ? 'pending' : r.state, r.reason, r.detail, r.decidedAt, r.sentAt, r.releaseTo,
           r.observation.uuid],
       ]),
     pending: () => decisions(`d.state = 'pending' ORDER BY d.decided_at`),

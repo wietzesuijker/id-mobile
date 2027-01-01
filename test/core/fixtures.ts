@@ -35,6 +35,7 @@ export const FIRST_VERSION = `
   ALTER TABLE pack DROP COLUMN exhausted;
   DROP TABLE cut_off;
   ALTER TABLE decision DROP COLUMN sender;
+  ALTER TABLE decision DROP COLUMN release_to;
   ALTER TABLE decision ADD COLUMN cut_off_at INTEGER;
   ALTER TABLE checklist DROP COLUMN photo;
   DROP TABLE photo;
