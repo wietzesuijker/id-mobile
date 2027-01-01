@@ -96,12 +96,13 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
   }
 
   return {
-    /** The next records of a feed, after the ones it holds. */
+    /** The next records of a feed, after the ones it holds, and whether they are the last. */
     async pack(filter: PackFilter, size: number, signedIn: boolean, kind: PackKind = 'identify', held: Held | null = null) {
       const page = await get(packPage, '/observations', {
         ...FRESH, ...observationParams(filter, signedIn, kind, held), per_page: String(size), fields: FIELDS.observation,
       });
-      return page.results;
+      // Counted there, because a record that cannot be read is missing from the results.
+      return { found: page.results, ended: page.total_results <= size };
     },
     /** By id. One that is missing is no longer on iNaturalist. */
     async observations(ids: number[]): Promise<Map<number, Observation | 'unreadable'>> {

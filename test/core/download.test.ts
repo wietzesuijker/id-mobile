@@ -27,7 +27,8 @@ function fakeServer(observations: Observation[]) {
       pack: async (_: unknown, size: number, __: boolean, kind: string, held: Held | null) => {
         asked.pack.push(held);
         const all = [...records.values()].sort((a, b) => b.id - a.id);
-        return (kind === 'practice' || !held ? all : all.filter((o) => o.id < held.min)).slice(0, size);
+        const left = kind === 'practice' || !held ? all : all.filter((o) => o.id < held.min);
+        return { found: left.slice(0, size).filter((o) => !server.unreadable.has(o.id)), ended: left.length <= size };
       },
       observations: async (ids: number[]) =>
         new Map(ids.flatMap((id) => (records.has(id) ? [[id, server.unreadable.has(id) ? 'unreadable' : records.get(id)!]] : []))),
@@ -277,4 +278,57 @@ test('a practice feed keeps only records whose species can be picked among enoug
   await store.addPack(practice);
   await fillPack(store, server.api, fakeFiles().files, 'p', wifi);
   expect((await store.observations('p')).map((o) => o.id)).toEqual([1]);
+});
+
+const many = (count: number) => Array.from({ length: count }, (_, i) => observation(i + 1));
+
+test('a record that cannot be read does not end a feed', async () => {
+  const store = await memoryStore();
+  const server = fakeServer(many(25));
+  server.unreadable.add(15);
+  await store.addPack(pack);
+  expect(await topUp(store, server.api, 'q', false)).toBe(19);
+  expect(await store.packs()).toMatchObject([{ total: 19, exhausted: false }]);
+});
+
+test('two calls for the same feed at once share one answer, and the feed goes on', async () => {
+  const store = await memoryStore();
+  const server = fakeServer(many(25));
+  await store.addPack(pack);
+  const both = [topUp(store, server.api, 'q', false), fillPack(store, server.api, fakeFiles().files, 'q', wifi)];
+  expect((await Promise.all(both))[0]).toBe(20);
+  expect(server.asked.pack).toHaveLength(1);
+  expect(await store.packs()).toMatchObject([{ total: 20, exhausted: false }]);
+});
+
+test.each([
+  ['a random feed', { ...pack, filter: { ...pack.filter, order: 'random' as const } }, true],
+  ['a practice feed', { ...practice, id: 'q' }, true],
+  ['a feed in order', pack, false],
+])('a batch that brings nothing new ends %s: %s', async (_, feed, exhausted) => {
+  const store = await memoryStore();
+  const api = { pack: async () => ({ found: many(1), ended: false }) } as unknown as Api;
+  await store.addPack(feed, many(1));
+  expect(await topUp(store, api, 'q', false)).toBe(0);
+  expect(await store.packs()).toMatchObject([{ exhausted }]);
+});
+
+test('a feed goes on past records that are decided already, until there is something to decide', async () => {
+  const store = await memoryStore();
+  const server = fakeServer(many(70));
+  await store.addPack({ ...pack, id: 'before' }, many(70).slice(30));
+  for (const o of many(70).slice(30)) await store.decide(o, identify(germanica));
+  await store.addPack(pack);
+  await fillPack(store, server.api, fakeFiles().files, 'q', wifi);
+  expect(await store.packs('q')).toMatchObject([{ total: 60, decided: 40 }]);
+});
+
+test('a feed whose records are all decided asks only so often in one go', async () => {
+  const store = await memoryStore();
+  const server = fakeServer(many(200));
+  await store.addPack({ ...pack, id: 'before' }, many(200));
+  for (const o of many(200)) await store.decide(o, identify(germanica));
+  await store.addPack(pack);
+  await fillPack(store, server.api, fakeFiles().files, 'q', wifi);
+  expect(server.asked.pack).toHaveLength(5);
 });

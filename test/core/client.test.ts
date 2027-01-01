@@ -38,6 +38,13 @@ test('one observation that cannot be read does not hide the others', async () =>
   expect(found.has(3)).toBe(false);
 });
 
+test('the end of a feed is judged by what iNaturalist has, not by what could be read of it', async () => {
+  const page = (total_results: number) =>
+    answering(200, { total_results, results: [raw(1), raw(2, { uuid: '../users/me' })] }).api.pack(pack.filter, 2, false);
+  expect(await page(3)).toMatchObject({ found: [{ id: 1 }], ended: false });
+  expect(await page(2)).toMatchObject({ found: [{ id: 1 }], ended: true });
+});
+
 test('a pack of records without a name still gets the names of the place', async () => {
   const { api, fetch } = answering(200, { total_results: 0, results: [] });
   const filter = { ...pack.filter, group: 'unnamed' as const, place: { id: 7, label: 'Here' } };

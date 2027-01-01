@@ -10,6 +10,8 @@ const TAXA_PER_REQUEST = 200;
 /** A feed asks for more once fewer than this many records are left to decide on. */
 export const LOW = 10;
 const BATCH = 20;
+/** Records can be decided already or turn out unfit for practice, so one fill asks for more up to this many times. */
+const BATCHES = 5;
 /** On mobile data only the photos of the next few records are saved. */
 const CELLULAR_AHEAD = 5;
 /** With fewer species than this around a record, the lookup is widened once. */
@@ -28,16 +30,26 @@ export const runsLow = (p: Pack) => !p.exhausted && p.total - p.decided < LOW;
 export const wantsFill = (p: Pack) =>
   runsLow(p) || p.photosMissing + p.referencesMissing + p.nearbyMissing > 0 || !p.namesReady;
 
+/** A second call for the same feed joins the one under way. */
+const join = (under: Map<string, Promise<number>>, packId: string, job: () => Promise<number>) => {
+  const one = under.get(packId) ?? job().finally(() => under.delete(packId));
+  under.set(packId, one);
+  return one;
+};
+const toppingUp = new Map<string, Promise<number>>();
+const filling = new Map<string, Promise<number>>();
+
 /** Gives a feed that runs low its next records. Returns how many it got. */
-export async function topUp(store: Store, api: Api, packId: string, signedIn: boolean): Promise<number> {
+export const topUp = (store: Store, api: Api, packId: string, signedIn: boolean) => join(toppingUp, packId, async () => {
   const [pack] = await store.packs(packId);
   if (!pack || !runsLow(pack)) return 0;
-  const found = await api.pack(pack.filter, BATCH, signedIn, pack.kind, await store.held(packId));
+  const { found, ended } = await api.pack(pack.filter, BATCH, signedIn, pack.kind, await store.held(packId));
   const added = await store.addRecords(packId, found);
   // A random draw that brings nothing new has little left to bring.
-  if (found.length < BATCH || added === 0) await store.exhaust(packId);
+  const random = pack.kind === 'practice' || pack.filter.order === 'random';
+  if (ended || (random && added === 0)) await store.exhaust(packId);
   return added;
-}
+});
 
 // Two feeds can want the same photo and would write the same file. A size has its own files.
 const turns: Record<KeptSize, Promise<unknown>> = { large: Promise.resolve(), medium: Promise.resolve() };
@@ -46,19 +58,24 @@ const inTurn = <T>(size: KeptSize, job: () => Promise<T>): Promise<T> => {
   turns[size] = mine.catch(() => {});
   return mine;
 };
-const running = new Map<string, Promise<number>>();
 
 /**
  * Fetches whatever a feed still lacks: more records if it runs low, photos, the species near each record, names.
  * Call it again to resume, it does nothing twice. Returns how many photos failed.
  * Throws what stopped it, and then leaves the records not yet looked up for the next call.
  */
-export function fillPack(store: Store, api: Api, files: PhotoFiles, packId: string, options: FillOptions): Promise<number> {
-  const under = running.get(packId);
-  if (under) return under;
-  const mine = fill(store, api, files, packId, options).finally(() => running.delete(packId));
-  running.set(packId, mine);
-  return mine;
+export const fillPack = (store: Store, api: Api, files: PhotoFiles, packId: string, options: FillOptions) =>
+  join(filling, packId, () => fill(store, api, files, packId, options));
+
+async function fill(store: Store, api: Api, files: PhotoFiles, packId: string, { signedIn, cellular }: FillOptions) {
+  let failed = 0;
+  for (let batch = 0; batch < BATCHES; batch++) {
+    const added = await topUp(store, api, packId, signedIn);
+    failed = await complete(store, api, files, packId, cellular);
+    const [pack] = await store.packs(packId);
+    if (added === 0 || !pack || !runsLow(pack)) break;
+  }
+  return failed;
 }
 
 async function learn(store: Store, api: Api, ids: number[]) {
@@ -88,8 +105,8 @@ async function lookUp(store: Store, api: Api, pack: Pack, o: Observation) {
   }
 }
 
-async function fill(store: Store, api: Api, files: PhotoFiles, packId: string, { signedIn, cellular }: FillOptions): Promise<number> {
-  await topUp(store, api, packId, signedIn);
+/** Fetches what the records of a feed still lack. */
+async function complete(store: Store, api: Api, files: PhotoFiles, packId: string, cellular: boolean): Promise<number> {
   const [pack] = await store.packs(packId);
   if (!pack) return 0;
 
