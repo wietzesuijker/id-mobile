@@ -336,14 +336,15 @@ export function createStore(db: Db, now: () => number = Date.now) {
     /**
      * `mine` is the name that is now on iNaturalist. It is kept with the record, so that they can change it later.
      * `settled` means that no earlier name of theirs can still arrive unseen.
+     * `created` is the identification this send made, which iNaturalist can have saved under another name than `mine`.
      */
-    async markSent(uuid: string, mine: Identification | null, settled: boolean) {
+    async markSent(uuid: string, mine: Identification | null, settled: boolean, created: string | null = mine?.uuid ?? null) {
       // Read again, because another pack can have brought a newer copy during the send.
       const stored = mine && (await this.observation(uuid));
       const named = mine && stored && withName(stored, mine);
       return write(
         [`UPDATE decision SET state = 'sent', sent_at = ?, seen = json_patch(seen, ?) WHERE observation_uuid = ?`,
-          [now(), JSON.stringify({ sent: mine ? { uuid: mine.uuid, at: now() } : undefined }), uuid]],
+          [now(), JSON.stringify({ sent: created ? { uuid: created, at: now() } : undefined }), uuid]],
         ...(named ? [[
           `UPDATE observation SET json = json_set(json, '$.identifications', json(?), '$.taxon', json(?)) WHERE uuid = ?`,
           [JSON.stringify(named.identifications), JSON.stringify(named.taxon), uuid],

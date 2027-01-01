@@ -130,10 +130,10 @@ test('the disagreement answer is sent only when it was asked', async () => {
 
 const UUID = '0e1c2b3a-0000-4000-8000-000000000009';
 test.each([
-  [UUID, germanica, UUID], ['../users/me', germanica, null], [undefined, germanica, null],
-  [UUID, vulgaris, null], [UUID, undefined, null],
-])('a name is sent, and known by its uuid only when the answer has that name, %s %j', async (uuid, taxon, kept) => {
-  expect(await answering(200, { results: [{ id: 9, uuid, taxon }] }).api.send('obs-1', identify(germanica))).toBe(kept);
+  [UUID, germanica, { uuid: UUID, asSent: true }], ['../users/me', germanica, null], [undefined, germanica, null],
+  [UUID, vulgaris, { uuid: UUID, asSent: false }], [UUID, undefined, { uuid: UUID, asSent: false }],
+])('a name is sent and known by its uuid, and as the name sent only when the answer has that name, %s %j', async (uuid, taxon, kept) => {
+  expect(await answering(200, { results: [{ id: 9, uuid, taxon }] }).api.send('obs-1', identify(germanica))).toEqual(kept);
 });
 
 test.each([[null], [{}], [{ results: [] }]])('a name counts as sent only when the answer has it, unlike %j', async (body) => {

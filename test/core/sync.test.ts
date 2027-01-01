@@ -30,7 +30,7 @@ function fakeServer(observations: Observation[]) {
         const mine = identification('me', decision.taxon);
         records.set(uuid, { ...o, identifications: [
           ...o.identifications.map((i) => i.login === 'me' ? { ...i, current: false } : i), mine] });
-        return mine.uuid;
+        return { uuid: mine.uuid, asSent: true };
       };
       if (onSend) return void onSend(uuid, land);
       return land();

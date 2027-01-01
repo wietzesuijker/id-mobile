@@ -75,6 +75,7 @@ async function run(store: Store, api: Api, me: string): Promise<SyncResult> {
       }
       let mine = decision.kind === 'identify' ? now?.identifications.find((i) =>
         i.current && i.login === me && i.taxon.id === decision.taxon.id) : undefined;
+      let created = mine?.uuid ?? null;
       if (outcome.action === 'send') {
         let posted = false;
         try {
@@ -83,8 +84,9 @@ async function run(store: Store, api: Api, me: string): Promise<SyncResult> {
             if (readIsOld()) throw new OldRead();
             posted = true;
           });
-          mine = name && decision.kind === 'identify' ? {
-            uuid: name, login: me, taxon: decision.taxon, current: true, disagreement: decision.disagreement ?? false,
+          created = name?.uuid ?? null;
+          mine = name?.asSent && decision.kind === 'identify' ? {
+            uuid: name.uuid, login: me, taxon: decision.taxon, current: true, disagreement: decision.disagreement ?? false,
             createdAt: new Date().toISOString(), body: decision.body,
           } : undefined;
         } catch (e) {
@@ -106,7 +108,7 @@ async function run(store: Store, api: Api, me: string): Promise<SyncResult> {
       }
       // Only this name is added. Any other since the download is still unseen, if they change their mind.
       // Passing a record says nothing about an earlier name for it.
-      await store.markSent(uuid, mine ?? null, decision.kind === 'identify');
+      await store.markSent(uuid, mine ?? null, decision.kind === 'identify', created);
       result.sent++;
     }
   } catch (e) {
