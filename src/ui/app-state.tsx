@@ -5,10 +5,10 @@ import {
 } from 'react';
 import { createApi, type Api } from '../api/client';
 import { apiToken, signIn, signOut } from '../api/session';
-import type { Decision, Observation } from '../core/types';
+import type { Decision, Observation, Taxon } from '../core/types';
 import type { DecisionRecord, Store } from '../db/store';
 import { photoFiles } from '../platform/photos';
-import { fillPack, removePack } from '../sync/download';
+import { fillPack, removePack, runsLow, wantsFill } from '../sync/download';
 import { sendUnderWay, sync, type SyncResult } from '../sync/sync';
 import type { REFUSED } from './words';
 
@@ -22,8 +22,11 @@ export type AppState = {
   signIn(): Promise<void>;
   signOut(): Promise<void>;
   filling: ReadonlySet<string>;
+  /** Fetches what a feed lacks. The app does so by itself when a feed runs low, this is for a new feed or a retry. */
   fill(packId: string): Promise<void>;
   remove(packId: string): Promise<void>;
+  /** Removes every feed and its photos. Names still to send and practice answers stay. */
+  clear(): Promise<void>;
   sending: boolean;
   lastSend: SyncResult | null;
   send(): Promise<void>;
@@ -33,9 +36,15 @@ export type AppState = {
   /** False when it was not taken, with the reason in `refused`. */
   decide(observation: Observation, decision: Decision): Promise<boolean>;
   undo(): Promise<void>;
+  /** A practice answer: the pick, or null for "show me", out of so many choices. Null when the record has no name to find. */
+  practise(observation: Observation, pick: Taxon | null, choices: number): Promise<{ matched: boolean; species: Taxon } | null>;
   /** Takes back any decision that is not sent. */
   drop(uuid: string): Promise<boolean>;
 };
+
+/** After a fill that failed, the next try waits this long, and twice as long each time after. */
+const RETRY_MS = 60_000;
+const RETRY_MAX_MS = 30 * 60_000;
 
 const Context = createContext<AppState | null>(null);
 
@@ -97,29 +106,45 @@ export function AppProvider({ store, initialLogin, children }: {
   const [last, setLast] = useState<LastDecision | null>(null);
   const [refused, setRefused] = useState<AppState['refused']>(null);
   const active = useRef(new Set<string>());
+  const retry = useRef({ timer: null as ReturnType<typeof setTimeout> | null, wait: RETRY_MS });
+  const top = useRef((_onlyLow?: boolean) => {});
+  const signedIn = login !== null;
+  // A browser only says it is online, and that may be over mobile data.
+  const cellular = network.type === NetworkStateType.CELLULAR;
 
   const fill = useCallback(async (packId: string) => {
     if (active.current.has(packId)) return;
     active.current.add(packId);
     setFilling(new Set(active.current));
     try {
-      await fillPack(store, api, photoFiles, packId);
+      await fillPack(store, api, photoFiles, packId, { signedIn, cellular });
+      retry.current.wait = RETRY_MS;
     } catch {
-      // What is missing is recorded in the store, and the pack shows it with a way to resume.
+      // What is missing is recorded in the store. iNaturalist may be busy, so the next try waits, and longer each time.
+      const again = retry.current;
+      if (again.timer) clearTimeout(again.timer);
+      again.timer = setTimeout(() => { again.timer = null; top.current(); }, again.wait);
+      again.wait = Math.min(again.wait * 2, RETRY_MAX_MS);
     } finally {
       active.current.delete(packId);
       setFilling(new Set(active.current));
     }
-  }, [store, api]);
+  }, [store, api, signedIn, cellular]);
 
-  // A browser only says it is online, and that may be over mobile data.
-  const onWifi = online && (network.type === NetworkStateType.WIFI || network.type === NetworkStateType.ETHERNET);
+  // Only a decision, the network coming back or a retry starts a fill, never the end of one. So a feed that
+  // is exhausted or keeps failing cannot go round in circles. A decision only brings more records, and not
+  // while a retry is waiting: what failed before is not tried again after every tap.
   useEffect(() => {
-    if (!onWifi) return;
-    void store.packs().then((packs) =>
-      packs.filter((p) => p.photosMissing + p.referencesMissing > 0 || !p.namesReady).forEach((p) => void fill(p.id)),
-    );
-  }, [store, onWifi, fill]);
+    top.current = (onlyLow = false) => {
+      if (!online || (onlyLow && retry.current.timer)) return;
+      void store.packs().then((packs) => packs.filter(onlyLow ? runsLow : wantsFill).forEach((p) => void fill(p.id)));
+    };
+    top.current();
+    const again = retry.current;
+    return () => {
+      if (again.timer) clearTimeout(again.timer);
+    };
+  }, [store, online, fill]);
 
   const leave = useCallback(async () => {
     await signOut();
@@ -157,6 +182,12 @@ export function AppProvider({ store, initialLogin, children }: {
     },
     signOut: leave,
     remove: (packId) => removePack(store, photoFiles, packId),
+    clear: () => removePack(store, photoFiles, null),
+    async practise(observation, pick, choices) {
+      const answer = await store.practise(observation, pick, choices);
+      top.current(true);
+      return answer;
+    },
     async send() {
       if (!login) return;
       setSending(true);
@@ -169,6 +200,7 @@ export function AppProvider({ store, initialLogin, children }: {
         return store.decide(observation, decision);
       });
       if (taken) setLast({ uuid: observation.uuid, decision, replaced });
+      if (taken) top.current(true);
       return taken;
     },
     async undo() {

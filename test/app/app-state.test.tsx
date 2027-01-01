@@ -14,7 +14,7 @@ jest.mock('../../src/api/session', () => ({ signOut: jest.fn(async () => {}) }))
 jest.mock('../../src/sync/sync');
 
 const wrapper = ({ children }: { children: ReactNode }) =>
-  <AppProvider store={{ subscribe: () => () => {} } as unknown as Store} initialLogin="ann">{children}</AppProvider>;
+  <AppProvider store={{ subscribe: () => () => {}, packs: async () => [] } as unknown as Store} initialLogin="ann">{children}</AppProvider>;
 
 /** The app's screens as Android rebuilds them while a send is running. */
 const rebuilt = async () => {

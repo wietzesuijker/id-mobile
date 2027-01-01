@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { common, decide, downloadPack, fillStorage, german, ground, hoverfly, named, nameIt, openPack, signIn, test } from './inaturalist';
+import { common, decide, downloadPack, fillStorage, german, ground, hoverfly, named, nameIt, openPack, SETTLED_MS, signIn, test } from './inaturalist';
 
 test('names a whole pack with no connection, then sends it', async ({ page, context, inat }) => {
   await signIn(page);
@@ -50,7 +50,7 @@ test('an error answer is not kept as a photo', async ({ page, context }) => {
   await page.goto('./');
   await page.getByTestId('new-pack').click();
   await page.getByTestId('download').click();
-  await expect(page.getByText('1 photo not on this phone yet')).toBeVisible();
+  await expect(page.getByText('1 photo not on this phone yet')).toBeVisible({ timeout: SETTLED_MS });
 
   down = false;
   await page.getByRole('button', { name: 'Finish the download' }).click();

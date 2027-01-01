@@ -4,8 +4,8 @@ import { Download, X } from '../ui/icons';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 import { ApiError } from '../api/client';
-import { GROUPS, PACK_SIZES, type PackFilter } from '../core/filter';
-import { createPack } from '../sync/download';
+import { GROUPS, type PackFilter } from '../core/filter';
+import { topUp } from '../sync/download';
 import { useApp } from '../ui/app-state';
 import { Page } from '../ui/Page';
 import { Button, Card, Chip, IconButton, Input, Row, T } from '../ui/primitives';
@@ -19,15 +19,11 @@ const GROUP_NAMES: Record<NonNullable<PackFilter['group']>, string> = {
   Amphibia: 'Amphibians', Actinopterygii: 'Ray-finned fishes', Arachnida: 'Arachnids', Mollusca: 'Molluscs',
 };
 const ORDERS = { newest: 'Newest', waited: 'Waited a week', oldest: 'Oldest', random: 'Random' } as const;
-/** Mean large photo is about 290 KB, with 1.75 photos per observation (30 and 200 sampled from the live API). */
-const MB_EACH = 0.5;
-/** Photos to compare with: about 172 of the 200 commonest species had one that may be kept, at 0.12 MB each. */
-const MB_TO_COMPARE = 20;
 
 type Choice = { id: number; label: string };
-type Setup = { filter: PackFilter; size: number; blind: boolean };
+type Setup = { filter: PackFilter; blind: boolean };
 const START: Setup = {
-  filter: { group: null, taxon: null, place: null, order: 'newest' }, size: 50, blind: false,
+  filter: { group: null, taxon: null, place: null, order: 'newest' }, blind: false,
 };
 
 export default function NewPack() {
@@ -37,7 +33,7 @@ export default function NewPack() {
   const [setup, setSetup] = useState(START);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const { filter, size, blind } = setup;
+  const { filter, blind } = setup;
   const taxa = useFinder(async (q) =>
     (await api.searchTaxa(q)).map((t) => ({ id: t.id, label: plainName(t), detail: `${t.rank} ${t.name}` })));
   const places = useFinder((q) => api.searchPlaces(q));
@@ -61,9 +57,13 @@ export default function NewPack() {
     }
     setBusy(true);
     setProblem(null);
+    const id = randomUUID();
     try {
-      const id = randomUUID();
-      const found = await createPack(store, api, { id, label, filter, size, blind }, login !== null);
+      await store.addPack({ id, label, filter, blind });
+      // An empty feed is not worth keeping, whether nothing was found or nothing could be asked.
+      const found = await topUp(store, api, id, login !== null).finally(async () => {
+        if ((await store.observations(id)).length === 0) await store.removePack(id);
+      });
       if (found === 0) {
         setProblem(filter.order === 'waited'
           ? 'Nothing there has waited a week for a name. Try “Newest”, or a wider group or place.'
@@ -87,7 +87,7 @@ export default function NewPack() {
         <>
           {problem ? <T tone="warn" accessibilityLiveRegion="polite">{problem}</T> : null}
           <Button
-            label={`Download ${size}, about ${Math.round(size * MB_EACH + MB_TO_COMPARE)} MB`} icon={Download} busy={busy}
+            label="Download" icon={Download} busy={busy}
             testID="download" onPress={() => void download()}
           />
         </>
@@ -122,13 +122,6 @@ export default function NewPack() {
         <T as="small" tone="quiet">
           Sending days later? Other people have often settled new records by then. Those that waited a week are seldom settled so soon.
         </T>
-      </Section>
-      <Section title="How many">
-        <View style={styles.wrap} accessibilityRole="radiogroup">
-          {PACK_SIZES.map((n) => (
-            <Chip key={n} label={String(n)} selected={size === n} onPress={() => setSetup((s) => ({ ...s, size: n }))} />
-          ))}
-        </View>
       </Section>
       <Card>
         <Row>

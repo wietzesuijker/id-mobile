@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import { MIGRATIONS } from '../../src/db/db';
 import { FIRST_VERSION } from '../core/fixtures';
 import {
-  damage, decide, downloadPack, fillStorage, hoverfly, named, nameIt, openPack, save, saved, signIn, test,
+  damage, decide, downloadPack, fillStorage, hoverfly, named, nameIt, openPack, save, saved, SETTLED_MS, signIn, test,
 } from './inaturalist';
 
 test('names from the first version open after the update, even with a full storage', async ({ page }) => {
@@ -53,7 +53,7 @@ test('a pack whose photos were deleted on iNaturalist can be finished', async ({
   await page.goto('./');
   await page.getByTestId('new-pack').click();
   await page.getByTestId('download').click();
-  await expect(page.getByRole('button', { name: 'Finish the download' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Finish the download' })).toBeVisible({ timeout: SETTLED_MS });
   await openPack(page);
   await decide(page, 'agree');
   await page.goBack();
@@ -83,7 +83,7 @@ test('a tap meant for a photo that has just been replaced names nothing', async 
   await page.goto('./');
   await page.getByTestId('new-pack').click();
   await page.getByTestId('download').click();
-  await expect(page.getByRole('button', { name: 'Finish the download' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Finish the download' })).toBeVisible({ timeout: SETTLED_MS });
   let answer = () => {};
   const held = new Promise<void>((resolve) => { answer = resolve; });
   await context.route(/v2\/observations\?.*[?&]id=/, async (r) => { await held; await r.fallback(); });

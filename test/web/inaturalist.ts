@@ -16,6 +16,7 @@ export const german = taxon(4, 'Vespula germanica', 'species', 10, 'German Yello
 export const common = taxon(5, 'Vespula vulgaris', 'species', 10, 'Common Yellowjacket', [1, 2, 3]);
 export const hoverfly = taxon(9, 'Eristalis tenax', 'species', 10, 'Common Drone Fly', [1, 7, 8]);
 const insects = taxon(1, 'Insecta', 'class', 50, 'Insects', []);
+const RARE = [11, 12, 13].map((id) => taxon(id, `Vespula rara${id}`, 'species', 10, `Rare Yellowjacket ${id}`, [1, 2, 3]));
 const TAXA = [insects, wasps, ground, german, common, hoverfly];
 
 /** The drone fly's photo may not be kept. */
@@ -32,6 +33,8 @@ export const named = (login: string, t: RawTaxon, n: number, body = '') => ({
 
 const observation = (n: number, t: RawTaxon) => ({
   id: n, uuid: uuid(n), observed_on: '2026-08-01', place_guess: `Meadow ${n}`, obscured: false, description: '',
+  // One record with a position is enough for species photos, and keeps a download to one lookup.
+  location: n === 1 ? '45.5,-73.6' : null,
   quality_grade: 'needs_id', prefers_community_taxon: null, user: { login: `observer${n}`, prefers_community_taxa: true },
   taxon: t, community_taxon: null,
   photos: [{ id: n * 10, url: `https://inaturalist-open-data.s3.amazonaws.com/photos/${n * 10}/square.jpg`, attribution: `(c) observer${n}` }],
@@ -102,8 +105,12 @@ export class INaturalist {
     }
     const ids = url.searchParams.get('id')?.split(',').map(Number);
     if (path === '/observations') return page(route, this.observations.filter((o) => !ids || ids.includes(o.id)));
-    if (path === '/observations/species_counts')
-      return page(route, [german, common, hoverfly].map((t) => ({ count: 1, taxon: { ...t, default_photo: toCompare(t) } })));
+    if (path === '/observations/species_counts') {
+      const found = [german, common, hoverfly].map((t) => ({ count: 1, taxon: { ...t, default_photo: toCompare(t) as ReturnType<typeof toCompare> | null } }));
+      // Around a record there are enough species, so that the app does not ask again for a wider circle.
+      if (url.searchParams.has('lat')) found.push(...RARE.map((t) => ({ count: 1, taxon: { ...t, default_photo: null } })));
+      return page(route, found);
+    }
     if (path === '/taxa') return page(route, TAXA.filter((t) => ids?.includes(t.id)));
     if (path === '/taxa/autocomplete') return page(route, [hoverfly]);
     if (path === '/users/me') return page(route, [{ id: 1, login: 'me' }]);
@@ -123,12 +130,15 @@ export const test = base.extend<{ inat: INaturalist }>({
   }, { auto: true }],
 });
 
+/** A download asks iNaturalist up to six times, a second apart, before it says how it ended. */
+export const SETTLED_MS = 15_000;
+
 export async function downloadPack(p: Page, { blind = false } = {}) {
   await p.goto('./');
   await p.getByTestId('new-pack').click();
   if (blind) await p.getByTestId('blind').click();
   await p.getByTestId('download').click();
-  await expect(p.getByText('Ready offline').first()).toBeVisible();
+  await expect(p.getByText('Ready offline').first()).toBeVisible({ timeout: SETTLED_MS });
 }
 
 export async function openPack(p: Page) {

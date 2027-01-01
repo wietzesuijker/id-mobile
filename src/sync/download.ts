@@ -22,14 +22,16 @@ export type PhotoFiles = {
 };
 export type FillOptions = { signedIn: boolean; cellular: boolean };
 
+/** Whether a feed should be given more records. */
+export const runsLow = (p: Pack) => !p.exhausted && p.total - p.decided < LOW;
 /** Whether `fillPack` has anything to do for a pack. */
 export const wantsFill = (p: Pack) =>
-  (!p.exhausted && p.total - p.decided < LOW) || p.photosMissing + p.referencesMissing + p.nearbyMissing > 0 || !p.namesReady;
+  runsLow(p) || p.photosMissing + p.referencesMissing + p.nearbyMissing > 0 || !p.namesReady;
 
 /** Gives a feed that runs low its next records. Returns how many it got. */
 export async function topUp(store: Store, api: Api, packId: string, signedIn: boolean): Promise<number> {
   const [pack] = await store.packs(packId);
-  if (!pack || pack.exhausted || pack.total - pack.decided >= LOW) return 0;
+  if (!pack || !runsLow(pack)) return 0;
   const found = await api.pack(pack.filter, BATCH, signedIn, pack.kind, await store.held(packId));
   const added = await store.addRecords(packId, found);
   // A random draw that brings nothing new has little left to bring.
