@@ -292,3 +292,23 @@ test('the names given stay within reach when the home screen cannot be drawn', a
   await page.getByTestId('to-outbox').click();
   await expect(page.getByTestId('decision-pending')).toHaveCount(1);
 });
+
+test('an app that cannot start says so, and opens again with the names given', async ({ page }) => {
+  await downloadPack(page);
+  await openPack(page);
+  await decide(page, 'agree');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  // Thrown above the screens, where the network state is followed.
+  await page.addInitScript(() => {
+    const listen = window.addEventListener.bind(window);
+    window.addEventListener = (type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) => {
+      if (type === 'online' && !sessionStorage.getItem('repaired')) throw new Error('no network state');
+      listen(type, listener, options);
+    };
+  });
+  await page.goto('./');
+  await expect(page.getByRole('alert')).toHaveText('The app stopped working');
+  await page.evaluate(() => sessionStorage.setItem('repaired', 'yes'));
+  await page.getByTestId('reload').click();
+  await expect(page.getByTestId('outbox')).toContainText('1');
+});
