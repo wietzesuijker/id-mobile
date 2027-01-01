@@ -1,9 +1,10 @@
-import { AtkinsonHyperlegibleNext_400Regular } from '@expo-google-fonts/atkinson-hyperlegible-next/400Regular';
-import { AtkinsonHyperlegibleNext_400Regular_Italic } from '@expo-google-fonts/atkinson-hyperlegible-next/400Regular_Italic';
-import { AtkinsonHyperlegibleNext_600SemiBold } from '@expo-google-fonts/atkinson-hyperlegible-next/600SemiBold';
-import { AtkinsonHyperlegibleNext_600SemiBold_Italic } from '@expo-google-fonts/atkinson-hyperlegible-next/600SemiBold_Italic';
-import { AtkinsonHyperlegibleNext_700Bold } from '@expo-google-fonts/atkinson-hyperlegible-next/700Bold';
-import { useFonts } from '@expo-google-fonts/atkinson-hyperlegible-next/useFonts';
+import { FamiljenGrotesk_400Regular } from '@expo-google-fonts/familjen-grotesk/400Regular';
+import { FamiljenGrotesk_400Regular_Italic } from '@expo-google-fonts/familjen-grotesk/400Regular_Italic';
+import { FamiljenGrotesk_600SemiBold } from '@expo-google-fonts/familjen-grotesk/600SemiBold';
+import { FamiljenGrotesk_600SemiBold_Italic } from '@expo-google-fonts/familjen-grotesk/600SemiBold_Italic';
+import { FamiljenGrotesk_700Bold } from '@expo-google-fonts/familjen-grotesk/700Bold';
+import { useFonts } from '@expo-google-fonts/familjen-grotesk/useFonts';
+import { Truculenta_800ExtraBold } from '@expo-google-fonts/truculenta/800ExtraBold';
 import { reloadAppAsync } from 'expo';
 import { type ErrorBoundaryProps, router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -63,9 +64,8 @@ export default function Layout() {
   const theme = useTheme();
   const [boot, setBoot] = useState<Boot>(null);
   const [fontsLoaded, fontError] = useFonts({
-    AtkinsonHyperlegibleNext_400Regular, AtkinsonHyperlegibleNext_400Regular_Italic,
-    AtkinsonHyperlegibleNext_600SemiBold, AtkinsonHyperlegibleNext_600SemiBold_Italic,
-    AtkinsonHyperlegibleNext_700Bold,
+    FamiljenGrotesk_400Regular, FamiljenGrotesk_400Regular_Italic, FamiljenGrotesk_600SemiBold,
+    FamiljenGrotesk_600SemiBold_Italic, FamiljenGrotesk_700Bold, Truculenta_800ExtraBold,
   });
 
   useEffect(() => {
@@ -96,12 +96,13 @@ export default function Layout() {
           screenOptions={{
             headerStyle: { backgroundColor: theme.page },
             headerTintColor: theme.ink,
-            headerTitleStyle: { fontFamily: font.semibold, fontSize: 18 },
+            headerTitleStyle: { fontFamily: font.display, fontSize: 24 },
             headerShadowVisible: false,
             contentStyle: { backgroundColor: theme.page },
           }}
         >
           <Stack.Screen name="index" options={{ title: 'ID Mobile' }} />
+          <Stack.Screen name="round" options={{ headerShown: false }} />
           <Stack.Screen name="new" options={{ title: 'New pack' }} />
           <Stack.Screen name="pack/[id]" options={{ title: '' }} />
           <Stack.Screen name="name/[uuid]" options={sheet('Name it')} />

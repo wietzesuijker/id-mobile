@@ -7,7 +7,7 @@ import { ArrowRight, Check, Download, EyeOff, Plus, Settings, Trash2 } from '../
 import { Page } from '../ui/Page';
 import { Actions, Button, Card, IconButton, Row, T } from '../ui/primitives';
 import { Slip, Thumb } from '../ui/Slip';
-import { brand, radius, space, TOUCH, useTheme } from '../ui/theme';
+import { BRAND, radius, space, TOUCH, useTheme } from '../ui/theme';
 import { plural } from '../ui/words';
 
 const packs = (store: Store) => store.packs();
@@ -72,7 +72,7 @@ function Outbox({ held, waiting }: { held: number; waiting: number }) {
       accessibilityRole="button" testID="outbox" onPress={() => router.push('/outbox')}
       style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
     >
-      <Slip tone={held ? 'warnTint' : 'tint'} under={held + waiting - 1}>
+      <Slip tone={held ? 'warnTint' : 'tint'}>
         <Row>
           <View style={styles.fill}>
             <T as="heading" accessibilityRole="text">{title}</T>
@@ -162,8 +162,8 @@ function PackCard({ pack: p }: { pack: Pack }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   shrink: { flexShrink: 1 },
-  onBrand: { color: brand.ink },
-  welcome: { backgroundColor: brand.ground, borderRadius: radius.card, padding: space.xl, gap: space.s },
+  onBrand: { color: BRAND },
+  welcome: { backgroundColor: BRAND, borderRadius: radius.control, padding: space.xl, gap: space.s },
   steps: { gap: space.s, paddingTop: space.l },
   pack: { padding: 0, gap: 0, overflow: 'hidden' },
   strip: { flexDirection: 'row', height: 112, gap: 2 },

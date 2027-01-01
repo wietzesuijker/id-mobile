@@ -8,11 +8,12 @@ import Animated, {
   ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { photoUrl } from '../core/photo';
+import { credit, photoUrl } from '../core/photo';
 import type { Photo } from '../core/types';
 import { openPhoto } from '../platform/photos';
+import { starterPhotos } from '../starter';
 import { useApp } from './app-state';
-import { font, mount, radius, space } from './theme';
+import { font, mount, space } from './theme';
 
 const MAX_ZOOM = 6;
 const MOVE = { duration: 200, reduceMotion: ReduceMotion.System };
@@ -23,11 +24,11 @@ function ZoomablePhoto({ photo, stored, size, label, onZoomed, zoomed }: {
 }) {
   const { online } = useApp();
   const still = useReducedMotion();
-  const local = useMemo(() => (stored ? openPhoto(stored) : null), [stored]);
+  const local = useMemo(() => starterPhotos[photo.id] ?? (stored ? openPhoto(stored) : null), [photo.id, stored]);
   const uri = local ?? photoUrl(photo, 'large');
   const attempt = `${uri} ${online}`;
   const [failed, setFailed] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<string | number | null>(null);
   const scale = useSharedValue(1);
   const x = useSharedValue(0);
   const y = useSharedValue(0);
@@ -129,6 +130,7 @@ export function PhotoPager({ photos, stored, subject }: {
     const { width, height } = e.nativeEvent.layout;
     setSize({ width, height });
   };
+  const shown = photos[page];
   if (photos.length === 0)
     return (
       <View style={[styles.mount, styles.missing]}>
@@ -136,9 +138,9 @@ export function PhotoPager({ photos, stored, subject }: {
       </View>
     );
   return (
-    <View style={styles.mount} onLayout={onLayout}>
+    <View style={styles.mount}>
       <ScrollView
-        horizontal pagingEnabled scrollEnabled={!zoomed && photos.length > 1}
+        style={styles.photos} testID="photos" onLayout={onLayout} horizontal pagingEnabled scrollEnabled={!zoomed && photos.length > 1}
         showsHorizontalScrollIndicator={false} scrollEventThrottle={32}
         onScroll={(e) => size.width && setPage(Math.round(e.nativeEvent.contentOffset.x / size.width))}
       >
@@ -152,8 +154,8 @@ export function PhotoPager({ photos, stored, subject }: {
             ))
           : null}
       </ScrollView>
-      <View style={styles.caption} pointerEvents="none">
-        <Text style={styles.credit}>{photos[page]?.attribution}</Text>
+      <View style={styles.caption}>
+        <Text style={styles.credit}>{shown && credit(shown)}</Text>
         {photos.length > 1 ? <Text style={styles.count}>{page + 1} / {photos.length}</Text> : null}
       </View>
     </View>
@@ -162,19 +164,13 @@ export function PhotoPager({ photos, stored, subject }: {
 
 const styles = StyleSheet.create({
   mount: { flex: 1, backgroundColor: mount.ground },
+  photos: { flex: 1 },
   clip: { overflow: 'hidden' },
   missing: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xxl },
   missingText: { color: mount.ink, fontFamily: font.regular, fontSize: 16, lineHeight: 23, textAlign: 'center' },
   caption: {
-    position: 'absolute', left: space.s, right: space.s, bottom: space.s,
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: space.s,
+    flexDirection: 'row', justifyContent: 'space-between', gap: space.l, paddingHorizontal: space.l, paddingVertical: space.m,
   },
-  credit: {
-    color: mount.ink, backgroundColor: mount.scrim, fontFamily: font.regular, fontSize: 12, lineHeight: 16,
-    paddingHorizontal: space.s, paddingVertical: space.xs, borderRadius: radius.chip, flexShrink: 1, overflow: 'hidden',
-  },
-  count: {
-    color: mount.ink, backgroundColor: mount.scrim, fontFamily: font.semibold, fontSize: 14, lineHeight: 16,
-    paddingHorizontal: space.s, paddingVertical: space.xs, borderRadius: radius.chip, overflow: 'hidden',
-  },
+  credit: { color: mount.ink, fontFamily: font.regular, fontSize: 14, lineHeight: 19, flexShrink: 1 },
+  count: { color: mount.ink, fontFamily: font.semibold, fontSize: 14, lineHeight: 19 },
 });

@@ -86,7 +86,7 @@ function Record({ observation: o }: { observation: Observation }) {
         disabled={!expandable} onPress={() => setOpen(!open)} testID="record"
         style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
       >
-        <Slip under={open ? 0 : given.length - 1}>
+        <Slip>
           {o.taxon ? <TaxonName taxon={o.taxon} large /> : <T as="heading" accessibilityRole="text">No name yet</T>}
           <Row style={styles.by}>
             <T as="small" style={styles.fill}>{by}</T>

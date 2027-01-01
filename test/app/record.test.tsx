@@ -40,7 +40,7 @@ const view = async (hidden: boolean) => {
     </SafeAreaInsetsContext>,
   );
   // Photos are drawn once the pager knows its size.
-  await fireEvent(screen.getByText('1 / 2').parent!.parent!, 'layout', { nativeEvent: { layout: { width: 390, height: 400 } } });
+  await fireEvent(screen.getByTestId('photos'), 'layout', { nativeEvent: { layout: { width: 390, height: 400 } } });
 };
 
 test('a hidden name is neither shown nor read out', async () => {

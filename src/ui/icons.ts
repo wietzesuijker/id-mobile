@@ -18,3 +18,4 @@ export { default as Trash2 } from 'lucide-react-native/icons/trash-2';
 export { default as Undo2 } from 'lucide-react-native/icons/undo-2';
 export { default as X } from 'lucide-react-native/icons/x';
 export type { LucideIcon } from 'lucide-react-native';
+export { default as Search } from 'lucide-react-native/icons/search';

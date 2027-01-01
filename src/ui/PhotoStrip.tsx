@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import { photoUrl } from '../core/photo';
 import type { Observation } from '../core/types';
 import { openPhoto } from '../platform/photos';
-import { mount, radius, space } from './theme';
+import { mount, space } from './theme';
 
 /** The first photos, small, above whatever is being typed. Tap for the full view. */
 export function PhotoStrip({ observation: o, stored }: { observation: Observation; stored: Map<number, string> }) {
@@ -30,6 +30,6 @@ export function PhotoStrip({ observation: o, stored }: { observation: Observatio
 }
 
 const styles = StyleSheet.create({
-  strip: { flexDirection: 'row', gap: space.xs, backgroundColor: mount.ground, borderRadius: radius.paper, overflow: 'hidden' },
+  strip: { flexDirection: 'row', gap: space.xs, backgroundColor: mount.ground },
   photo: { flex: 1 },
 });

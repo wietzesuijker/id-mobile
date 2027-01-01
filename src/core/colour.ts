@@ -52,3 +52,36 @@ export function palette(colour: string, night: boolean) {
     onAccent: page,
   };
 }
+
+const toLab = ([r, g, b]: Linear) => {
+  const [l, m, s] = [
+    0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b,
+    0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b,
+    0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b,
+  ].map(Math.cbrt) as Linear;
+  return [1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s] as const;
+};
+const fromLab = (light: number, a: number, b: number) => {
+  const [l, m, s] = [
+    light + 0.3963377774 * a + 0.2158037573 * b,
+    light - 0.1055613458 * a - 0.0638541728 * b,
+    light - 0.0894841775 * a - 1.291485548 * b,
+  ].map((v) => v ** 3) as Linear;
+  return [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ] as Linear;
+};
+
+/**
+ * A deep, full colour in the hue of a photo. The mean of a photo is a mud of everything in it, and its hue is the
+ * only part worth standing on. A photo without a hue, such as one in snow, keeps little of it.
+ */
+export function rich(mean: string) {
+  const [a, b] = toLab(parse(mean));
+  const found = Math.hypot(a, b);
+  const wanted = Math.min(0.1, found * 2.2);
+  const by = found ? wanted / found : 0;
+  return print(fromLab(0.37, a * by, b * by));
+}
