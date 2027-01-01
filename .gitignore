@@ -43,3 +43,5 @@ yarn-error.*
 # tests
 /test-results/
 /playwright-report/
+/phone-results/
+/build/

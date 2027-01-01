@@ -1,0 +1,30 @@
+name: Web app
+on:
+  workflow_run:
+    workflows: [CI]
+    branches: [main]
+    types: [completed]
+concurrency: { group: pages }
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  publish:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: '${{ github.event.workflow_run.head_sha }}' }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build:web
+        env: { EXPO_NO_TELEMETRY: 1, EXPO_PUBLIC_INAT_CLIENT_ID: '${{ vars.INAT_CLIENT_ID }}' }
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: dist }
+      - uses: actions/deploy-pages@v5
+        id: deploy

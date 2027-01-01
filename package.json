@@ -13,7 +13,8 @@
     "lint": "expo lint -- --max-warnings 0",
     "test": "jest",
     "check": "npm run typecheck && npm run lint && npm test",
-    "test:web": "EXPO_PUBLIC_INAT_CLIENT_ID=test expo export -p web && playwright test"
+    "test:web": "EXPO_PUBLIC_INAT_CLIENT_ID=test npm run build:web && playwright test",
+    "build:web": "expo export -p web && cp dist/index.html dist/404.html"
   },
   "dependencies": {
     "@expo-google-fonts/atkinson-hyperlegible-next": "^0.4.1",

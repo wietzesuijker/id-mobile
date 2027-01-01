@@ -1,0 +1,28 @@
+appId: io.github.wietzesuijker.idmobile
+name: Pass one observation and name the next
+---
+- launchApp
+- extendedWaitUntil: { visible: Ready offline, timeout: 30000 }
+- tapOn: { id: pack-Everything }
+- extendedWaitUntil: { visible: 1 of .*, timeout: 15000 }
+- waitForAnimationToEnd
+- takeScreenshot: 4-photo
+- tapOn: { id: pass }
+- extendedWaitUntil: { visible: 2 of .*, timeout: 15000 }
+- tapOn: { id: name-it }
+- tapOn: { id: name-search }
+- inputText: plant
+- extendedWaitUntil: { visible: { id: result-0 }, timeout: 15000 }
+- takeScreenshot: 5-search
+- tapOn: { id: result-0 }
+- runFlow:
+    when: { visible: { id: unsure } }
+    commands:
+      - takeScreenshot: 6-broader
+      - tapOn: { id: unsure }
+- runFlow:
+    when: { visible: { id: keep } }
+    commands:
+      - tapOn: { id: keep }
+- extendedWaitUntil: { visible: { id: undo }, timeout: 15000 }
+- takeScreenshot: 7-saved

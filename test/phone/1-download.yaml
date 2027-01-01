@@ -1,0 +1,13 @@
+appId: io.github.wietzesuijker.idmobile
+name: Download a pack
+---
+- launchApp: { clearState: true }
+- extendedWaitUntil: { visible: Identify anywhere, timeout: 60000 }
+- takeScreenshot: 1-first
+- tapOn: { id: new-pack }
+- scrollUntilVisible: { element: "20" }
+- tapOn: "20"
+- takeScreenshot: 2-new
+- tapOn: { id: download }
+- extendedWaitUntil: { visible: Ready offline, timeout: 240000 }
+- takeScreenshot: 3-ready

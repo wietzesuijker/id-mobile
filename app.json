@@ -2,7 +2,6 @@
   "expo": {
     "name": "ID Mobile",
     "slug": "id-mobile",
-    "version": "0.1.0",
     "scheme": "io.github.wietzesuijker.idmobile",
     "orientation": "default",
     "userInterfaceStyle": "automatic",

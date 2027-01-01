@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Runs the release build on the connected Android device: download, lose the connection, decide, die, come back.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+app=io.github.wietzesuijker.idmobile
+out=phone-results
+mkdir -p "$out"
+trap 'adb logcat -d > "$out/logcat.txt"; adb exec-out screencap -p > "$out/last.png"' EXIT
+flow() { maestro test --no-ansi --test-output-dir "$out/$1" "test/phone/$1.yaml"; }
+
+adb install -r android/app/build/outputs/apk/release/app-release.apk
+flow 1-download
+
+adb shell cmd connectivity airplane-mode enable
+adb shell dumpsys gfxinfo $app reset > /dev/null
+flow 2-identify
+adb shell dumpsys gfxinfo $app > "$out/frames.txt"
+adb shell dumpsys meminfo $app > "$out/memory.txt"
+adb shell am force-stop $app
+flow 3-restart
+
+for _ in 1 2 3 4 5; do
+  adb shell am force-stop $app
+  adb shell am start -W -n $app/.MainActivity | grep TotalTime
+done | tee "$out/cold-start.txt"
+
+adb shell settings put system font_scale 2.0
+adb shell cmd uimode night yes
+flow 4-large-text
