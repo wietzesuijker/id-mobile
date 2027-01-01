@@ -5,19 +5,20 @@ import { AtkinsonHyperlegibleNext_600SemiBold_Italic } from '@expo-google-fonts/
 import { AtkinsonHyperlegibleNext_700Bold } from '@expo-google-fonts/atkinson-hyperlegible-next/700Bold';
 import { useFonts } from '@expo-google-fonts/atkinson-hyperlegible-next/useFonts';
 import { reloadAppAsync } from 'expo';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { maybeCompleteAuthSession } from 'expo-web-browser';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { signedInAs } from '../api/session';
 import { openAppDb } from '../db/open';
 import { createStore, type Store } from '../db/store';
 import { start } from '../platform/start';
 import { AppProvider } from '../ui/app-state';
-import { Button, Empty } from '../ui/primitives';
+import { X } from '../ui/icons';
+import { Button, Empty, IconButton } from '../ui/primitives';
 import { font, space, useTheme } from '../ui/theme';
 
 maybeCompleteAuthSession();
@@ -38,6 +39,15 @@ const openStore = () => (opening ??= (async () => {
 })());
 
 type Boot = { store: Store; login: string | null } | { error: string } | null;
+
+/** An iPhone draws no back button on a sheet, and swiping it down is not open to everyone. */
+const sheet = (title: string) => ({
+  title,
+  presentation: 'modal' as const,
+  ...(Platform.OS === 'ios' && {
+    headerLeft: () => <IconButton icon={X} label="Close" testID="close" onPress={() => router.back()} />,
+  }),
+});
 
 export default function Layout() {
   const theme = useTheme();
@@ -89,9 +99,9 @@ export default function Layout() {
           <Stack.Screen name="index" options={{ title: 'ID Mobile' }} />
           <Stack.Screen name="new" options={{ title: 'New pack' }} />
           <Stack.Screen name="pack/[id]" options={{ title: '' }} />
-          <Stack.Screen name="name/[uuid]" options={{ title: 'Name it', presentation: 'modal' }} />
-          <Stack.Screen name="photos/[uuid]" options={{ title: 'Photos', presentation: 'modal' }} />
-          <Stack.Screen name="compare/[uuid]" options={{ title: 'Compare', presentation: 'modal' }} />
+          <Stack.Screen name="name/[uuid]" options={sheet('Name it')} />
+          <Stack.Screen name="photos/[uuid]" options={sheet('Photos')} />
+          <Stack.Screen name="compare/[uuid]" options={sheet('Compare')} />
           <Stack.Screen name="review/[uuid]" options={{ title: 'Review' }} />
           <Stack.Screen name="outbox" options={{ title: 'Outbox' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />

@@ -11,6 +11,12 @@ name: Pass one observation and name the next
 - extendedWaitUntil: { visible: 2 of .*, timeout: 15000 }
 - extendedWaitUntil: { visible: { id: undo }, timeout: 15000 }
 - tapOn: { id: name-it }
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - tapOn: { id: close }
+      - extendedWaitUntil: { notVisible: { id: name-search }, timeout: 15000 }
+      - tapOn: { id: name-it }
 - tapOn: { id: name-search }
 - inputText: plant
 - extendedWaitUntil: { visible: { id: result-0 }, timeout: 15000 }
