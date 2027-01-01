@@ -4,7 +4,12 @@ Learn to tell wildlife apart, then put names to real iNaturalist records that wa
 
 **[Open the web version](https://wietzesuijker.github.io/namely-wild/)** or **[download the Android app](https://github.com/wietzesuijker/namely-wild/releases)**. On an iPhone, open the web version in Safari and add it to the home screen.
 
-<!-- pictures -->
+<p>
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1-question.jpg" width="24%" alt="Two zebras in grassland, with the question whether they are Plains or Grévy's Zebras">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3-waiting.jpg" width="24%" alt="A record someone has named, with six butterflies seen nearby to choose from">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4-two-names.jpg" width="24%" alt="Two names for one butterfly, each with a photo of the species to compare">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6-your-names.jpg" width="24%" alt="Four sent names, three of which became research grade">
+</p>
 
 Learning and naming need no account. Sending needs an iNaturalist account and a version built with a client id, see [Sign-in](#sign-in).
 
