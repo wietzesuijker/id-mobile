@@ -1,7 +1,8 @@
-import {
-  AtkinsonHyperlegibleNext_400Regular, AtkinsonHyperlegibleNext_400Regular_Italic,
-  AtkinsonHyperlegibleNext_600SemiBold, AtkinsonHyperlegibleNext_700Bold, useFonts,
-} from '@expo-google-fonts/atkinson-hyperlegible-next';
+import { AtkinsonHyperlegibleNext_400Regular } from '@expo-google-fonts/atkinson-hyperlegible-next/400Regular';
+import { AtkinsonHyperlegibleNext_400Regular_Italic } from '@expo-google-fonts/atkinson-hyperlegible-next/400Regular_Italic';
+import { AtkinsonHyperlegibleNext_600SemiBold } from '@expo-google-fonts/atkinson-hyperlegible-next/600SemiBold';
+import { AtkinsonHyperlegibleNext_700Bold } from '@expo-google-fonts/atkinson-hyperlegible-next/700Bold';
+import { useFonts } from '@expo-google-fonts/atkinson-hyperlegible-next/useFonts';
 import { reloadAppAsync } from 'expo';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
