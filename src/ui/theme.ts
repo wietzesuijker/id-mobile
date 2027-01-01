@@ -44,13 +44,14 @@ export const font = {
   regular: 'AtkinsonHyperlegibleNext_400Regular',
   italic: 'AtkinsonHyperlegibleNext_400Regular_Italic',
   semibold: 'AtkinsonHyperlegibleNext_600SemiBold',
+  semiboldItalic: 'AtkinsonHyperlegibleNext_600SemiBold_Italic',
   bold: 'AtkinsonHyperlegibleNext_700Bold',
 };
 
 /** `beside` puts the photo next to the words, `stack` gives every button its own line. */
 export const useLayout = () => {
   const { width, height, fontScale } = useWindowDimensions();
-  return { beside: width >= WIDE || width > height, stack: fontScale > 1.3, short: height < 700 };
+  return { beside: width >= WIDE || width > height, stack: fontScale > 1.3, short: height < 760 };
 };
 
 export const useTheme = (): Theme => (useColorScheme() === 'dark' ? dark : light);

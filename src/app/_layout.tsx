@@ -1,6 +1,7 @@
 import { AtkinsonHyperlegibleNext_400Regular } from '@expo-google-fonts/atkinson-hyperlegible-next/400Regular';
 import { AtkinsonHyperlegibleNext_400Regular_Italic } from '@expo-google-fonts/atkinson-hyperlegible-next/400Regular_Italic';
 import { AtkinsonHyperlegibleNext_600SemiBold } from '@expo-google-fonts/atkinson-hyperlegible-next/600SemiBold';
+import { AtkinsonHyperlegibleNext_600SemiBold_Italic } from '@expo-google-fonts/atkinson-hyperlegible-next/600SemiBold_Italic';
 import { AtkinsonHyperlegibleNext_700Bold } from '@expo-google-fonts/atkinson-hyperlegible-next/700Bold';
 import { useFonts } from '@expo-google-fonts/atkinson-hyperlegible-next/useFonts';
 import { reloadAppAsync } from 'expo';
@@ -43,7 +44,8 @@ export default function Layout() {
   const [boot, setBoot] = useState<Boot>(null);
   const [fontsLoaded, fontError] = useFonts({
     AtkinsonHyperlegibleNext_400Regular, AtkinsonHyperlegibleNext_400Regular_Italic,
-    AtkinsonHyperlegibleNext_600SemiBold, AtkinsonHyperlegibleNext_700Bold,
+    AtkinsonHyperlegibleNext_600SemiBold, AtkinsonHyperlegibleNext_600SemiBold_Italic,
+    AtkinsonHyperlegibleNext_700Bold,
   });
 
   useEffect(() => {

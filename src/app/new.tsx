@@ -2,15 +2,15 @@ import { randomUUID } from 'expo-crypto';
 import { useRouter } from 'expo-router';
 import { Download, X } from '../ui/icons';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Switch, TextInput, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
 import { ApiError } from '../api/client';
 import { GROUPS, PACK_SIZES, type PackFilter } from '../core/filter';
 import { createPack } from '../sync/download';
 import { useApp } from '../ui/app-state';
 import { Page } from '../ui/Page';
-import { Button, Card, Chip, IconButton, Row, T } from '../ui/primitives';
+import { Button, Card, Chip, IconButton, Input, Row, T } from '../ui/primitives';
 import { plainName } from '../ui/TaxonName';
-import { font, radius, space, TOUCH, useTheme } from '../ui/theme';
+import { space, useTheme } from '../ui/theme';
 import { couldNot } from '../ui/words';
 
 const GROUP_NAMES: Record<(typeof GROUPS)[number], string> = {
@@ -18,8 +18,8 @@ const GROUP_NAMES: Record<(typeof GROUPS)[number], string> = {
   Amphibia: 'Amphibians', Actinopterygii: 'Ray-finned fishes', Arachnida: 'Arachnids', Mollusca: 'Molluscs',
 };
 const ORDERS = { newest: 'Newest', oldest: 'Oldest', random: 'Random' } as const;
-/** Mean large photo is about 290 KB, with 1.1 photos per observation (30 and 40 sampled from the live API). */
-const MB_EACH = 0.33;
+/** Mean large photo is about 290 KB, with 1.75 photos per observation (30 and 200 sampled from the live API). */
+const MB_EACH = 0.5;
 
 type Choice = { id: number; label: string };
 type Setup = { filter: PackFilter; size: number; blind: boolean };
@@ -28,6 +28,7 @@ const START: Setup = {
 };
 
 export default function NewPack() {
+  const theme = useTheme();
   const router = useRouter();
   const { store, api, login, fill } = useApp();
   const [setup, setSetup] = useState(START);
@@ -128,6 +129,7 @@ export default function NewPack() {
           </View>
           <Switch
             value={blind} onValueChange={(b) => setSetup((s) => ({ ...s, blind: b }))}
+            trackColor={{ true: theme.accent, false: theme.quiet }} thumbColor={theme.card}
             accessibilityLabel="Name it first" testID="blind"
           />
         </Row>
@@ -176,7 +178,6 @@ function Finder({ label, chosen, onChoose, finder: { query, setQuery, found, pro
   label: string; chosen: Choice | null; onChoose: (c: Choice | null) => void;
   finder: ReturnType<typeof useFinder>;
 }) {
-  const theme = useTheme();
   if (chosen)
     return (
       <Card tone="tint">
@@ -190,10 +191,9 @@ function Finder({ label, chosen, onChoose, finder: { query, setQuery, found, pro
     <View style={styles.section}>
       <T as="small" tone="quiet">{label}</T>
       <Row>
-        <TextInput
+        <Input
           value={query} onChangeText={setQuery} onSubmitEditing={() => void run()} returnKeyType="search"
-          accessibilityLabel={label} autoCorrect={false}
-          style={[styles.input, { color: theme.ink, borderColor: theme.quiet, backgroundColor: theme.card }]}
+          accessibilityLabel={label} autoCorrect={false} style={styles.fill}
         />
         <Button kind="tonal" label="Search" busy={busy} onPress={() => void run()} accessibilityLabel={`Search, ${label}`} />
       </Row>
@@ -215,8 +215,4 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   section: { gap: space.s },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
-  input: {
-    flex: 1, minHeight: TOUCH, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: space.m,
-    fontFamily: font.regular, fontSize: 16,
-  },
 });

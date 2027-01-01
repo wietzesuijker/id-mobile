@@ -11,7 +11,7 @@ export const plainName = (t: Taxon) => t.common ?? t.name;
 
 export function TaxonName({ taxon, large }: { taxon: Taxon; large?: boolean }) {
   const scientific = (
-    <Text style={italic(taxon) ? { fontFamily: font.italic } : undefined}>{taxon.name}</Text>
+    <Text style={italic(taxon) ? { fontFamily: taxon.common ? font.italic : font.semiboldItalic } : undefined}>{taxon.name}</Text>
   );
   const rank = taxon.rankLevel === SPECIES ? null : taxon.rank;
   return (

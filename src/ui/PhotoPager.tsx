@@ -5,7 +5,7 @@ import {
   GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture,
 } from 'react-native-gesture-handler';
 import Animated, {
-  ReduceMotion, useAnimatedStyle, useSharedValue, withTiming,
+  ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { photoUrl } from '../core/photo';
@@ -22,6 +22,7 @@ function ZoomablePhoto({ photo, stored, size, label, onZoomed, zoomed }: {
   label: string; zoomed: boolean; onZoomed: (zoomed: boolean) => void;
 }) {
   const { online } = useApp();
+  const still = useReducedMotion();
   const local = useMemo(() => (stored ? openPhoto(stored) : null), [stored]);
   const uri = local ?? photoUrl(photo, 'large');
   const attempt = `${uri} ${online}`;
@@ -106,7 +107,7 @@ function ZoomablePhoto({ photo, stored, size, label, onZoomed, zoomed }: {
         ) : (
           <Animated.View style={[StyleSheet.absoluteFill, moved]}>
             <Image
-              source={uri} style={StyleSheet.absoluteFill} contentFit="contain" transition={120}
+              source={uri} style={StyleSheet.absoluteFill} contentFit="contain" transition={still ? 0 : 120}
               cachePolicy="memory" accessible accessibilityLabel={label}
               onLoad={() => setLoaded(uri)} onError={() => setFailed(attempt)}
             />
@@ -146,7 +147,7 @@ export function PhotoPager({ photos, stored, subject }: {
           : null}
       </ScrollView>
       <View style={styles.caption} pointerEvents="none">
-        <Text style={styles.credit} numberOfLines={1}>{photos[page]?.attribution}</Text>
+        <Text style={styles.credit}>{photos[page]?.attribution}</Text>
         {photos.length > 1 ? <Text style={styles.count}>{page + 1} / {photos.length}</Text> : null}
       </View>
     </View>
@@ -160,7 +161,7 @@ const styles = StyleSheet.create({
   missingText: { color: mount.ink, fontFamily: font.regular, fontSize: 16, lineHeight: 23, textAlign: 'center' },
   caption: {
     position: 'absolute', left: space.s, right: space.s, bottom: space.s,
-    flexDirection: 'row', justifyContent: 'space-between', gap: space.s,
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: space.s,
   },
   credit: {
     color: mount.ink, backgroundColor: mount.scrim, fontFamily: font.regular, fontSize: 12, lineHeight: 16,

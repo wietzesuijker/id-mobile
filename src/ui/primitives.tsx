@@ -1,7 +1,8 @@
 import type { LucideIcon } from './icons';
 import type { ReactNode } from 'react';
 import {
-  ActivityIndicator, Pressable, StyleSheet, Text, View, type TextProps, type ViewProps,
+  ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View,
+  type TextInputProps, type TextProps, type ViewProps,
 } from 'react-native';
 import { font, radius, space, TOUCH, useLayout, useTheme, type Theme } from './theme';
 
@@ -76,7 +77,7 @@ export function IconButton({ icon: Icon, label, onPress, color, disabled, testID
     <Pressable
       accessibilityRole="button" accessibilityLabel={label} aria-disabled={disabled}
       disabled={disabled} onPress={onPress} testID={testID}
-      style={({ pressed }) => [styles.iconButton, { opacity: disabled ? 0.3 : pressed ? 0.6 : 1 }]}
+      style={({ pressed }) => [styles.iconButton, { opacity: disabled ? 0.45 : pressed ? 0.6 : 1 }]}
     >
       <Icon size={24} color={color ?? theme.ink} />
     </Pressable>
@@ -91,15 +92,32 @@ export function Chip({ label, selected, onPress, role = 'radio' }: {
     <Pressable
       accessibilityRole={role} aria-checked={role === 'radio' ? selected : undefined}
       onPress={onPress}
-      style={[styles.chip, {
+      style={({ pressed }) => [styles.chip, {
         backgroundColor: selected ? theme.accent : theme.card,
-        borderColor: selected ? theme.accent : theme.line,
+        borderColor: selected ? theme.accent : theme.quiet,
+        opacity: pressed ? 0.8 : 1,
       }]}
     >
       <Text style={[selected ? TYPE.strong : TYPE.body, { color: selected ? theme.onAccent : theme.ink }]}>
         {label}
       </Text>
     </Pressable>
+  );
+}
+
+/** `main` marks the one field a screen is about. */
+export function Input({ main, style, ...rest }: TextInputProps & { main?: boolean }) {
+  const theme = useTheme();
+  return (
+    <TextInput
+      cursorColor={theme.accent} selectionColor={theme.accent} selectionHandleColor={theme.accent}
+      placeholderTextColor={theme.quiet}
+      style={[
+        styles.input, { color: theme.ink, borderColor: main ? theme.accent : theme.quiet, backgroundColor: theme.card },
+        main && styles.main, style,
+      ]}
+      {...rest}
+    />
   );
 }
 
@@ -136,6 +154,11 @@ const styles = StyleSheet.create({
   chip: {
     minHeight: TOUCH, borderRadius: radius.chip, borderWidth: 1, paddingHorizontal: space.l, justifyContent: 'center',
   },
+  input: {
+    minHeight: TOUCH, borderRadius: radius.control, borderWidth: 1, paddingHorizontal: space.m,
+    fontFamily: font.regular, fontSize: 16,
+  },
+  main: { minHeight: 52, fontSize: 18 },
   card: { borderRadius: radius.card, padding: space.l, gap: space.s },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   stack: { gap: space.s },

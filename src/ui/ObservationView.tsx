@@ -55,6 +55,7 @@ function Record({ observation: o }: { observation: Observation }) {
         accessibilityLabel={`On record: ${o.taxon ? plainName(o.taxon) : 'no name yet'}. ${by}`}
         accessibilityHint={expandable ? (open ? 'Hides who named it' : 'Shows who named it') : undefined}
         disabled={!expandable} onPress={() => setOpen(!open)} testID="record"
+        style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
       >
         <Slip under={open ? 0 : given.length - 1}>
           {o.taxon ? <TaxonName taxon={o.taxon} large /> : <T as="heading" accessibilityRole="text">No name yet</T>}

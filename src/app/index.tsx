@@ -68,7 +68,10 @@ function Outbox({ held, waiting }: { held: number; waiting: number }) {
   const theme = useTheme();
   const title = held ? `${held} need${held === 1 ? 's' : ''} another look` : waiting ? `${waiting} ready to send` : 'All sent';
   return (
-    <Pressable accessibilityRole="button" testID="outbox" onPress={() => router.push('/outbox')}>
+    <Pressable
+      accessibilityRole="button" testID="outbox" onPress={() => router.push('/outbox')}
+      style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
+    >
       <Slip tone={held ? 'warnTint' : 'tint'} under={held + waiting - 1}>
         <Row>
           <View style={styles.fill}>
@@ -129,7 +132,7 @@ function PackCard({ pack: p }: { pack: Pack }) {
           <T as="small">Delete this pack and its photos? Names you have not sent stay in the outbox.</T>
           <Actions>
             <Button kind="tonal" label="Keep" grow onPress={() => setAsking(false)} />
-            <Button label="Delete" grow onPress={() => void remove(p.id)} />
+            <Button kind="plain" label="Delete" grow onPress={() => void remove(p.id)} />
           </Actions>
         </View>
       ) : (

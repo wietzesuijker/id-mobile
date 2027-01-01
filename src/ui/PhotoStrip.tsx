@@ -14,7 +14,7 @@ export function PhotoStrip({ observation: o, stored }: { observation: Observatio
     <Pressable
       accessibilityRole="button" accessibilityLabel="Look at the photos" testID="look"
       onPress={() => router.push({ pathname: '/photos/[uuid]', params: { uuid: o.uuid } })}
-      style={[styles.strip, { height }]}
+      style={({ pressed }) => [styles.strip, { height, opacity: pressed ? 0.8 : 1 }]}
     >
       {o.photos.slice(0, 3).map((p) => {
         const local = stored.get(p.id);

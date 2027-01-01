@@ -1,7 +1,7 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Globe, MessageSquare } from '../../ui/icons';
 import { useCallback, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '../../api/client';
 import type { Agreement } from '../../core/compare';
@@ -11,10 +11,10 @@ import type { Store } from '../../db/store';
 import { useApp, useLive } from '../../ui/app-state';
 import { PhotoPanel } from '../../ui/PhotoPanel';
 import { PhotoStrip } from '../../ui/PhotoStrip';
-import { Button, T } from '../../ui/primitives';
+import { Button, Input, T } from '../../ui/primitives';
 import { Slip } from '../../ui/Slip';
 import { plainName, TaxonName } from '../../ui/TaxonName';
-import { font, radius, space, TOUCH, useTheme } from '../../ui/theme';
+import { space, TOUCH, useTheme } from '../../ui/theme';
 import { couldNot, namedBy, REFUSED } from '../../ui/words';
 
 type Step = { at: 'search' } | { at: 'reveal'; taxon: Taxon; agreement: Agreement } | { at: 'coarser'; taxon: Taxon };
@@ -178,17 +178,21 @@ function Search({ observation, stored, packId, unsaved, body, onBody, onChoose }
   return (
     <View style={styles.search}>
       <PhotoStrip observation={observation} stored={stored} />
-      <TextInput
-        testID="name-search" autoFocus value={query} onChangeText={(q) => { setQuery(q); setProblem(null); }} autoCorrect={false} autoCapitalize="none"
-        placeholder="Common or scientific name" placeholderTextColor={theme.quiet} accessibilityLabel="Search names"
-        style={[styles.input, { color: theme.ink, borderColor: theme.accent, backgroundColor: theme.card }]}
-      />
-      {commenting ? (
-        <TextInput
-          value={body} onChangeText={onBody} multiline accessibilityLabel="Comment to send with the name" testID="comment"
-          placeholder="Comment to send with the name" placeholderTextColor={theme.quiet} autoFocus={body === ''}
-          style={[styles.input, styles.comment, { color: theme.ink, borderColor: theme.quiet, backgroundColor: theme.card }]}
+      <View style={styles.field}>
+        <T as="small" tone="quiet">Common or scientific name</T>
+        <Input
+          main testID="name-search" autoFocus value={query} onChangeText={(q) => { setQuery(q); setProblem(null); }}
+          autoCorrect={false} autoCapitalize="none" accessibilityLabel="Common or scientific name"
         />
+      </View>
+      {commenting ? (
+        <View style={styles.field}>
+          <T as="small" tone="quiet">Comment to send with the name</T>
+          <Input
+            value={body} onChangeText={onBody} multiline accessibilityLabel="Comment to send with the name" testID="comment"
+            autoFocus={body === ''} style={styles.comment}
+          />
+        </View>
       ) : (
         <Button kind="plain" icon={MessageSquare} label="Add a comment" testID="add-comment" onPress={() => setCommenting(true)} />
       )}
@@ -223,11 +227,8 @@ function Search({ observation, stored, packId, unsaved, body, onBody, onChoose }
 
 const styles = StyleSheet.create({
   search: { flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center', padding: space.l, paddingBottom: 0, gap: space.s },
-  input: {
-    minHeight: 52, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: space.m,
-    fontFamily: font.regular, fontSize: 18,
-  },
-  comment: { fontSize: 16, minHeight: 72, paddingVertical: space.m, textAlignVertical: 'top' },
+  field: { gap: space.xs },
+  comment: { minHeight: 72, paddingVertical: space.m, textAlignVertical: 'top' },
   result: { minHeight: TOUCH, paddingVertical: space.m, borderBottomWidth: 1 },
   note: { paddingVertical: space.s },
   footer: { gap: space.m, paddingVertical: space.l },
