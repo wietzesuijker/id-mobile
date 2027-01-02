@@ -131,6 +131,8 @@ test('a choice that differs shows both names and where the first one came from, 
   await expect(page.getByText("The photographer chose this from iNaturalist's image suggestion.")).toBeVisible();
   await page.goBack();
   await expect(page.getByText('1 of 4', { exact: true })).toBeVisible();
+  // Safari on an iPhone reads each text node on its own.
+  expect(await page.getByText('1 of 4', { exact: true }).evaluate((e) => e.childNodes.length)).toBe(1);
   await page.goto('./outbox');
   await expect(page.getByText('Nothing here yet')).toBeVisible();
 });

@@ -15,7 +15,7 @@ const TYPE = {
   small: { fontFamily: font.regular, fontSize: 14, lineHeight: 19 },
 } as const;
 
-export function T({ as = 'body', tone = 'ink', style, ...rest }: TextProps & {
+export function T({ as = 'body', tone = 'ink', style, children, ...rest }: TextProps & {
   as?: keyof typeof TYPE; tone?: 'ink' | 'quiet' | 'warn' | 'onAccent';
 }) {
   const theme = useTheme();
@@ -24,7 +24,10 @@ export function T({ as = 'body', tone = 'ink', style, ...rest }: TextProps & {
       accessibilityRole={as === 'display' || as === 'title' || as === 'heading' ? 'header' : undefined}
       style={[TYPE[as], { color: theme[tone] }, style]}
       {...rest}
-    />
+    >
+      {/* On an iPhone, Safari reads each part of "{1} of {50}" as a text of its own. */}
+      {Array.isArray(children) && children.every((c) => typeof c === 'string' || typeof c === 'number') ? children.join('') : children}
+    </Text>
   );
 }
 

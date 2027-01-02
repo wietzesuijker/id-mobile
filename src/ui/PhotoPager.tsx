@@ -173,7 +173,7 @@ export function PhotoPager({ photos, stored, subject, words }: {
         {photos.length > 1 ? (
           <View style={styles.turn}>
             <IconButton icon={ChevronLeft} label="Previous photo" disabled={zoomed || page === 0} onPress={() => turn(page - 1)} />
-            <Text style={[styles.count, ink]}>{page + 1} of {photos.length}</Text>
+            <Text style={[styles.count, ink]}>{`${page + 1} of ${photos.length}`}</Text>
             <IconButton icon={ChevronRight} label="Next photo" disabled={zoomed || page === photos.length - 1} onPress={() => turn(page + 1)} />
           </View>
         ) : null}
