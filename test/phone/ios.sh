@@ -43,6 +43,8 @@ for flow in 1-download 2-identify 3-restart; do
   if [ $status != 0 ]; then
     ! grep -rqsE '"status" ?: ?"FAILED"' "$out/$flow" || exit $status
     echo "::warning::The test tool died in $flow, and runs again"
+    # A name given before the tool died would count twice, and the first flow starts from an empty app.
+    [ "$flow" != 2-identify ] || flow 1-download
     flow "$flow"
   fi
   xcrun simctl terminate "$device" $app || true
