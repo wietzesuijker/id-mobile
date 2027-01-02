@@ -29,3 +29,15 @@ test('species have names in the language of the phone, until another is chosen',
   expect(asked).toContain('/v2/taxa nl');
   expect(asked.filter((a) => !a.endsWith(' nl'))).toEqual([]);
 });
+
+test.describe('in Hebrew', () => {
+  test.use({ locale: 'he-IL' });
+
+  test('a line that starts with a name stays at the left', async ({ page }) => {
+    await page.goto('./round');
+    await expect(page.getByTestId('choice-43335')).toHaveAttribute('lang', 'he');
+    await expect(page.getByRole('heading').first()).toHaveCSS('direction', 'ltr');
+    await page.goto('./');
+    await expect(page.getByText('זברה מצויה', { exact: true }).last()).toHaveCSS('direction', 'ltr');
+  });
+});

@@ -18,16 +18,16 @@ const TYPE = {
   small: { fontFamily: font.regular, fontSize: 14, lineHeight: 19 },
 } as const;
 
-export function T({ as = 'body', tone = 'ink', style, children, ...rest }: TextProps & {
+export function T({ as = 'body', tone = 'ink', dir = 'ltr', style, children, ...rest }: TextProps & {
   as?: keyof typeof TYPE; tone?: 'ink' | 'quiet' | 'warn' | 'onAccent';
+  /** The app is in English, and a browser would turn a line around that starts with a Hebrew name. 'auto' is for what people wrote. */
+  dir?: 'ltr' | 'auto';
 }) {
   const theme = useTheme();
-  const header = as === 'display' || as === 'title' || as === 'heading';
   return (
     <Text
-      accessibilityRole={header ? 'header' : undefined}
-      // A browser would turn an English heading around when it starts with a Hebrew name.
-      {...(header && { dir: 'ltr' })}
+      accessibilityRole={as === 'display' || as === 'title' || as === 'heading' ? 'header' : undefined}
+      {...{ dir }}
       style={[TYPE[as], { color: theme[tone] }, style]}
       {...rest}
     >
