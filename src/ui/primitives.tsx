@@ -33,7 +33,7 @@ export function T({ as = 'body', tone = 'ink', style, children, ...rest }: TextP
 
 type ButtonProps = {
   label: string;
-  onPress: () => void;
+  onPress: (tap: { timeStamp: number }) => void;
   kind?: 'filled' | 'tonal' | 'plain';
   icon?: LucideIcon;
   hint?: string;

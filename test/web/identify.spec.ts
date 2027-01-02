@@ -251,6 +251,36 @@ test('a double tap decides one observation', async ({ page }) => {
   await expect(page.getByTestId('decision-pending')).toHaveCount(1);
 });
 
+test('a tap counts when the phone is too busy to run its timers', async ({ page }) => {
+  await downloadPack(page);
+  await page.evaluate(() => {
+    const { setTimeout } = window;
+    window.setTimeout = ((run: TimerHandler, ms = 0, ...rest: unknown[]) =>
+      setTimeout(run, ms >= 300 ? ms + 20_000 : ms, ...rest)) as typeof window.setTimeout;
+  });
+  await openPack(page);
+  await decide(page, 'pass');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+});
+
+test('a second tap that a busy phone hears of late does not decide the next record', async ({ page }) => {
+  await downloadPack(page);
+  await openPack(page);
+  await page.evaluate(() => {
+    const seen = new MutationObserver(() => {
+      if (!document.body.innerText.includes('2 of 4')) return;
+      seen.disconnect();
+      const tap = new MouseEvent('click', { bubbles: true });
+      setTimeout(() => [...document.querySelectorAll('[data-testid="pass"]')].at(-1)?.dispatchEvent(tap), 700);
+    });
+    seen.observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  await decide(page, 'pass');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await page.waitForTimeout(1_200);
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+});
+
 test('undo brings back an earlier name and its comment', async ({ page }) => {
   await downloadPack(page);
   await openPack(page);
