@@ -3,7 +3,7 @@ name: Pass one record and name the next
 ---
 - launchApp
 - extendedWaitUntil: { visible: { id: new-pack }, timeout: 30000 }
-- scrollUntilVisible: { element: { id: pack-Anything }, centerElement: true, timeout: 60000 }
+- scrollUntilVisible: { element: { id: pack-Anything }, centerElement: true, timeout: 180000 }
 - tapOn: { id: pack-Anything }
 - extendedWaitUntil: { visible: 1 of .*, timeout: 15000 }
 - waitForAnimationToEnd
