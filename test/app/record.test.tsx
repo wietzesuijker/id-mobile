@@ -27,7 +27,7 @@ const photo = (id: number) => ({ id, template: `https://photos.test/${id}/{size}
 const disputed = observation(1, {
   photos: [photo(1), photo(2)],
   taxon: germanica, notes: 'German Yellowjacket, I think',
-  comments: [{ uuid: 'c', login: 'ann', createdAt: '2027-01-01T00:00:00Z', body: 'Vespula, see photo 2' }],
+  comments: [{ uuid: 'c', login: 'ann', createdAt: '2027-01-01T00:00:00Z', body: 'Vespula, see <a href="https://x.org">photo 2</a>' }],
   identifications: [
     identification('first', vespula),
     identification('second', germanica, { body: 'Dots on the face' }),
@@ -45,7 +45,7 @@ const view = async () => {
 
 test('a comment shows who wrote it', async () => {
   await view();
-  expect(screen.getByText('Vespula, see photo 2')).toBeTruthy();
+  expect(screen.getByText('Vespula, see photo 2 (https://x.org)')).toBeTruthy();
   expect(screen.getByText(/^ann, /)).toBeTruthy();
 });
 

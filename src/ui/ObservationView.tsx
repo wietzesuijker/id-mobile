@@ -1,6 +1,7 @@
 import { Link } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { plain } from '../core/plain';
 import type { Identification, Observation } from '../core/types';
 import { useApp } from './app-state';
 import { ChevronDown, ChevronUp, ExternalLink } from './icons';
@@ -46,11 +47,11 @@ export function ObservationView({ observation: o, stored, above, children }: {
           </Link>
         ) : null}
       </Row>
-      {o.notes ? <T as="small">{o.notes}</T> : null}
+      {o.notes ? <T as="small">{plain(o.notes)}</T> : null}
       {o.comments?.map((c) => (
         <View key={c.uuid}>
           <T as="small" tone="quiet">{c.login}, {day(c.createdAt)}</T>
-          <T as="small">{c.body}</T>
+          <T as="small">{plain(c.body)}</T>
         </View>
       ))}
     </PhotoPanel>
@@ -96,7 +97,7 @@ export function Given({ identification: i, style }: {
     <Slip style={style}>
       <TaxonName taxon={i.taxon} />
       <T as="small">{i.login}, {day(i.createdAt)}{i.disagreement ? '. Disagrees with the name before' : ''}</T>
-      {i.body ? <T as="small" tone="quiet">{i.body}</T> : null}
+      {i.body ? <T as="small" tone="quiet">{plain(i.body)}</T> : null}
     </Slip>
   );
 }

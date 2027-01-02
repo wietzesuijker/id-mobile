@@ -1,0 +1,14 @@
+import { expect, test } from '@jest/globals';
+import { plain } from '../../src/core/plain';
+
+test.each([
+  ['a link keeps its words and its address', 'See <a href="https://x.org/a?b=1&amp;c=2" rel="nofollow">this key</a>.', 'See this key (https://x.org/a?b=1&c=2).'],
+  ['a link that shows its address says it once', '<a href="https://x.org">https://x.org</a>', 'https://x.org'],
+  ['a Markdown link reads the same way', 'See [this key](https://x.org/a).', 'See this key (https://x.org/a).'],
+  ['line breaks and blocks start new lines', '<p>One</p><p>Two<br>Three<br/>Four</p>', 'One\nTwo\nThree\nFour'],
+  ['a list keeps its items apart', '<ul><li>wing</li><li>leg</li></ul>', '• wing\n• leg'],
+  ['a picture is named', 'Look: <img src="https://x.org/a.jpg">', 'Look: (picture)'],
+  ['bold and italic letters lose only their tags', '<b>Apis</b> <em>mellifera</em>', 'Apis mellifera'],
+  ['what only looks like a tag stays', 'wings <5 mm, a<b and c>d, &lt;b&gt;', 'wings <5 mm, a<b and c>d, <b>'],
+  ['plain text stays as it was', 'Two lines\n\nand * a star', 'Two lines\n\nand * a star'],
+])('%s', (_name, from, to) => expect(plain(from)).toBe(to));

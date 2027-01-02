@@ -32,7 +32,7 @@ const photo = rawPhoto.transform(toPhoto);
 /** A photo without an open licence, or one that cannot be read, counts as no photo. */
 const licensedPhoto = rawPhoto.extend({ license_code: z.string() }).transform(toPhoto).nullish().catch(null);
 
-/** A comment that a moderator hid still arrives with its text. It is dropped, like one that cannot be read. */
+/** A comment that a moderator hid still arrives with its text. It is dropped, like one that cannot be read. A hidden identification still counts, so only its text goes. */
 const comment = z
   .object({
     uuid: z.string(), created_at: z.string(), body: z.string().min(1), user: z.object({ login: z.string() }),
@@ -72,6 +72,7 @@ export const observation = z
           vision: z.boolean().nullish(),
           created_at: z.string(),
           body: z.string().nullish(),
+          hidden: z.boolean().nullish(),
           user: z.object({ login: z.string() }),
           taxon: taxon.nullish(),
         }),
@@ -105,7 +106,7 @@ export const observation = z
         disagreement: i.disagreement ?? false,
         suggested: i.vision ?? false,
         createdAt: i.created_at,
-        body: i.body || null,
+        body: (!i.hidden && i.body) || null,
       }] : []),
       comments: (o.comments ?? []).filter((c) => c !== null)
         .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)),
@@ -156,6 +157,6 @@ export const FIELDS = {
     `(id:!t,uuid:!t,observed_on:!t,place_guess:!t,obscured:!t,location:!t,description:!t,license_code:!t,quality_grade:!t,` +
     `prefers_community_taxon:!t,user:(login:!t,prefers_community_taxa:!t),taxon:${TAXON},` +
     `community_taxon:${TAXON},photos:(id:!t,url:!t,attribution:!t),identifications:(uuid:!t,` +
-    `current:!t,disagreement:!t,vision:!t,created_at:!t,body:!t,user:(login:!t),taxon:${TAXON}),` +
+    `current:!t,disagreement:!t,vision:!t,created_at:!t,body:!t,hidden:!t,user:(login:!t),taxon:${TAXON}),` +
     `comments:(uuid:!t,hidden:!t,created_at:!t,body:!t,user:(login:!t)))`,
 };

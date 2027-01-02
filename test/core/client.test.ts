@@ -127,6 +127,13 @@ test('comments come with a record, and one that cannot be read does not cost the
   expect(await read([comment, earlier])).toMatchObject({ comments: [{ uuid: 'b' }, { uuid: 'c' }] });
 });
 
+test('an identification that a moderator hid keeps its name and loses its text', async () => {
+  const one = { current: true, created_at: '', user: { login: 'bo' }, taxon: { id: 1, name: 'Aves', rank: 'class', rank_level: 50 }, body: 'Words' };
+  const identifications = [{ ...one, uuid: 'a', hidden: true }, { ...one, uuid: 'b', hidden: false }];
+  const { api } = answering(200, { total_results: 1, results: [raw(1, { identifications })] });
+  expect((await api.observations([1])).get(1)).toMatchObject({ identifications: [{ uuid: 'a', body: null }, { uuid: 'b', body: 'Words' }] });
+});
+
 test('a comment is asked for with whether a moderator hid it', async () => {
   const { api, fetch } = answering(200, { total_results: 0, results: [] });
   await api.observations([1]);
