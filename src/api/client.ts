@@ -39,9 +39,13 @@ export async function request(
   url: string, init: RequestInit, doFetch: typeof fetch = fetch, timeout = TIMEOUT_MS,
 ): Promise<unknown> {
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), timeout);
+  const limit = () => setTimeout(() => abort.abort(), timeout);
+  let timer = limit();
   try {
     const res = await doFetch(url, { ...init, cache: 'no-store', headers: { ...AGENT, ...init.headers }, signal: abort.signal });
+    // Opening a connection can take most of the limit on a weak signal, so an answer that has begun gets its own.
+    clearTimeout(timer);
+    timer = limit();
     const text = await res.text();
     if (!res.ok) throw new ApiError(kindOf(res.status), text.slice(0, 300), res.status);
     return text ? JSON.parse(text) : null;

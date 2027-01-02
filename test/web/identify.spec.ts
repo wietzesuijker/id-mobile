@@ -257,8 +257,14 @@ test('searches all of iNaturalist for a name the pack lacks', async ({ page }) =
   await page.getByTestId('name-it').click();
   await page.getByTestId('name-search').fill('zzz');
   await expect(page.getByText('No name on this phone matches.')).toBeVisible();
+  const search = /\/v2\/taxa\/autocomplete/;
+  await page.route(search, (route) => route.abort());
+  await page.getByTestId('search-all').click();
+  await expect(page.getByText(/iNaturalist did not answer/)).toBeVisible();
+  await page.unroute(search);
   await page.getByTestId('search-all').click();
   await expect(page.getByTestId('result-0')).toContainText(hoverfly.preferred_common_name);
+  await expect(page.getByText(/iNaturalist did not answer/)).toHaveCount(0);
   await expect(page.getByText(common.name)).toHaveCount(0);
 });
 
