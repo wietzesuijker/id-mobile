@@ -1,17 +1,17 @@
 import { expect } from '@playwright/test';
 import { downloadPack, hoverfly, json, openPack, startPack, test } from './inaturalist';
 
-test.use({ locale: 'fr-CA' });
+test.use({ locale: 'de-DE' });
 
 test('species have names in the language of the phone, until another is chosen', async ({ page }) => {
   const first = page.getByTestId('choice-43335');
   await page.goto('./round');
-  await expect(first).toContainText('Zèbre des Plaines');
-  await expect(first).toHaveAttribute('lang', 'fr');
+  await expect(first).toContainText('Steppenzebra');
+  await expect(first).toHaveAttribute('lang', 'de');
 
   await page.goto('./settings');
   const languages = page.getByRole('radiogroup', { name: 'Language' }).getByRole('radio');
-  await expect(languages).toHaveText(['Français', 'English']);
+  await expect(languages).toHaveText(['Deutsch', 'English']);
   await expect(languages.first()).toBeChecked();
   const asked: string[] = [];
   page.on('request', (r) => {

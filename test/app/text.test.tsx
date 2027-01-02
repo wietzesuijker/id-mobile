@@ -1,6 +1,7 @@
 import { pick } from '../../src/text';
 import { en } from '../../src/text/en';
 import { es } from '../../src/text/es';
+import { fr } from '../../src/text/fr';
 
 const TAKES_A_LEVEL = ['.name.onlySure', '.name.maybe', '.name.no'];
 
@@ -14,7 +15,7 @@ function said(part: unknown, n: number, path = ''): [path: string, words: string
   return [[path, String(part)]];
 }
 
-describe.each(Object.entries({ en, es }))('the %s catalogue', (_, catalogue) => {
+describe.each(Object.entries({ en, es, fr }))('the %s catalogue', (_, catalogue) => {
   test.each([0, 1, 2])('says something everywhere for %d', (n) => {
     const all = said(catalogue, n);
     expect(all.length).toBeGreaterThan(300);
@@ -24,14 +25,21 @@ describe.each(Object.entries({ en, es }))('the %s catalogue', (_, catalogue) => 
 
 test('the app speaks the first language of the phone that it has, else English', () => {
   expect(pick(['es-MX', 'en-US'])).toBe('es');
+  expect(pick(['fr-CA', 'en-CA'])).toBe('fr');
   expect(pick(['de-DE'])).toBe('en');
   expect(pick(['de-DE', 'es-ES', 'en-GB'])).toBe('es');
   expect(pick([])).toBe('en');
 });
 
-test('a Spanish group is named with the article of its rank', () => {
-  const only = (level: Parameters<typeof es.name.onlySure>[0]) => es.name.onlySure(level)[0];
-  expect(only('species')).toBe('Solo sé que es ');
-  expect(only({ rank: 'genus' })).toBe('Solo sé que es del género ');
-  expect(only({ rank: 'family' })).toBe('Solo sé que es de la familia ');
+test.each([
+  { language: 'Spanish', catalogue: es, said: ['Solo sé que es ', 'Solo sé que es del género ', 'Solo sé que es de la familia ', 'Solo sé que es del orden '] },
+  { language: 'French', catalogue: fr, said: ['', 'le genre ', 'la famille ', 'l’ordre '].map((group) => `Ma seule certitude\u00a0: ${group}`) },
+])('a $language group is named with the article of its rank', ({ catalogue, said }) => {
+  const levels = ['species', { rank: 'genus' }, { rank: 'family' }, { rank: 'order' }] as const;
+  expect(levels.map((level) => catalogue.name.onlySure(level)[0])).toEqual(said);
+});
+
+test('French counts 0 as one, and never breaks a line before its punctuation', () => {
+  expect([0, 1, 2].map(fr.home.ready)).toEqual(['0 nom prêt à envoyer', '1 nom prêt à envoyer', '2 noms prêts à envoyer']);
+  expect(said(fr, 2).filter(([, words]) => /[^\u00a0][:;?!»]|«[^\u00a0]/.test(words))).toEqual([]);
 });

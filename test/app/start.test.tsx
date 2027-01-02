@@ -82,7 +82,7 @@ test('a phone that changes to another language of the app starts it again, and a
   const { rerender } = await render(<Layout />);
   speaks('en-US');
   await rerender(<Layout />);
-  speaks('fr-FR', 'en-GB');
+  speaks('de-DE', 'en-GB');
   await rerender(<Layout />);
   expect(reloadAppAsync).not.toHaveBeenCalled();
 

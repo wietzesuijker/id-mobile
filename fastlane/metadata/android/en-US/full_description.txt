@@ -11,7 +11,7 @@ One careful name can be enough. When a second person reaches the same species on
 • Going somewhere without signal? Save 50, 100 or 200 records first. Naming works the same offline, and the names wait on your phone.
 • Before a name goes out, the app reads the record again. If someone gave a name that does not fit with yours, or the photos changed, yours waits until you have looked.
 • See later who agreed, who went further and who saw it differently.
-• Species names in 32 languages. The rest of the app is in English or Spanish.
+• Species names in 32 languages. The rest of the app is in English, Spanish or French.
 • Report a photo or a comment to iNaturalist, or hide everything by a person.
 • Dark theme, large text and screen readers are supported.
 

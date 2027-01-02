@@ -66,7 +66,7 @@ export const day = (iso: string) =>
   }).replaceAll(' ', '\u00a0');
 
 export const megabytes = (bytes: number) =>
-  bytes < 1_000_000 ? text.setup.under1Mb : `${Math.round(bytes / 1_000_000)} MB`;
+  bytes < 1_000_000 ? text.setup.under1Mb : text.megabytes(Math.round(bytes / 1_000_000));
 
 /** What happened in a feed so far, or null when nothing did. */
 export const soFar = ({ sent, research, held }: SoFar) => [

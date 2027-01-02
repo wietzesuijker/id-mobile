@@ -2,8 +2,9 @@ import { getLocales } from 'expo-localization';
 import { languageOf } from '../core/language';
 import { en, type Text } from './en';
 import { es } from './es';
+import { fr } from './fr';
 
-const CATALOGUES = { en, es } satisfies Record<string, Text>;
+const CATALOGUES = { en, es, fr } satisfies Record<string, Text>;
 type TextLanguage = keyof typeof CATALOGUES;
 
 const has = (code: string): code is TextLanguage => Object.hasOwn(CATALOGUES, code);
