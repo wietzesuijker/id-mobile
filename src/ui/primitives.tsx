@@ -22,9 +22,12 @@ export function T({ as = 'body', tone = 'ink', style, children, ...rest }: TextP
   as?: keyof typeof TYPE; tone?: 'ink' | 'quiet' | 'warn' | 'onAccent';
 }) {
   const theme = useTheme();
+  const header = as === 'display' || as === 'title' || as === 'heading';
   return (
     <Text
-      accessibilityRole={as === 'display' || as === 'title' || as === 'heading' ? 'header' : undefined}
+      accessibilityRole={header ? 'header' : undefined}
+      // A browser would turn an English heading around when it starts with a Hebrew name.
+      {...(header && { dir: 'ltr' })}
       style={[TYPE[as], { color: theme[tone] }, style]}
       {...rest}
     >
