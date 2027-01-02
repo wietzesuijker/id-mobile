@@ -388,6 +388,18 @@ describe('a record whose lookup always fails', () => {
     });
 });
 
+test('practice leaves out a record that shows only what an animal left behind, and naming keeps it', async () => {
+  const store = await memoryStore();
+  const settled = (id: number, over = {}) => located(id, { grade: 'research', taxon: germanica, ...over });
+  const server = fakeServer([settled(1), settled(2, { signOnly: true })]);
+  server.near = pictured;
+  for (const [feed, kept] of [[practice, [1]], [pack, [2, 1]]] as const) {
+    await store.addPack(feed);
+    await fillPack(store, server.api, fakeFiles().files, feed.id, wifi);
+    expect((await store.observations(feed.id)).map((o) => o.id)).toEqual(kept);
+  }
+});
+
 test.each([['near by', 50], ['further away', 500]])('practice keeps a record for later when a fault %s hides whether its species have a photo', async (_, faulty) => {
   const store = await memoryStore();
   const server = fakeServer([located(1, { grade: 'research', taxon: germanica })]);

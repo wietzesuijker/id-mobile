@@ -39,6 +39,22 @@ test('one observation that cannot be read does not hide the others', async () =>
   expect(found.has(3)).toBe(false);
 });
 
+test('a record marked only with what an animal left behind is told from one that shows the animal', async () => {
+  const [EVIDENCE, ORGANISM, TRACK, GALL] = [22, 24, 26, 29];
+  const mark = (controlled_value_id: number, vote_score = 0, controlled_attribute_id = EVIDENCE) => ({ controlled_attribute_id, controlled_value_id, vote_score });
+  const signOnly = async (annotations?: unknown) =>
+    (await answering(200, { total_results: 1, results: [raw(1, { annotations })] }).api.pack(pack.filter, 1, false)).found[0]?.signOnly;
+  expect(await signOnly([mark(TRACK)])).toBe(true);
+  expect(await signOnly([mark(ORGANISM), mark(TRACK)])).toBe(false);
+  expect(await signOnly([mark(ORGANISM, -1), mark(TRACK)])).toBe(true);
+  expect(await signOnly([mark(TRACK, -1)])).toBe(false);
+  expect(await signOnly([mark(GALL)])).toBe(false);
+  expect(await signOnly([mark(TRACK, 0, 1)])).toBe(false);
+  expect(await signOnly([])).toBe(false);
+  expect(await signOnly()).toBe(false);
+  expect(await signOnly([{ controlled_attribute_id: null }])).toBe(false);
+});
+
 test('the end of a feed is judged by what iNaturalist has, not by what could be read of it', async () => {
   const page = (total_results: number) =>
     answering(200, { total_results, results: [raw(1), raw(2, { uuid: '../users/me' })] }).api.pack(pack.filter, 2, false);
