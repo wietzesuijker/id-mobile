@@ -6,6 +6,7 @@ import { FamiljenGrotesk_700Bold } from '@expo-google-fonts/familjen-grotesk/700
 import { useFonts } from '@expo-google-fonts/familjen-grotesk/useFonts';
 import { Truculenta_800ExtraBold } from '@expo-google-fonts/truculenta/800ExtraBold';
 import { reloadAppAsync } from 'expo';
+import { useLocales } from 'expo-localization';
 import { type ErrorBoundaryProps, router, Stack } from 'expo-router';
 import { HeaderBackButton } from 'expo-router/react-navigation';
 import * as SplashScreen from 'expo-splash-screen';
@@ -19,7 +20,8 @@ import { NewerData } from '../db/db';
 import { openAppDb } from '../db/open';
 import { createStore, type Store } from '../db/store';
 import { start } from '../platform/start';
-import { text } from '../text';
+import { sendUnderWay } from '../sync/sync';
+import { pick, text, textLanguage } from '../text';
 import { AppProvider } from '../ui/app-state';
 import { Failed, ScreenFailed } from '../ui/Failed';
 import { ArrowLeft, X } from '../ui/icons';
@@ -85,6 +87,15 @@ export default function Layout() {
       waitingFor = 'the fonts';
     })().catch((e: unknown) => setBoot({ error: e instanceof Error ? e : new Error(String(e)) }));
   }, []);
+
+  // iOS ends the app when its language changes, Android only tells it. It also tells of every turn of the phone.
+  const moved = pick(useLocales().map((l) => l.languageTag)) !== textLanguage;
+  useEffect(() => {
+    if (!moved) return;
+    // On Android a request outlives the restart, and a name could then be sent twice.
+    const again = () => void reloadAppAsync();
+    void Promise.resolve(sendUnderWay()).then(again, again);
+  }, [moved]);
 
   const ready = boot !== null && (fontsLoaded || fontError !== null || late !== null);
   useEffect(() => {

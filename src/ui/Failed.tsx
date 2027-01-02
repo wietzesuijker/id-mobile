@@ -15,7 +15,7 @@ export function report(error?: Error) {
   const about = `Namely Wild ${Constants.expoConfig?.version}, ${system}`;
   // A SyntaxError quotes the stored text that could not be read.
   const why = error instanceof SyntaxError ? '' : Array.from(error?.message ?? '').slice(0, 300).join('');
-  const body = `What were you doing?\n\n\n\n${about}${error ? `\n${error.name}: ${why}` : ''}`;
+  const body = `${text.start.whatWereYouDoing}\n\n\n\n${about}${error ? `\n${error.name}: ${why}` : ''}`;
   void openBrowserAsync(`${REPO}/issues/new?body=${encodeURIComponent(body)}`);
 }
 

@@ -46,6 +46,7 @@ export const en = {
 
   start: {
     stopped: 'The app stopped working',
+    whatWereYouDoing: 'What were you doing?',
     nothingDeleted: 'Nothing was deleted. If this keeps happening, please report it.',
     slow: 'Namely Wild is slow to open',
     slowText: 'Nothing was deleted. If it does not open, close the app and start it again.',
@@ -284,7 +285,7 @@ export const en = {
     oneStepCloser: (mine: string) => `You said ${mine}. Their name is one step closer, so both can fit.`,
     saidSo: (person: string, day: string) => `${person} said so, ${day}`,
     connectToSee: 'Connect to the internet to see it on iNaturalist.',
-    finished: 'Became research grade after your name', othersAgreed: 'Others agreed', alsoSent: 'Also sent',
+    finished: 'Became research grade after your name', othersAgreed: 'Others agreed', alsoSent: 'Also sent', sent: 'Sent',
     noNews: 'No news yet', withdrawn: 'No longer on the record',
     sentOn: (day: string) => `Sent ${day}`,
     onlyLatest: (n: number) => `Only your latest ${n} sent names are kept here.`,

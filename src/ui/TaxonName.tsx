@@ -1,6 +1,6 @@
 import { Text } from 'react-native';
 import type { Taxon } from '../core/types';
-import { text } from '../text';
+import { text, textLanguage } from '../text';
 import type { Level, Parts } from '../text/en';
 import { T } from './primitives';
 import { font } from './theme';
@@ -21,7 +21,10 @@ export function spoken({ common, language = 'en' }: Taxon) {
 export function Among({ taxon, say }: { taxon: Taxon; say: (level: Level) => Parts }) {
   const scientific = taxon.rankLevel > SPECIES && !taxon.common;
   const [before, after] = say(scientific ? { rank: taxon.rank } : taxon.rankLevel > SPECIES ? 'group' : 'species');
-  const name = scientific ? <Text style={italic(taxon) && { fontFamily: font.semiboldItalic }}>{taxon.name}</Text> : plainName(taxon);
+  // Only the web marks a part of a sentence. A piece of its own only when it has to be: Safari on iPhone reads each piece apart.
+  const foreign = taxon.common && (taxon.language ?? 'en') !== textLanguage;
+  const name = scientific ? <Text style={italic(taxon) && { fontFamily: font.semiboldItalic }}>{taxon.name}</Text>
+    : foreign ? <Text {...spoken(taxon)}>{taxon.common}</Text> : plainName(taxon);
   return <>{before}{name}{after}</>;
 }
 

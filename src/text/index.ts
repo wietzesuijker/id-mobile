@@ -1,8 +1,9 @@
 import { getLocales } from 'expo-localization';
 import { languageOf } from '../core/language';
 import { en, type Text } from './en';
+import { es } from './es';
 
-const CATALOGUES = { en } satisfies Record<string, Text>;
+const CATALOGUES = { en, es } satisfies Record<string, Text>;
 type TextLanguage = keyof typeof CATALOGUES;
 
 const has = (code: string): code is TextLanguage => Object.hasOwn(CATALOGUES, code);
@@ -10,7 +11,7 @@ const has = (code: string): code is TextLanguage => Object.hasOwn(CATALOGUES, co
 export const pick = (tags: string[]): TextLanguage => tags.map(languageOf).find(has) ?? 'en';
 
 const tags = getLocales().map((l) => l.languageTag);
-/** Chosen once. A phone that changes its language starts the app again. */
+/** Chosen once. The layout starts the app again when the phone changes to another of these languages. */
 export const textLanguage = pick(tags);
 export const text: Text = CATALOGUES[textLanguage];
 /** The phone's own form of that language, because British and American dates differ. */

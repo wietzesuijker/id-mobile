@@ -110,7 +110,7 @@ export default function YourNames() {
     ...wall('finished', finished.map((n) => tile(n, tooSaid(n))), 'large'),
     ...(agreed.length ? [<Title key="agreed">{text.names.othersAgreed}</Title>] : []),
     ...wall('agreed', agreed.map((n) => tile(n, tooSaid(n)))),
-    ...(quiet.length + passed.length ? [<Title key="quiet">{sent.length > quiet.length ? text.names.alsoSent : text.sent}</Title>] : []),
+    ...(quiet.length + passed.length ? [<Title key="quiet">{sent.length > quiet.length ? text.names.alsoSent : text.names.sent}</Title>] : []),
     ...wall('quiet', [
       ...quiet.map((n) => tile(n, n.result ? (n.result.kind === 'waiting' ? text.names.noNews : text.names.withdrawn)
         : text.names.sentOn(day(new Date(n.sentAt).toISOString())), true)),

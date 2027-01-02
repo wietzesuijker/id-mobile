@@ -21,7 +21,7 @@ import { namedBy, suggestedTo } from '../../ui/words';
 
 type Step = { at: 'search' } | { at: 'reveal' | 'coarser'; taxon: Taxon };
 
-/** Comments typed but not saved, by observation. shortcut: lost when the app is killed, store them if that bites. */
+/** Comments typed but not saved, by observation. shortcut: lost when the app is killed or its language changes, store them if that bites. */
 const drafts = new Map<string, string>();
 
 /** Search for a name, answer whatever iNaturalist needs to know about it, save, go back. */
