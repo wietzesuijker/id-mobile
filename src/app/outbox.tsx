@@ -4,6 +4,7 @@ import { useCallback, type ReactElement } from 'react';
 import { FlatList, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CLIENT_ID } from '../api/session';
+import { masked } from '../core/hidden';
 import { plain } from '../core/plain';
 import { SENT_SHOWN, type DecisionRecord, type SentName, type Store } from '../db/store';
 import { useApp, useLive, useSentNames, useWaits } from '../ui/app-state';
@@ -18,7 +19,10 @@ import { day, describe, goesAlone, HELD, heard, lostAnswer, plural, STOPPED } fr
 
 const tooSaid = ({ result }: SentName) => (result?.kind === 'agreed' ? `${result.other.login} says so too` : '');
 
-const decisions = (store: Store) => store.decisions();
+const decisions = async (store: Store) => {
+  const [all, hidden] = await Promise.all([store.decisions(), store.hidden()]);
+  return all.map((d) => ({ ...d, observation: masked(d.observation, hidden) }));
+};
 
 /** What became of the names someone gave: to look at again, still to send, and what others said since. */
 export default function YourNames() {

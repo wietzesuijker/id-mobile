@@ -5,6 +5,7 @@ import { AppState, Platform, Pressable, ScrollView, StyleSheet, View, type Scrol
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CLIENT_ID } from '../../api/session';
 import { credit } from '../../core/photo';
+import { masked } from '../../core/hidden';
 import { plain } from '../../core/plain';
 import { needsDisagreementAnswer } from '../../core/reconcile';
 import type { Observation, Taxon } from '../../core/types';
@@ -13,7 +14,7 @@ import { useApp, useLive, useWaits } from '../../ui/app-state';
 import { Choices } from '../../ui/Choices';
 import { FeedEnd } from '../../ui/FeedEnd';
 import { ChevronLeft, ChevronRight, ExternalLink, Undo2, X } from '../../ui/icons';
-import { Given, placeAndDateSentence } from '../../ui/ObservationView';
+import { Given, placeAndDateSentence, ToReport } from '../../ui/ObservationView';
 import { Page } from '../../ui/Page';
 import { Actions, Button, Empty, IconButton, Row, T } from '../../ui/primitives';
 import { type Picture, useGround, usePictures } from '../../ui/questions';
@@ -24,7 +25,7 @@ import { space, TOUCH, useLayout, useTheme } from '../../ui/theme';
 import { WholePhoto } from '../../ui/WholePhoto';
 import { day, describe, HELD, justSaid, lostAnswer, REFUSED, soFar, waitingFor, whenItGoes } from '../../ui/words';
 
-const SHEET = /^\/(photos|name|compare|review)\//;
+const SHEET = /^\/(photos|name|compare|review|report)\//;
 
 /** A second tap meant for the last record must not decide the next one unseen. */
 const SETTLE_MS = 400;
@@ -37,7 +38,7 @@ export default function PackScreen() {
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const { beside, short, stack } = useLayout();
-  const { store, last, refused, sending, filling, online, decide, freshen, naming, undo } = useApp();
+  const { store, last, refused, sending, filling, fill, online, decide, freshen, naming, undo } = useApp();
   // Undo is only here, so the last answer may go once they leave. A sheet opened from here is not leaving.
   const path = usePathname();
   const [here, setHere] = useState(true);
@@ -46,10 +47,10 @@ export default function PackScreen() {
   useEffect(() => (stays ? naming(id) : undefined), [id, stays, naming]);
   const picture = usePictures();
   const load = useCallback(async (s: Store) => {
-    const [[pack], observations, decisions, stored, picked, so] = await Promise.all([
-      s.packs(id), s.observations(id), s.packDecisions(id), s.photoUris(), s.blindPicked(), s.soFar(id),
+    const [[pack], observations, decisions, stored, picked, so, hidden] = await Promise.all([
+      s.packs(id), s.observations(id), s.packDecisions(id), s.photoUris(), s.blindPicked(), s.soFar(id), s.hidden(),
     ]);
-    return { pack, observations, stored, picked, so, decided: new Map(decisions.map((d) => [d.observation.uuid, d])) };
+    return { pack, observations, stored, picked, so, hidden, decided: new Map(decisions.map((d) => [d.observation.uuid, d])) };
   }, [id]);
   const data = useLive(load);
   const waits = useWaits();
@@ -157,7 +158,14 @@ export default function PackScreen() {
         <Stack.Screen options={{ title: pack?.label ?? '', headerShown: true }} />
         {!pack ? <Empty title="These photos are gone">They were deleted from this phone.</Empty>
           : filling.has(id) ? <Empty title="Getting photos">They show here as they come.</Empty>
-            : <Empty title="Nothing left here">These photos are no longer on iNaturalist.</Empty>}
+            : (
+              <Empty
+                title="Nothing left here"
+                action={!pack.exhausted && online ? <Button label="More like these" onPress={() => void fill(id)} testID="more" /> : undefined}
+              >
+                These photos are no longer on iNaturalist{data.hidden.length > 0 ? ', or are by someone you hid' : ''}.{pack.exhausted || online ? '' : ' Connect to get more like these.'}
+              </Empty>
+            )}
       </Page>
     );
 
@@ -233,7 +241,7 @@ export default function PackScreen() {
               {choices.length > 0 ? (
                 <View style={styles.near}><Choices choices={choices} picture={picture} onPick={choose} /></View>
               ) : null}
-              {answered ? <Said observation={shown} online={online} /> : (
+              {answered ? <Said observation={masked(shown, data.hidden)} online={online} /> : (
                 <T as="small" tone="quiet" testID="names-hidden" style={styles.words}>Notes and comments show once you have answered.</T>
               )}
             </ScrollView>
@@ -306,6 +314,7 @@ function Said({ observation: o, online }: { observation: Observation; online: bo
           </Pressable>
         </Link>
       ) : null}
+      <ToReport uuid={o.uuid} />
     </View>
   );
 }

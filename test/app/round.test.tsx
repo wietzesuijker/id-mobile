@@ -12,7 +12,7 @@ test('with no space left the first round opens, and says so when an answer could
   const full = jest.fn(async () => { throw new Error('disk full'); });
   const practise = jest.fn<Promise<unknown>, []>(full);
   const store = {
-    subscribe: () => () => {}, packs: async () => [], setting: async () => null, practiceAnswer: async () => null, saveTaxa: full, practise,
+    subscribe: () => () => {}, packs: async () => [], setting: async () => null, hidden: async () => [], practiceAnswer: async () => null, saveTaxa: full, practise,
   } as unknown as Store;
   const wrapper = ({ children }: { children: ReactNode }) => <AppProvider store={store} initialLogin={null}>{children}</AppProvider>;
   const { result } = await renderHook(() => useRound(undefined), { wrapper });

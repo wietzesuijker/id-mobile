@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { StyleSheet, useColorScheme, View } from 'react-native';
 import { CLIENT_ID } from '../../api/session';
+import { masked, maskedSince } from '../../core/hidden';
 import { needsDisagreementAnswer } from '../../core/reconcile';
 import type { Store } from '../../db/store';
 import { useApp, useLive, useWaits } from '../../ui/app-state';
@@ -21,10 +22,10 @@ export default function Review() {
   const night = useColorScheme() === 'dark';
   const { decide, drop, refused, sending } = useApp();
   const load = useCallback(async (s: Store) => {
-    const [record, observation, names, stored] = await Promise.all([
-      s.decisionFor(uuid), s.observation(uuid), s.sentNames(), s.photoUris(),
+    const [record, observation, names, stored, hidden] = await Promise.all([
+      s.decisionFor(uuid), s.observation(uuid), s.sentNames(), s.photoUris(), s.hidden(),
     ]);
-    return { record, observation, sent: names.find((n) => n.uuid === uuid), stored };
+    return { record, observation, sent: names.find((n) => n.uuid === uuid), stored, hidden };
   }, [uuid]);
   const data = useLive(load);
   const waits = useWaits();
@@ -32,17 +33,18 @@ export default function Review() {
   const photo = data?.observation?.photos[0];
   const ground = useGround(photo, photo && picture?.(photo, 'large'), data?.observation?.taxon);
   if (!data || !waits || !picture) return null;
-  const { record, observation, sent, stored } = data;
-  const since = !record || record.state === 'sent' ? sent?.result : null;
+  const { record, observation, sent, stored, hidden } = data;
+  const since = !record || record.state === 'sent' ? maskedSince(sent?.result ?? null, hidden) : null;
   const heardFrom = since && 'other' in since ? since : null;
   if (!observation || (!record && !sent))
     return <Page><Empty title="Nothing to look at">You took this name back.</Empty></Page>;
 
+  const shown = masked(observation, hidden);
   const { decision, state, reason = null, detail, seen } = record ?? {};
   const lost = record && lostAnswer(record, sending);
   const name = decision ? describe(decision) : null;
   const said = decision?.kind === 'pass' ? 'You gave it no name' : `You said ${name ?? plainName(sent!.taxon)}`;
-  const unseen = reason ? observation.identifications.filter((i) => i.current && !seen?.identifications.includes(i.uuid)).reverse() : [];
+  const unseen = reason ? shown.identifications.filter((i) => i.current && !seen?.identifications.includes(i.uuid)).reverse() : [];
   const change = (pick?: string) =>
     router.push({ pathname: '/name/[uuid]', params: { uuid, ...(pick ? { pick } : {}) } });
   const takeBack = async () => {
@@ -64,7 +66,7 @@ export default function Review() {
     <Stand colour={ground} screen style={styles.fill}>
       <Stack.Screen options={{ headerStyle: { backgroundColor: theme.page }, headerTintColor: theme.ink }} />
       <ObservationView
-        observation={observation} stored={stored}
+        observation={shown} stored={stored}
         above={
           <View style={styles.above}>
             <T as="title" testID={reason ? 'held-reason' : undefined}>{title}</T>

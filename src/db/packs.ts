@@ -49,10 +49,18 @@ export const PHOTO_IDS = `
 const DONE = `iif(q.kind = 'practice',
   i.observation_uuid IN (SELECT observation_uuid FROM practice),
   i.observation_uuid IN (SELECT observation_uuid FROM decision))`;
+/** The logins of the people whose records are not shown, as a JSON list. */
+export const HIDDEN = `coalesce((SELECT value FROM setting WHERE key = 'hidden-people'), '[]')`;
+/**
+ * Whether item `i` may be shown. Only what is shown asks this: a feed keeps the records of someone hidden,
+ * so that they come back with them, and so that its next batch goes on after them.
+ */
+const SHOWN = `i.observation_uuid NOT IN
+  (SELECT uuid FROM observation WHERE json ->> '$.observer' IN (SELECT value FROM json_each(${HIDDEN})))`;
 const ITEMS = `pack_item i JOIN pack q ON q.id = i.pack_id`;
 /** The records of a pack in order: all of them, or the first undecided ones. Takes the pack, "all" and a limit. */
 const DUE = `(SELECT i.observation_uuid, i.position FROM ${ITEMS}
-  WHERE i.pack_id = ? AND (? OR NOT ${DONE}) ORDER BY i.position LIMIT ?)`;
+  WHERE i.pack_id = ? AND ${SHOWN} AND (? OR NOT ${DONE}) ORDER BY i.position LIMIT ?)`;
 /** Neither named, passed nor picked for. `uuid` is the column that says which record. */
 const unanswered = (uuid: string) => `${uuid} NOT IN (SELECT observation_uuid FROM decision)
   AND ${uuid} NOT IN (SELECT observation_uuid FROM blind_pick)`;
@@ -91,15 +99,15 @@ export function packQueries(db: Db, { write, saveTaxa, now }: Tools) {
         photos_missing: number; references_missing: number; nearby_missing: number;
       }>(`
         SELECT q.*,
-          (SELECT count(*) FROM pack_item i WHERE i.pack_id = q.id) AS total,
-          (SELECT count(*) FROM pack_item i WHERE i.pack_id = q.id AND ${DONE}) AS decided,
+          (SELECT count(*) FROM pack_item i WHERE i.pack_id = q.id AND ${SHOWN}) AS total,
+          (SELECT count(*) FROM pack_item i WHERE i.pack_id = q.id AND ${SHOWN} AND ${DONE}) AS decided,
           (SELECT count(DISTINCT p.value ->> 'id')
             FROM pack_item i JOIN observation o ON o.uuid = i.observation_uuid, json_each(o.json, '$.photos') p
-            WHERE i.pack_id = q.id AND p.value ->> 'id' NOT IN (SELECT id FROM photo WHERE size = 'large')) AS photos_missing,
+            WHERE i.pack_id = q.id AND ${SHOWN} AND p.value ->> 'id' NOT IN (SELECT id FROM photo WHERE size = 'large')) AS photos_missing,
           (SELECT count(DISTINCT e.value ->> '$.photo.id')
             FROM pack_item i JOIN nearby n USING (observation_uuid), json_each(n.json) e
-            WHERE i.pack_id = q.id AND NOT ${DONE} AND e.value ->> '$.photo.id' NOT IN ${HAS_MEDIUM}) AS references_missing,
-          (SELECT count(*) FROM pack_item i WHERE i.pack_id = q.id AND NOT ${DONE}
+            WHERE i.pack_id = q.id AND ${SHOWN} AND NOT ${DONE} AND e.value ->> '$.photo.id' NOT IN ${HAS_MEDIUM}) AS references_missing,
+          (SELECT count(*) FROM pack_item i WHERE i.pack_id = q.id AND ${SHOWN} AND NOT ${DONE}
             AND i.observation_uuid NOT IN (SELECT observation_uuid FROM nearby)) AS nearby_missing
         FROM pack q WHERE q.id = coalesce(?, q.id) ORDER BY q.created_at DESC`, [only]);
       return rows.map((r) => ({
@@ -195,14 +203,14 @@ export function packQueries(db: Db, { write, saveTaxa, now }: Tools) {
     observations: (packId: string) =>
       parsed<Observation>(
         `SELECT o.json FROM pack_item i JOIN observation o ON o.uuid = i.observation_uuid
-         WHERE i.pack_id = ? ORDER BY i.position`, [packId]),
+         WHERE i.pack_id = ? AND ${SHOWN} ORDER BY i.position`, [packId]),
 
     /** What a pack card shows: first photos already stored, undecided observations before decided ones. */
     async packPhotos(packId: string, limit = 4): Promise<string[]> {
       const rows = await db.all<{ uri: string }>(
         `SELECT p.uri FROM ${ITEMS} JOIN observation o ON o.uuid = i.observation_uuid
          JOIN photo p ON p.id = o.json ->> '$.photos[0].id' AND p.size = 'large'
-         WHERE i.pack_id = ? ORDER BY ${DONE}, i.position LIMIT ?`, [packId, limit]);
+         WHERE i.pack_id = ? AND ${SHOWN} ORDER BY ${DONE}, i.position LIMIT ?`, [packId, limit]);
       return rows.map((r) => r.uri);
     },
 

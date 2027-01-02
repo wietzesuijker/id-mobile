@@ -2,6 +2,7 @@ import { getLocales } from 'expo-localization';
 import { useEffect } from 'react';
 import type { Api } from '../api/client';
 import { isLanguage, languagesFor, type Language } from '../core/language';
+import type { Question } from '../core/question';
 import type { Store } from '../db/store';
 import { starterIn } from '../starter';
 import { translate } from '../sync/names';
@@ -16,7 +17,12 @@ export async function namesIn(store: Store): Promise<Language> {
   return isLanguage(chosen) ? chosen : phoneLanguages()[0];
 }
 
-export const starterFor = async (store: Store) => starterIn(await namesIn(store));
+/** The set inside the app, without the photos of people who are hidden. */
+export async function starterFor(store: Store) {
+  const [{ taxa, questions, again }, hidden] = await Promise.all([namesIn(store).then(starterIn), store.hidden()]);
+  const shown = (q: Question) => !hidden.includes(q.observation.observer);
+  return { taxa, questions: questions.filter(shown), again: Object.fromEntries(Object.entries(again).filter(([, q]) => shown(q))) };
+}
 
 /** Keeps the saved names in the language that is asked for, whatever a request that was under way still saves. */
 export function useOneLanguage(store: Store, api: Api, online: boolean) {

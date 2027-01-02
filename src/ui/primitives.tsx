@@ -158,11 +158,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, overflow: 'hidden',
   },
   pressed: { opacity: 0.85 },
-  label: { flexShrink: 1, textAlign: 'center' },
+  // On the web a label is as wide as its longest word unless told otherwise, and a login is one word.
+  label: { flexShrink: 1, minWidth: 0, textAlign: 'center' },
   grow: { flexGrow: 1, flexShrink: 1 },
   iconButton: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
   chip: {
-    minHeight: TOUCH, borderRadius: radius, paddingHorizontal: space.l, justifyContent: 'center',
+    minHeight: TOUCH, maxWidth: '100%', borderRadius: radius, paddingHorizontal: space.l, paddingVertical: space.s, justifyContent: 'center',
   },
   input: {
     minHeight: TOUCH, borderRadius: radius, borderWidth: 1, paddingHorizontal: space.m,

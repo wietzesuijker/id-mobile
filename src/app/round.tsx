@@ -3,17 +3,21 @@ import { useEffect, useRef } from 'react';
 import { Platform, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ROUND } from '../core/round';
-import { useApp } from '../ui/app-state';
+import type { Store } from '../db/store';
+import { useApp, useLive } from '../ui/app-state';
 import { Choices } from '../ui/Choices';
 import { Search, X } from '../ui/icons';
 import { Button, IconButton, T, Empty } from '../ui/primitives';
 import { useGround, usePictures, useRound } from '../ui/questions';
+import { ToReport } from '../ui/ObservationView';
 import { Record } from '../ui/Record';
 import { Reveal } from '../ui/Reveal';
 import { RoundEnd } from '../ui/RoundEnd';
 import { Stand } from '../ui/Stand';
 import { askFor, REFUSED } from '../ui/words';
 import { BRAND, space, useLayout, useTheme } from '../ui/theme';
+
+const whoIsHidden = (store: Store) => store.hidden();
 
 /** Eight photos, each with a few species to pick from, and after every pick what it is. */
 export default function RoundScreen() {
@@ -28,6 +32,7 @@ export default function RoundScreen() {
   const ground = useGround(photo, source, question?.species);
   const over = question === null && !waiting;
   const { store, online } = useApp();
+  const hidden = useLive(whoIsHidden) ?? [];
   useEffect(() => { if (!feed) void store.saveSetting('welcomed', '1').catch(() => {}); }, [feed, store]);
   const scroll = useRef<ScrollViewInstance>(null);
   const shown = question?.observation.uuid;
@@ -38,7 +43,12 @@ export default function RoundScreen() {
 
   const home = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const words = question ? (
-    answer ? <Reveal asked={answer} picture={picture} /> : (
+    answer ? (
+      <>
+        <Reveal asked={answer} picture={picture} />
+        {feed ? <ToReport uuid={question.observation.uuid} /> : null}
+      </>
+    ) : (
       <View style={styles.ask}>
         <View style={styles.words}>
           <T as="title">{askFor(question)}</T>
@@ -93,6 +103,7 @@ export default function RoundScreen() {
                 {online
                   ? 'Too few look-alikes are recorded near these photos, or iNaturalist is busy.'
                   : 'You are offline. This group needs a connection once, and then works without one.'}
+                {hidden.length > 0 ? ' Photos by people you hid are left out.' : ''}
               </Empty>
             ) : <RoundEnd asked={asked} picture={picture} feed={feed} again={again} />}
           </View>

@@ -5,6 +5,7 @@ import {
 } from 'react';
 import { ApiError, createApi, type Api } from '../api/client';
 import { apiToken, signedInAs, signIn, signOut } from '../api/session';
+import { maskedSince } from '../core/hidden';
 import type { Decision, Observation, Taxon } from '../core/types';
 import type { DecisionRecord, Store } from '../db/store';
 import { photoFiles as files } from '../platform/photos';
@@ -111,7 +112,10 @@ export function useLive<T>(query: (store: Store) => Promise<T>): T | undefined {
 
 /** The latest sent names and what became of them, in the order to show them in. Undefined until loaded. */
 export const useSentNames = () => useLive(sentNames);
-const sentNames = (store: Store) => store.sentNames();
+const sentNames = async (store: Store) => {
+  const [names, hidden] = await Promise.all([store.sentNames(), store.hidden()]);
+  return names.map((n) => ({ ...n, result: maskedSince(n.result, hidden) }));
+};
 /** Whether an unsent name waits for a press of Send. Any other goes by itself. Undefined until loaded. */
 export const useWaits = () => {
   const { login } = useApp();

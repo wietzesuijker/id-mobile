@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { openBrowserAsync } from 'expo-web-browser';
 import { useState } from 'react';
-import { StyleSheet, View, type ViewProps } from 'react-native';
+import { View } from 'react-native';
 import { ApiError } from '../api/client';
 import { CLIENT_ID } from '../api/session';
 import { LANGUAGES, type Language } from '../core/language';
@@ -10,14 +10,14 @@ import { useApp, useLive } from '../ui/app-state';
 import { REPO, report } from '../ui/Failed';
 import { namesIn, phoneLanguages } from '../ui/language';
 import { Page } from '../ui/Page';
-import { Actions, Button, Chip, T } from '../ui/primitives';
-import { space } from '../ui/theme';
-import { megabytes } from '../ui/words';
+import { Choice, Part } from '../ui/Part';
+import { Actions, Button, T } from '../ui/primitives';
+import { megabytes, REFUSED } from '../ui/words';
 
 const facts = async (store: Store) => ({
   bytes: await store.photoBytes(), groups: (await store.packs()).length,
   sending: (await store.setting('sending')) ?? 'auto', ahead: (await store.setting('ahead')) ?? 'auto',
-  names: await namesIn(store),
+  names: await namesIn(store), hidden: await store.hidden(),
 });
 
 const SENDING = [
@@ -38,6 +38,7 @@ export default function SettingsScreen() {
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [back, setBack] = useState<{ person: string; failed: boolean } | null>(null);
   const [everyLanguage, setEveryLanguage] = useState(false);
   const start = async () => {
     setBusy(true);
@@ -51,6 +52,8 @@ export default function SettingsScreen() {
       setBusy(false);
     }
   };
+  const show = (person: string) =>
+    void store.unhide(person).then(() => setBack({ person, failed: false }), () => setBack({ person, failed: true }));
   const downloading = filling.size > 0;
   const save = (key: string, value: string) => void store.saveSetting(key, value).then(() => release(), () => {});
   if (!data) return null;
@@ -68,10 +71,13 @@ export default function SettingsScreen() {
           </>
         ) : CLIENT_ID ? (
           <>
-            <T>You need an account to send names. Everything else works without one.</T>
+            <T>You need an account to send names and reports. Everything else works without one.</T>
             {data.sending === 'asked' ? null
               : <T>Once you sign in, each new name is sent as you go. You can change that under Connection.</T>}
-            <Button label="Sign in with iNaturalist" busy={busy || sending} testID="sign-in" onPress={() => void start()} />
+            <T>By signing in you agree to iNaturalist&apos;s Terms and Community Guidelines, and to give only names and comments you would stand behind, with no abuse.</T>
+            <Button kind="tonal" label="Read the Terms" onPress={() => void openBrowserAsync('https://www.inaturalist.org/pages/terms')} />
+            <Button kind="tonal" label="Read the Community Guidelines" onPress={() => void openBrowserAsync('https://www.inaturalist.org/pages/community+guidelines')} />
+            <Button label="Agree and sign in with iNaturalist" busy={busy || sending} testID="sign-in" onPress={() => void start()} />
           </>
         ) : (
           <T>This version of the app cannot sign in yet, so your names stay on this phone. Everything else works.</T>
@@ -92,6 +98,16 @@ export default function SettingsScreen() {
         <T as="small" tone="quiet">Where a species has no name in this language, you see its scientific name.</T>
         {everyLanguage ? null : <Button kind="tonal" label="Other languages" testID="other-languages" onPress={() => setEveryLanguage(true)} />}
       </Part>
+      {data.hidden.length > 0 || back ? (
+        <Part>
+          <T as="title">People you hid</T>
+          <T>Their records, comments and notes do not show in your groups. Names you gave on them stay. Only this phone knows.</T>
+          {data.hidden.map((p) => <Button key={p} kind="tonal" label={`Show ${p} again`} onPress={() => show(p)} />)}
+          <View accessibilityLiveRegion="polite">
+            {back ? <T tone={back.failed ? 'warn' : 'ink'}>{back.failed ? REFUSED.unsaved : `You see ${back.person} again.`}</T> : null}
+          </View>
+        </Part>
+      ) : null}
       <Part>
         <T as="title">Storage</T>
         <T>Photos take {megabytes(data.bytes)} on this phone.</T>
@@ -125,26 +141,3 @@ export default function SettingsScreen() {
     </Page>
   );
 }
-
-const Part = (props: ViewProps) => <View style={styles.part} {...props} />;
-
-function Choice({ title, options, chosen, onChoose }: {
-  title: string; options: { value: string; label: string; text?: string }[]; chosen: string; onChoose: (value: string) => void;
-}) {
-  const text = options.find((o) => o.value === chosen)?.text;
-  return (
-    <View style={styles.choice}>
-      <T as="heading">{title}</T>
-      <View style={styles.wrap} accessibilityRole="radiogroup" accessibilityLabel={title}>
-        {options.map((o) => <Chip key={o.value} label={o.label} selected={o.value === chosen} onPress={() => onChoose(o.value)} />)}
-      </View>
-      {text ? <T as="small" tone="quiet" accessibilityLiveRegion="polite">{text}</T> : null}
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  choice: { gap: space.s, paddingBottom: space.m },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
-  part: { gap: space.m, paddingBottom: space.xl },
-});

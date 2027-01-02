@@ -10,7 +10,7 @@ export function Page({ children, bar }: { children: ReactNode; bar?: ReactNode }
   return (
     <View style={styles.fill}>
       <ScrollView
-        style={styles.fill} keyboardShouldPersistTaps="handled"
+        style={styles.fill} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
         tabIndex={Platform.OS === 'web' ? 0 : undefined}
         contentContainerStyle={[styles.column, { paddingBottom: bar ? space.l : bottom }]}
       >

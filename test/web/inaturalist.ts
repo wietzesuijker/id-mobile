@@ -28,7 +28,7 @@ const toCompare = (t: RawTaxon) => ({
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 export const named = (login: string, t: RawTaxon, n: number, body = '') => ({
-  uuid: uuid(900 + n), current: true, disagreement: false, created_at: '2026-08-02T10:00:00Z', body, user: { login }, taxon: t,
+  id: 900 + n, uuid: uuid(900 + n), current: true, disagreement: false, created_at: '2026-08-02T10:00:00Z', body, user: { login }, taxon: t,
   vision: false,
 });
 
@@ -40,7 +40,7 @@ export const observation = (n: number, t: RawTaxon) => ({
   taxon: t, community_taxon: null,
   photos: [{ id: n * 10, url: `https://inaturalist-open-data.s3.amazonaws.com/photos/${n * 10}/square.jpg`, attribution: `(c) observer${n}` }],
   identifications: [named(`observer${n}`, t, n)] as RawId[],
-  comments: [] as { uuid: string; created_at: string; body: string; user: { login: string } }[],
+  comments: [] as { id?: number; uuid: string; created_at: string; body: string; user: { login: string } }[],
 });
 
 export class INaturalist {
@@ -50,6 +50,8 @@ export class INaturalist {
   /** Species recorded near every record, seldom. */
   rare = RARE;
   reviewed: string[] = [];
+  /** Bodies of the reports received. */
+  reported: unknown[] = [];
   /** Answers every write with this status instead of accepting it. */
   refuse: number | null = null;
   /** Answers requests for an API token with this status. */
@@ -95,6 +97,10 @@ export class INaturalist {
       if (review) {
         this.reviewed.push(review);
         return route.fulfill({ status: 204, headers: CORS });
+      }
+      if (path === '/flags') {
+        this.reported.push(request.postDataJSON());
+        return json(route, { id: 1 });
       }
       await this.beforeAccept();
       const sent = request.postDataJSON().identification;
