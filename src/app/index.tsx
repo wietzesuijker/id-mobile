@@ -2,6 +2,7 @@ import { Redirect, useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CLIENT_ID } from '../api/session';
+import { text } from '../text';
 import { useApp, useLive, useSentNames, useWaits } from '../ui/app-state';
 import { Feed } from '../ui/Feed';
 import { GROUP_KEYS, GroupTile } from '../ui/Groups';
@@ -11,12 +12,13 @@ import { ArrowRight, Search, Settings } from '../ui/icons';
 import { Button, IconButton, T } from '../ui/primitives';
 import { useGround, usePictures } from '../ui/questions';
 import { Stand } from '../ui/Stand';
-import { space } from '../ui/theme';
+import { space, useLayout } from '../ui/theme';
 import { Wall } from '../ui/Wall';
-import { goesAlone, plural } from '../ui/words';
+import { goesAlone } from '../ui/words';
 
 /** Opens on the next photo that waits, with what happened to earlier names above it. */
 export default function Home() {
+  const { stack } = useLayout();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const home = useLive(loadHome);
@@ -38,17 +40,17 @@ export default function Home() {
   const asking = home.ready.filter(waits).length;
   const going = home.ready.length - asking;
   const news = [
-    differ > 0 && `Someone disagrees on ${plural(differ, 'record')}. Look again`,
-    home.held > 0 && `${plural(home.held, 'name needs', 'names need')} another look`,
-    asking > 0 && `${plural(asking, 'name')} ${CLIENT_ID ? 'ready to send' : 'on this phone'}`,
+    differ > 0 && text.home.disagree(differ),
+    home.held > 0 && text.home.held(home.held),
+    asking > 0 && (CLIENT_ID ? text.home.ready : text.home.onThisPhone)(asking),
     // With a connection they are gone in a moment, and a line would take everything under it along. The button says it.
     going > 0 && !online && goesAlone(going, online),
-    settled > 0 && `${plural(settled, 'record')} became research grade after your name`,
+    settled > 0 && text.home.settled(settled),
   ].filter((line) => line !== false);
-  const next = home.held > 0 ? 'Look again'
-    : asking > 0 && CLIENT_ID ? 'Check and send'
-      : going + home.sending > 0 && online ? `${plural(going + home.sending, 'name')} on the way`
-        : home.sent > 0 ? 'See what happened' : 'See your names';
+  const next = home.held > 0 ? text.lookAgain
+    : asking > 0 && CLIENT_ID ? text.checkAndSend
+      : going + home.sending > 0 && online ? text.home.onTheWay(going + home.sending)
+        : home.sent > 0 ? text.home.seeWhatHappened : text.seeYourNames;
   const met = home.species.filter((s) => home.matched.has(s.taxon.id)).length;
 
   return (
@@ -60,18 +62,18 @@ export default function Home() {
       >
         <View>
           <View style={styles.top}>
-            <Button label="I know a group" icon={Search} kind="plain" onPress={() => router.push('/new')} testID="new-pack" />
+            <Button label={text.home.iKnowAGroup} icon={Search} kind="plain" onPress={() => router.push('/new')} testID="new-pack" />
             <View style={styles.account}>
               {login ? <T as="small" numberOfLines={1} style={styles.login}>{login}</T>
-                : CLIENT_ID ? <Button label="Sign in" kind="plain" onPress={() => router.push('/settings')} testID="account" /> : null}
-              <IconButton icon={Settings} label="Settings" onPress={() => router.push('/settings')} />
+                : CLIENT_ID ? <Button label={text.signIn} kind="plain" onPress={() => router.push('/settings')} testID="account" /> : null}
+              <IconButton icon={Settings} label={text.settings} onPress={() => router.push('/settings')} />
             </View>
           </View>
           {hero && source ? <Hero hero={hero} source={source} /> : null}
         </View>
         {news.length > 0 || going > 0 || home.sent > 0 ? (
           <View style={styles.section}>
-            <T as="heading">Your names</T>
+            <T as="heading">{text.yourNames}</T>
             {news.map((line) => <T key={line}>{line}</T>)}
             <Button label={next} icon={ArrowRight} kind="tonal" onPress={() => router.push('/outbox')} testID="outbox" />
           </View>
@@ -79,17 +81,17 @@ export default function Home() {
         {home.feeds.map((feed) => <Feed key={feed.pack.id} {...feed} />)}
         <View style={styles.groups}>
           <View style={styles.section}>
-            <T as="heading">Real records wait for a second name</T>
-            <T>Most already have one. If you reach the same species on your own, the record will probably become research grade. Start with what you know.</T>
+            <T as="heading">{text.home.wait}</T>
+            <T>{text.home.waitText}</T>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
-            {GROUP_KEYS.map((g) => <GroupTile key={g} group={g} width={132} onPress={() => router.push({ pathname: '/new', params: { group: g } })} />)}
+            {GROUP_KEYS.map((g) => <GroupTile key={g} group={g} width={stack ? 180 : 132} onPress={() => router.push({ pathname: '/new', params: { group: g } })} />)}
           </ScrollView>
         </View>
         <View style={styles.wall}>
           <View style={styles.section}>
-            <T as="heading">{met === 0 ? 'Species to meet' : `You have matched ${met} of ${home.species.length}`}</T>
-            <T>{home.speciesNear ? 'The most recorded species around here.' : 'The species in your first round.'} Each gets its colour once you match it.</T>
+            <T as="heading">{met === 0 ? text.home.speciesToMeet : text.home.matched(met, home.species.length)}</T>
+            <T>{home.speciesNear ? text.home.speciesNear : text.home.speciesFirst}</T>
           </View>
           <Wall species={home.species} matched={home.matched} />
         </View>

@@ -1,4 +1,5 @@
 import initSqlJs from 'sql.js/dist/sql-wasm-inline.js';
+import { text } from '../text';
 import { openDb } from './db';
 
 const finished = (tx: IDBTransaction) =>
@@ -21,14 +22,14 @@ const TAB_WAIT_MS = 2_000;
 // Move to OPFS if the web app becomes more than a way to try it.
 export async function openAppDb() {
   if (!navigator.locks || !('timeout' in AbortSignal))
-    throw new Error('Namely Wild needs a newer browser to keep your names safe.');
+    throw new Error(text.start.oldBrowser);
   await new Promise<void>((resolve, reject) => {
     navigator.locks.request('namely-wild', { signal: AbortSignal.timeout(TAB_WAIT_MS) }, () => {
       resolve();
       return new Promise(() => {}); // held until the tab closes
     }).catch((e: unknown) => reject(
       e instanceof DOMException && ['TimeoutError', 'AbortError'].includes(e.name)
-        ? new Error('Namely Wild is open in another tab. Close that one, then try again.') : e,
+        ? new Error(text.start.otherTab) : e,
     ));
   });
   const opening = indexedDB.open('namely-wild', 1);

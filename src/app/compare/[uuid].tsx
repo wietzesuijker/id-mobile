@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Store } from '../../db/store';
+import { text } from '../../text';
 import { useLive } from '../../ui/app-state';
 import { placeAndDate } from '../../ui/ObservationView';
 import { PhotoPager } from '../../ui/PhotoPager';
@@ -37,7 +38,7 @@ export default function Compare() {
   if (!data.reference)
     return (
       <View style={styles.gone}>
-        <Empty title="No photo to compare with">It is no longer on this phone. Go back to choose the name without it.</Empty>
+        <Empty title={text.name.noPhoto}>{text.name.noPhotoText}</Empty>
       </View>
     );
   const { observation, reference: { taxon, photo, uri }, stored } = data;
@@ -47,13 +48,13 @@ export default function Compare() {
   };
   return (
     <Stand colour={ground} screen style={styles.fill}>
-      <SheetHeader title="Compare" />
+      <SheetHeader title={text.titles.compare} />
       <View style={[styles.fill, width > height && styles.beside]}>
         <View style={styles.fill}>
           <PhotoPager
-            photos={observation.photos} stored={stored} subject="organism to name"
+            photos={observation.photos} stored={stored} subject={text.record.toName}
             // As many lines as under the other photo, so that both photos come out the same size.
-            words={<><T as="strong">The one to name</T>{stack ? null : <T as="small" numberOfLines={1}>{placeAndDate(observation)}</T>}</>}
+            words={<><T as="strong">{text.name.theOneToName}</T>{stack ? null : <T as="small" numberOfLines={1}>{placeAndDate(observation)}</T>}</>}
           />
         </View>
         <Stand colour={other} style={styles.fill}>
@@ -64,7 +65,7 @@ export default function Compare() {
         </Stand>
       </View>
       <Stand colour={other} style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.m) }]}>
-        <Button label={`Name it ${plainName(taxon)}`} testID="take" onPress={chosen} />
+        <Button label={text.name.nameIt(plainName(taxon))} testID="take" onPress={chosen} />
       </Stand>
     </Stand>
   );

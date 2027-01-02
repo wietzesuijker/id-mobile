@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
-import { damage, decide, downloadPack, hoverfly, named, nameIt, openPack, signIn, test } from './inaturalist';
+import { damage, decide, downloadPack, hoverfly, named, nameIt, openPack, SETTLED_MS, signIn, test } from './inaturalist';
 
 /** Every screen, in the settings people really use. Each is checked for accessibility and sideways overflow. */
 const SETTINGS = {
@@ -143,4 +143,32 @@ test('the browser bars and the back arrow follow the colour of the screen', asyn
   await page.getByRole('button', { name: 'Settings' }).click();
   await expect.poll(ground).toBe(brand);
   expect(await tag()).toBe(plainTag);
+});
+
+test.describe('in Spanish', () => {
+  test.use({ locale: 'es-MX', viewport: { width: 360, height: 740 } });
+
+  test('the app speaks Spanish on a first round, when a record is named and in its settings', async ({ page }) => {
+    await page.goto('./');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+    await expect(page.getByTestId('show-me')).toHaveText('No sé, muéstrame');
+    await check(page, '1-first', 'spanish');
+    await page.getByTestId('show-me').click();
+    await expect(page.getByTestId('next')).toBeVisible();
+    await check(page, '2-answer', 'spanish');
+
+    await page.goto('./new?group=any');
+    await page.getByTestId('download').click();
+    await expect(page.getByText('1 de 4', { exact: true })).toBeVisible({ timeout: SETTLED_MS });
+    await check(page, '3-record', 'spanish');
+    await nameIt(page, 'vespula');
+    await expect(page.getByTestId('unsure')).toContainText('Quizás. Solo sé que es del grupo Ground Yellowjackets');
+    await check(page, '4-broader', 'spanish');
+    await page.getByTestId('unsure').click();
+    await expect(page.getByText('2 de 4', { exact: true })).toBeVisible();
+
+    await page.goto('./settings');
+    await expect(page.getByRole('radiogroup', { name: 'Idioma' }).getByRole('radio', { name: 'Español' })).toBeChecked();
+    await check(page, '5-settings', 'spanish');
+  });
 });

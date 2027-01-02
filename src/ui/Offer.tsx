@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { Taxon } from '../core/types';
 import { openPhoto } from '../platform/photos';
+import { text } from '../text';
 import { T } from './primitives';
 import { Among, plainName, spoken, TaxonName } from './TaxonName';
 import { space, useLayout, useTheme } from './theme';
@@ -29,7 +30,7 @@ export function Offer({ offer: { taxon, only, own, photos }, index, cell, onChoo
   ) : null;
   const words = (
     <View style={styles.words}>
-      {only ? <T as="strong">Only sure it is <Among taxon={taxon} /></T> : <TaxonName taxon={taxon} />}
+      {only ? <T as="strong"><Among taxon={taxon} say={text.name.onlySure} /></T> : <TaxonName taxon={taxon} />}
     </View>
   );
   const name = (
@@ -46,7 +47,7 @@ export function Offer({ offer: { taxon, only, own, photos }, index, cell, onChoo
   return (
     <View style={[box, { backgroundColor: theme.tint }]}>
       <Pressable
-        accessibilityRole="button" accessibilityLabel={`Compare with ${plainName(taxon)}`} testID={`compare-${index}`} onPress={onCompare}
+        accessibilityRole="button" accessibilityLabel={text.name.compareWith(plainName(taxon))} testID={`compare-${index}`} onPress={onCompare}
         style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
       >
         {shown}

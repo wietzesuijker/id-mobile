@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet } from 'react-native';
 import type { SoFar } from '../db/store';
+import { text } from '../text';
 import { T } from './primitives';
 import { space, TOUCH } from './theme';
 import { soFar } from './words';
@@ -11,7 +12,7 @@ export function SoFarLink({ so, under = false }: { so: SoFar; under?: boolean })
   const line = soFar(so);
   return line && (
     <Pressable
-      accessibilityRole="link" accessibilityLabel={`${line}. Your names`} testID="so-far"
+      accessibilityRole="link" accessibilityLabel={text.feedEnd.soFarLabel(line)} testID="so-far"
       onPress={() => router.push('/outbox')} style={[styles.link, under && styles.under]}
     >
       <T as="small" tone="quiet" style={styles.line}>{line}</T>

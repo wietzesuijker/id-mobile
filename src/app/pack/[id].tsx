@@ -6,10 +6,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CLIENT_ID } from '../../api/session';
 import { credit } from '../../core/photo';
 import { masked } from '../../core/hidden';
-import { plain } from '../../core/plain';
 import { needsDisagreementAnswer } from '../../core/reconcile';
 import type { Observation, Taxon } from '../../core/types';
 import type { Store } from '../../db/store';
+import { text } from '../../text';
 import { useApp, useLive, useWaits } from '../../ui/app-state';
 import { Choices } from '../../ui/Choices';
 import { FeedEnd } from '../../ui/FeedEnd';
@@ -23,7 +23,7 @@ import { Stand } from '../../ui/Stand';
 import { ENOUGH, take, useAround } from '../../ui/taken';
 import { space, TOUCH, useLayout, useTheme } from '../../ui/theme';
 import { WholePhoto } from '../../ui/WholePhoto';
-import { day, describe, HELD, justSaid, lostAnswer, REFUSED, soFar, waitingFor, whenItGoes } from '../../ui/words';
+import { day, describe, justSaid, lostAnswer, soFar, waitingFor, whenItGoes, written } from '../../ui/words';
 
 const SHEET = /^\/(photos|name|compare|review|report)\//;
 
@@ -156,14 +156,15 @@ export default function PackScreen() {
     return (
       <Page>
         <Stack.Screen options={{ title: pack?.label ?? '', headerShown: true }} />
-        {!pack ? <Empty title="These photos are gone">They were deleted from this phone.</Empty>
-          : filling.has(id) ? <Empty title="Getting photos">They show here as they come.</Empty>
+        {!pack ? <Empty title={text.pack.gone}>{text.pack.goneText}</Empty>
+          : filling.has(id) ? <Empty title={text.pack.getting}>{text.pack.gettingText}</Empty>
             : (
               <Empty
-                title="Nothing left here"
-                action={!pack.exhausted && online ? <Button label="More like these" onPress={() => void fill(id)} testID="more" /> : undefined}
+                title={text.pack.nothingLeft}
+                action={!pack.exhausted && online ? <Button label={text.moreLikeThese} onPress={() => void fill(id)} testID="more" /> : undefined}
               >
-                These photos are no longer on iNaturalist{data.hidden.length > 0 ? ', or are by someone you hid' : ''}.{pack.exhausted || online ? '' : ' Connect to get more like these.'}
+                {data.hidden.length > 0 ? text.pack.noLongerOrHidden : text.pack.noLonger}
+                {pack.exhausted || online ? null : ` ${text.pack.connect}`}
               </Empty>
             )}
       </Page>
@@ -174,12 +175,12 @@ export default function PackScreen() {
   const lastOne = undoable && data.decided.get(undoable.uuid);
   const why = unsaved === uuid && shown ? 'unsaved' : refused && [uuid, undoable?.uuid].includes(refused.uuid) ? refused.why : null;
   const undoRow = why ? (
-    <T as="small" tone="warn" accessibilityLiveRegion="polite" testID="refused">{REFUSED[why]}</T>
+    <T as="small" tone="warn" accessibilityLiveRegion="polite" testID="refused">{text.refused[why]}</T>
   ) : undoable && lastPick !== undefined && lastOne?.state === 'pending' && lastOne.cutOff === null && (!mine || mine === lastOne) ? (
-    <Row key={undoable.uuid} accessibilityLiveRegion="polite">
-      <T as="small" style={styles.fill}>{justSaid(undoable.decision, lastPick)}.</T>
-      <Button kind="plain" label="Undo" icon={Undo2} testID="undo" onPress={() => void undo()} />
-    </Row>
+    <Actions key={undoable.uuid} accessibilityLiveRegion="polite">
+      <T as="small" style={!stack && styles.fill}>{justSaid(undoable.decision, lastPick)}</T>
+      <Button kind="plain" label={text.undo} icon={Undo2} testID="undo" onPress={() => void undo()} />
+    </Actions>
   ) : null;
 
   const look = shown && (
@@ -190,15 +191,15 @@ export default function PackScreen() {
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.m) }]}>
       {undoRow}
       {!shown ? null : held ? (
-        <Button label="Check this one" testID="to-review" onPress={() => router.push({ pathname: '/review/[uuid]', params: { uuid } })} />
+        <Button label={text.pack.checkThis} testID="to-review" onPress={() => router.push({ pathname: '/review/[uuid]', params: { uuid } })} />
       ) : (
         <Actions>
           <View style={half}>
-            <Button kind={few && visible ? 'filled' : 'tonal'} grow label={mine ? 'Change' : few ? 'Search any name' : 'Another name'} testID="name-it" onPress={name} />
+            <Button kind={few && visible ? 'filled' : 'tonal'} grow label={mine ? text.pack.change : few ? text.pack.searchAny : text.pack.anotherName} testID="name-it" onPress={name} />
           </View>
           {!passable ? null : (
             <View style={half}>
-              <Button kind="tonal" grow label="Can't tell from this photo" testID="pass" onPress={pass} hint="Marks it reviewed without a name" />
+              <Button kind="tonal" grow label={text.pack.cannotTell} testID="pass" onPress={pass} hint={text.pack.cannotTellHint} />
             </View>
           )}
         </Actions>
@@ -211,12 +212,12 @@ export default function PackScreen() {
       <Stack.Screen options={{ title: pack.label, headerShown: false }} />
       <View style={styles.top}>
         <View style={styles.side}>
-          <IconButton icon={X} label="Close" onPress={() => router.dismissTo('/')} testID="close-pack" />
+          <IconButton icon={X} label={text.close} onPress={() => router.dismissTo('/')} testID="close-pack" />
         </View>
-        {shown ? <T as="strong">{index + 1} of {observations.length}</T> : null}
+        {shown ? <T as="strong">{text.of(index + 1, observations.length)}</T> : null}
         <View style={styles.side}>
-          {shown ? <IconButton icon={ChevronLeft} label="Previous record" disabled={index === 0} onPress={() => go(-1)} testID="previous" /> : null}
-          {shown ? <IconButton icon={ChevronRight} label="Next record" disabled={index === observations.length - 1} onPress={() => go(1)} testID="next" /> : null}
+          {shown ? <IconButton icon={ChevronLeft} label={text.pack.previous} disabled={index === 0} onPress={() => go(-1)} testID="previous" /> : null}
+          {shown ? <IconButton icon={ChevronRight} label={text.pack.next} disabled={index === observations.length - 1} onPress={() => go(1)} testID="next" /> : null}
         </View>
       </View>
       {shown ? <SoFarLink so={data.so} under /> : null}
@@ -228,21 +229,21 @@ export default function PackScreen() {
               {beside ? null : look}
               <View style={styles.words}>
                 <T as="title">
-                  {!mine ? waitingFor(shown) : mine.decision.kind === 'pass' ? 'You gave this no name' : `You said ${describe(mine.decision)}`}
+                  {!mine ? waitingFor(shown) : mine.decision.kind === 'pass' ? text.pack.gaveNoName : text.names.youSaid(describe(mine.decision))}
                 </T>
                 {mine ? (
                   <T>
-                    {held ? HELD[held].title : mine.state === 'sent' ? 'Sent to iNaturalist'
-                      : lostAnswer(mine, sending)?.title ?? (mine.state === 'sending' ? 'On its way to iNaturalist'
-                        : waits && (CLIENT_ID ? whenItGoes({ waits: waits(mine), online, undoable: mine === lastOne }) : 'Not sent yet. It stays on this phone.'))}
+                    {held ? text.held[held].title : mine.state === 'sent' ? text.sentToINaturalist
+                      : lostAnswer(mine, sending)?.title ?? (mine.state === 'sending' ? text.onItsWay
+                        : waits && (CLIENT_ID ? whenItGoes({ waits: waits(mine), online, undoable: mine === lastOne }) : text.pack.staysHere))}
                   </T>
-                ) : choices.length > 0 ? <T as="small" tone="quiet">Seen within {near!.radiusKm} km</T> : null}
+                ) : choices.length > 0 ? <T as="small" tone="quiet">{text.pack.within(near!.radiusKm)}</T> : null}
               </View>
               {choices.length > 0 ? (
                 <View style={styles.near}><Choices choices={choices} picture={picture} onPick={choose} /></View>
               ) : null}
-              {answered ? <Said observation={masked(shown, data.hidden)} online={online} /> : (
-                <T as="small" tone="quiet" testID="names-hidden" style={styles.words}>Notes and comments show once you have answered.</T>
+              {answered ? <Said observation={masked(shown, data.hidden, text.record.someoneHidden)} online={online} /> : (
+                <T as="small" tone="quiet" testID="names-hidden" style={styles.words}>{text.pack.notesHidden}</T>
               )}
             </ScrollView>
             {bar}
@@ -273,22 +274,22 @@ function Look({ observation: o, at, onTurn, picture, share, placed }: {
       {photo && picture ? (
         <WholePhoto
           key={photo.id} picture={picture} share={share}
-          label={count > 1 ? `Photo ${at + 1} of ${count} of the record, open it large` : 'Photo of the record, open it large'}
+          label={count > 1 ? text.record.openPhotoOf(at + 1, count) : text.record.openPhoto}
           onPress={() => router.push({ pathname: '/photos/[uuid]', params: { uuid: o.uuid, at: photo.id } })}
         />
       ) : (
         <T style={styles.missing}>
-          {photo ? 'This photo is not on your phone. It will load when you are online.' : 'The photos of this record are no longer on iNaturalist.'}
+          {photo ? text.record.photoNotHere : text.record.photosGone}
         </T>
       )}
       <View style={styles.under}>
         <T as="small" tone="quiet" style={styles.credit}>
-          {placeAndDateSentence(o)} {o.obscured ? `Exact place hidden.${placed ? ' May lie outside your area.' : ''} ` : ''}{photo ? credit(photo) : ''}
+          {placeAndDateSentence(o)} {o.obscured ? `${placed ? text.record.placeHiddenMayBeOutside : text.record.placeHidden} ` : ''}{photo ? credit(photo) : ''}
         </T>
         {count > 1 ? (
           <Row>
-            <T as="small">Photo {at + 1} of {count}</T>
-            <IconButton icon={ChevronRight} label="Next photo" onPress={() => onTurn((at + 1) % count)} testID="next-photo" />
+            <T as="small">{text.record.photoOf(at + 1, count)}</T>
+            <IconButton icon={ChevronRight} label={text.nextPhoto} onPress={() => onTurn((at + 1) % count)} testID="next-photo" />
           </Row>
         ) : null}
       </View>
@@ -302,15 +303,15 @@ function Said({ observation: o, online }: { observation: Observation; online: bo
   return (
     <View style={styles.said}>
       {o.identifications.filter((i) => i.current).reverse().map((i) => <Given key={i.uuid} identification={i} />)}
-      {o.notes ? <T dir="auto">{plain(o.notes)}</T> : null}
+      {o.notes ? <T dir="auto">{written(o.notes)}</T> : null}
       {o.comments?.map((c) => (
-        <View key={c.uuid}><T as="small" tone="quiet">{c.login}, {day(c.createdAt)}</T><T dir="auto">{plain(c.body)}</T></View>
+        <View key={c.uuid}><T as="small" tone="quiet">{c.login}, {day(c.createdAt)}</T><T dir="auto">{written(c.body)}</T></View>
       ))}
       {online ? (
         <Link href={`https://www.inaturalist.org/observations/${o.id}`} asChild>
           {/* Link hands on neither its own target nor a style that is a function or a list. */}
           <Pressable style={styles.link} {...{ hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' } }}>
-            <T as="strong">Open on iNaturalist</T><ExternalLink size={20} color={theme.ink} />
+            <T as="strong">{text.openOnINaturalist}</T><ExternalLink size={20} color={theme.ink} />
           </Pressable>
         </Link>
       ) : null}

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '../api/client';
 import type { Observation, Taxon } from '../core/types';
 import type { Store } from '../db/store';
+import { text } from '../text';
 import { useApp, useLive } from './app-state';
 import { Globe, MessageSquare } from './icons';
 import { Offer, type Offered } from './Offer';
@@ -13,11 +14,9 @@ import { RecordStand } from './RecordStand';
 import { takenFor } from './taken';
 import { space, useLayout } from './theme';
 import { wider } from './wider';
-import { couldNot, REFUSED } from './words';
 
 /** So many species come before the groups, so that nobody has to scroll past all of them to be less sure. */
 const FIRST = 4;
-const OFFLINE = 'You are offline, so only names on this phone can be searched.';
 
 /** Names for a record: with photos of what lives near it before anything is typed, then whatever matches. */
 export function NameSearch({ observation, packId, blind, unsaved, body, onBody, onChoose }: {
@@ -87,7 +86,7 @@ export function NameSearch({ observation, packId, blind, unsaved, body, onBody, 
       setRemote({ query: typed, taxa: await api.searchTaxa(typed) });
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
-      setProblem(e.kind === 'offline' ? 'iNaturalist did not answer. You can still search the names on this phone.' : couldNot[e.kind]);
+      setProblem(e.kind === 'offline' ? text.name.unanswered : text.couldNot[e.kind]);
     } finally {
       setSearching(false);
     }
@@ -104,12 +103,12 @@ export function NameSearch({ observation, packId, blind, unsaved, body, onBody, 
     />
   );
   const comment = commenting ? null : (
-    <Button kind="plain" icon={MessageSquare} label="Add a comment" testID="add-comment" onPress={() => setCommenting(true)} />
+    <Button kind="plain" icon={MessageSquare} label={text.name.addComment} testID="add-comment" onPress={() => setCommenting(true)} />
   );
   return (
-    <RecordStand observation={observation} title="Name it" right={stack ? undefined : comment} small={focused || typed !== ''}>
+    <RecordStand observation={observation} title={text.titles.name} right={stack ? undefined : comment} small={focused || typed !== ''}>
       <View style={styles.field}>
-        <T as="small">Common or scientific name</T>
+        <T as="small">{text.name.field}</T>
         <Input
           main testID="name-search" value={query} onChangeText={(q) => {
             setQuery(q);
@@ -119,10 +118,10 @@ export function NameSearch({ observation, packId, blind, unsaved, body, onBody, 
           // A keyboard would lie over the photos on offer.
           autoFocus={offers.length === 0 || (Platform.OS === 'web' && beside)}
           onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-          autoCorrect={false} autoCapitalize="none" accessibilityLabel="Common or scientific name"
+          autoCorrect={false} autoCapitalize="none" accessibilityLabel={text.name.field}
         />
       </View>
-      {unsaved ? <T tone="warn" accessibilityLiveRegion="polite" testID="unsaved" style={styles.note}>{REFUSED.unsaved}</T> : null}
+      {unsaved ? <T tone="warn" accessibilityLiveRegion="polite" testID="unsaved" style={styles.note}>{text.refused.unsaved}</T> : null}
       <FlatList
         ref={list}
         keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
@@ -132,9 +131,9 @@ export function NameSearch({ observation, packId, blind, unsaved, body, onBody, 
           <>
             {commenting ? (
               <View style={styles.field}>
-                <T as="small">Comment to go with the name</T>
+                <T as="small">{text.name.comment}</T>
                 <Input
-                  value={body} onChangeText={onBody} multiline accessibilityLabel="Comment to go with the name" testID="comment"
+                  value={body} onChangeText={onBody} multiline accessibilityLabel={text.name.comment} testID="comment"
                   // iNaturalist refuses a longer one, and only once it is sent.
                   maxLength={5000}
                   autoFocus={body === ''} style={styles.comment}
@@ -143,7 +142,7 @@ export function NameSearch({ observation, packId, blind, unsaved, body, onBody, 
             ) : stack ? comment : null}
             {found.radiusKm !== undefined ? (
               <T as="small" tone="quiet" style={styles.note}>
-                Often seen within {found.radiusKm} km. Tap a photo to compare it, or a name to choose it.
+                {text.name.within(found.radiusKm)}
               </T>
             ) : null}
             <View style={styles.grid}>{cells.map((o, i) => show(o, i, true))}</View>
@@ -151,17 +150,17 @@ export function NameSearch({ observation, packId, blind, unsaved, body, onBody, 
         }
         renderItem={({ item, index }) => (
           <>
-            {item === lately[0] ? <T as="small" tone="quiet" style={styles.note}>Names you used lately</T> : null}
+            {item === lately[0] ? <T as="small" tone="quiet" style={styles.note}>{text.name.lately}</T> : null}
             {show(item, cells.length + index)}
           </>
         )}
         ListFooterComponent={typed ? (
           <View style={styles.footer}>
-            {offers.length === 0 && !extra ? <T>No name on this phone matches.</T> : null}
-            {extra?.length === 0 && offers.length === 0 ? <T>iNaturalist has no name like that either.</T> : null}
-            {problem || !online ? <T tone={problem ? 'warn' : 'ink'} accessibilityLiveRegion="polite">{problem ?? OFFLINE}</T> : null}
+            {offers.length === 0 && !extra ? <T>{text.name.noneHere}</T> : null}
+            {extra?.length === 0 && offers.length === 0 ? <T>{text.name.noneThere}</T> : null}
+            {problem || !online ? <T tone={problem ? 'warn' : 'ink'} accessibilityLiveRegion="polite">{problem ?? text.name.offline}</T> : null}
             {!extra && online ? (
-              <Button kind="tonal" icon={Globe} label="Search any name on iNaturalist" busy={searching} testID="search-all" onPress={() => void everywhere()} />
+              <Button kind="tonal" icon={Globe} label={text.name.searchAll} busy={searching} testID="search-all" onPress={() => void everywhere()} />
             ) : null}
           </View>
         ) : undefined}

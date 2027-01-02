@@ -19,3 +19,13 @@ test('a button with a name says its language, and a button with an English sente
   await rerender(offer(true));
   expect(screen.getByRole('button').props.accessibilityLanguage).toBeUndefined();
 });
+
+test('a sentence marks a name in another language, and stays one piece around one in its own', async () => {
+  const wasps = { ...germanica, rankLevel: 20, rank: 'genus' };
+  const only = (taxon: typeof wasps) => <Offer offer={{ taxon, only: true, photos: [] }} index={0} onChoose={() => {}} onCompare={() => {}} />;
+  const { rerender } = await render(only({ ...wasps, common: 'Papierwespen', language: 'nl' as const }));
+  expect(screen.getByText('Papierwespen').props.lang).toBe('nl');
+  await rerender(only({ ...wasps, common: 'Yellowjackets' }));
+  expect(screen.queryByText('Yellowjackets')).toBeNull();
+  expect(screen.getByText(/Only sure it is .*Yellowjackets/)).toBeTruthy();
+});

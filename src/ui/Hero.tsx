@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { credit } from '../core/photo';
+import { text } from '../text';
 import type { Hero as HeroState } from './home';
 import { placeAndDateSentence } from './ObservationView';
 import { Button, T } from './primitives';
@@ -17,7 +18,7 @@ export function Hero({ hero, source }: { hero: HeroState; source: Picture }) {
   const open = () => (hero.kind === 'name'
     ? router.push({ pathname: '/pack/[id]', params: { id: hero.pack.id } })
     : router.push({ pathname: '/round', params: hero.pack ? { feed: hero.pack.id } : {} }));
-  const label = hero.kind === 'name' ? 'Name this one' : 'Answer this one';
+  const label = hero.kind === 'name' ? text.home.nameThis : text.home.answerThis;
   return (
     <View style={beside && styles.beside}>
       <View style={beside && styles.half}>

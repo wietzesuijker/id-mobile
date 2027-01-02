@@ -168,6 +168,11 @@ export const MIGRATIONS = [
   "CREATE INDEX observation_observer ON observation (json ->> '$.observer')",
 ];
 
+/** Its own class, so that the app can say this in the reader's language. */
+export class NewerData extends Error {
+  override message = 'This data was written by a newer version of the app. Update the app to open it.';
+}
+
 /** One connection, one operation at a time, so no read ever lands inside another caller's transaction. */
 export async function openDb(connection: Connection): Promise<Db> {
   let tail: Promise<unknown> = Promise.resolve();
@@ -192,8 +197,7 @@ export async function openDb(connection: Connection): Promise<Db> {
   await connection.exec('PRAGMA foreign_keys = ON');
   const [row] = (await connection.all('PRAGMA user_version', [])) as { user_version: number }[];
   const version = row?.user_version ?? 0;
-  if (version > MIGRATIONS.length)
-    throw new Error('This data was written by a newer version of the app. Update the app to open it.');
+  if (version > MIGRATIONS.length) throw new NewerData();
   for (let v = version; v < MIGRATIONS.length; v++) {
     await transact(async () => {
       await connection.exec(MIGRATIONS[v]!);

@@ -9,6 +9,7 @@ import { needsDisagreementAnswer } from '../../core/reconcile';
 import type { Observation, Taxon } from '../../core/types';
 import type { Store } from '../../db/store';
 import { openPhoto } from '../../platform/photos';
+import { text } from '../../text';
 import { useApp, useLive } from '../../ui/app-state';
 import { NameSearch } from '../../ui/NameSearch';
 import { Actions, Button, T } from '../../ui/primitives';
@@ -20,7 +21,7 @@ import { namedBy, suggestedTo } from '../../ui/words';
 
 type Step = { at: 'search' } | { at: 'reveal' | 'coarser'; taxon: Taxon };
 
-/** Comments typed but not saved, by observation. shortcut: lost when the app is killed, store them if that bites. */
+/** Comments typed but not saved, by observation. shortcut: lost when the app is killed or its language changes, store them if that bites. */
 const drafts = new Map<string, string>();
 
 /** Search for a name, answer whatever iNaturalist needs to know about it, save, go back. */
@@ -58,9 +59,9 @@ export default function NameScreen() {
   const { blind, few, preset, hidden } = data;
   // Coming from a held decision, only the comment shown with it is sent, never a draft from somewhere else.
   const body = step === null && preset ? (preset.body ?? '') : (typed ?? data.comment);
-  const setBody = (text: string) => {
-    drafts.set(uuid, text);
-    setTyped(text);
+  const setBody = (words: string) => {
+    drafts.set(uuid, words);
+    setTyped(words);
   };
   const ask = (taxon: Taxon): Step => ({ at: needsDisagreementAnswer(taxon, observation.taxon) ? 'coarser' : 'reveal', taxon });
   const now: Step = step ?? (preset ? { at: 'coarser', taxon: preset.taxon } : picked ? ask(picked) : { at: 'search' });
@@ -99,25 +100,25 @@ export default function NameScreen() {
     );
 
   const existing = observation.taxon!;
-  const by = namedBy(masked(observation, hidden).identifications.filter((i) => i.current).reverse());
+  const by = namedBy(masked(observation, hidden, text.record.someoneHidden).identifications.filter((i) => i.current).reverse());
   const another = (kind: 'plain' | 'tonal') => (
-    <Button kind={kind} grow={kind === 'tonal'} label="Choose another name" testID="another" onPress={() => setStep({ at: 'search' })} />
+    <Button kind={kind} grow={kind === 'tonal'} label={text.name.chooseAnother} testID="another" onPress={() => setStep({ at: 'search' })} />
   );
 
   if (now.at === 'reveal')
     return (
       <Asked
-        observation={observation} title="Two names" question="You see it differently"
+        observation={observation} title={text.titles.twoNames} question={text.name.differently}
         actions={
           <Actions>
-            <Button kind="tonal" grow label={`Keep ${plainName(now.taxon)}`} testID="keep" onPress={() => void save(now.taxon, null)} />
+            <Button kind="tonal" grow label={text.name.keep(plainName(now.taxon))} testID="keep" onPress={() => void save(now.taxon, null)} />
             {another('tonal')}
           </Actions>
         }
       >
-        <T style={styles.words}>Look again. Keep yours only if the photo shows it.</T>
+        <T style={styles.words}>{text.name.keepIfShown}</T>
         <Two>
-          <Half taxon={now.taxon} by="Your name" />
+          <Half taxon={now.taxon} by={text.yourName} />
           <Half taxon={existing} by={by} from={suggestedTo(observation, existing)} />
         </Two>
       </Asked>
@@ -125,19 +126,19 @@ export default function NameScreen() {
 
   const theirs = plainName(existing);
   return (
-    <Asked observation={observation} title="One question" question={`Could it still be ${theirs}?`} actions={another('plain')}>
+    <Asked observation={observation} title={text.titles.oneQuestion} question={text.name.couldItBe(theirs)} actions={another('plain')}>
       <View style={styles.words}>
         <TaxonName taxon={existing} />
         <T as="small" tone="quiet">{by}</T>
       </View>
       <Two>
         <Answer testID="unsure" onPress={() => void save(now.taxon, false)}>
-          <T as="strong">Maybe. I am only sure it is <Among taxon={now.taxon} /></T>
-          <T as="small">Does not count against {theirs}</T>
+          <T as="strong"><Among taxon={now.taxon} say={text.name.maybe} /></T>
+          <T as="small">{text.name.notAgainst(theirs)}</T>
         </Answer>
         <Answer testID="disagree" onPress={() => void save(now.taxon, true)}>
-          <T as="strong">No. It is <Among taxon={now.taxon} />, but not {theirs}</T>
-          <T as="small">Counts against {theirs}</T>
+          <T as="strong"><Among taxon={now.taxon} say={(level) => text.name.no(level, theirs)} /></T>
+          <T as="small">{text.name.against(theirs)}</T>
         </Answer>
       </Two>
     </Asked>
@@ -160,7 +161,7 @@ function Asked({ observation, title, question, actions, children }: {
   );
 }
 
-/** Two cells of the same size. */
+/** Two cells of the same size, or one above the other at large text, each as high as its words. */
 function Two({ children }: { children: ReactNode }) {
   return <View style={[styles.two, useLayout().stack && styles.stacked]}>{children}</View>;
 }
@@ -168,14 +169,15 @@ function Two({ children }: { children: ReactNode }) {
 /** One of the two names, with a photo of the species when this phone has one. */
 function Half({ taxon, by, from }: { taxon: Taxon; by: string; from?: string | null }) {
   const theme = useTheme();
+  const { stack } = useLayout();
   const load = useCallback((s: Store) => s.references([taxon.id]), [taxon.id]);
   const reference = useLive(load)?.get(taxon.id);
   return (
-    <View style={[styles.half, { backgroundColor: theme.tint }]}>
+    <View style={[!stack && styles.half, { backgroundColor: theme.tint }]}>
       {reference ? (
         <Image
           source={openPhoto(reference.uri)} style={styles.photo} contentFit="cover" cachePolicy="memory"
-          accessibilityLabel={`Another photo of ${plainName(taxon)}`}
+          accessibilityLabel={text.round.anotherPhoto(plainName(taxon))}
         />
       ) : null}
       <View style={styles.cell}>
@@ -190,10 +192,11 @@ function Half({ taxon, by, from }: { taxon: Taxon; by: string; from?: string | n
 
 function Answer({ testID, onPress, children }: { testID: string; onPress: () => void; children: ReactNode }) {
   const theme = useTheme();
+  const { stack } = useLayout();
   return (
     <Pressable
       accessibilityRole="button" testID={testID} onPress={onPress}
-      style={({ pressed }) => [styles.half, styles.cell, { backgroundColor: pressed ? theme.press : theme.tint }]}
+      style={({ pressed }) => [!stack && styles.half, styles.cell, { backgroundColor: pressed ? theme.press : theme.tint }]}
     >
       {children}
     </Pressable>

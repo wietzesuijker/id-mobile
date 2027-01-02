@@ -9,12 +9,13 @@ import { moved } from '../core/moved';
 import type { Pack } from '../db/packs';
 import type { DecisionRecord, SoFar, Store } from '../db/store';
 import { topUp } from '../sync/download';
+import { text } from '../text';
 import { useApp, useLive, useWaits } from './app-state';
 import { Button, T } from './primitives';
 import { usePictures } from './questions';
 import { SoFarLink } from './SoFarLink';
 import { space } from './theme';
-import { couldNot, describe, movedLines, plural } from './words';
+import { describe, movedLines } from './words';
 
 const withFirst = async (store: Store, d: DecisionRecord) => {
   const pick = await store.blindPick(d.observation.uuid);
@@ -57,13 +58,13 @@ export function FeedEnd({ pack, waiting, so, onContinue, onAgain }: {
         if (!open) await store.removePack(id);
       }
       if (!open) {
-        setProblem('Nothing more like these waits right now. Try another group.');
+        setProblem(text.feedEnd.noneLeft);
         return;
       }
       void fill(id);
       router.replace({ pathname: '/pack/[id]', params: { id } });
     } catch (e) {
-      setProblem(couldNot[e instanceof ApiError ? e.kind : 'unsaved']);
+      setProblem(text.couldNot[e instanceof ApiError ? e.kind : 'unsaved']);
     } finally {
       setBusy(false);
     }
@@ -71,40 +72,40 @@ export function FeedEnd({ pack, waiting, so, onContinue, onAgain }: {
 
   const goOn = waiting > 0 ? (
     <View style={styles.more} accessibilityLiveRegion="polite">
-      <T as="strong">{plural(waiting, 'more photo is', 'more photos are')} here</T>
-      <Button kind="tonal" label="Keep going" onPress={onContinue} testID="continue" />
+      <T as="strong">{text.feedEnd.moreHere(waiting)}</T>
+      <Button kind="tonal" label={text.feedEnd.keepGoing} onPress={onContinue} testID="continue" />
     </View>
-  ) : filling.has(pack.id) ? <T accessibilityLiveRegion="polite">Looking for more photos like these.</T>
-    : !online ? <T>Connect to get more photos like these.</T>
-      : pack.exhausted ? <Button kind="tonal" label="More like these" busy={busy} onPress={() => void more()} testID="more" />
-        : <Button kind="tonal" label="More like these" onPress={() => void fill(pack.id).then(() => setTried(true))} testID="more" />;
+  ) : filling.has(pack.id) ? <T accessibilityLiveRegion="polite">{text.feedEnd.looking}</T>
+    : !online ? <T>{text.feedEnd.connect}</T>
+      : pack.exhausted ? <Button kind="tonal" label={text.moreLikeThese} busy={busy} onPress={() => void more()} testID="more" />
+        : <Button kind="tonal" label={text.moreLikeThese} onPress={() => void fill(pack.id).then(() => setTried(true))} testID="more" />;
 
   return (
     <View style={styles.end} testID="feed-end">
       <View style={styles.words}>
-        <T as="display">You looked at {answers.length}</T>
+        <T as="display">{text.feedEnd.looked(answers.length)}</T>
         <View>{movedLines(sum).map((line) => <T key={line} as="strong">{line}</T>)}</View>
         <SoFarLink so={so} />
-        {named === 0 ? null : !CLIENT_ID ? <T>Your names stay on this phone. This version of the app cannot send yet.</T> : (
+        {named === 0 ? null : !CLIENT_ID ? <T>{text.feedEnd.cannotSend}</T> : (
           <T>
-            {press ? 'Names go to iNaturalist when you send them. '
-              : unsent.length === 0 ? ''
-                : !online ? 'Your names go to iNaturalist when you are back online. '
-                  : last?.feed === pack.id && unsent.every((a) => a.observation.uuid === last.uuid) ? 'Your last answer goes to iNaturalist when you leave this page. '
-                    : 'Your names go to iNaturalist by themselves. '}
-            Each record that two people name the same will probably become research grade
-            {sum.gbif > 0 ? `, and ${sum.gbif} of yours can then go to GBIF, where researchers look` : ''}.
+            {press ? text.feedEnd.whenYouSend
+              : unsent.length === 0 ? null
+                : !online ? text.feedEnd.whenOnline
+                  : last?.feed === pack.id && unsent.every((a) => a.observation.uuid === last.uuid) ? text.feedEnd.whenYouLeave
+                    : text.feedEnd.byThemselves}
+            {unsent.length > 0 ? ' ' : null}
+            {sum.gbif > 0 ? text.feedEnd.settlesGbif(sum.gbif) : text.feedEnd.settles}
           </T>
         )}
       </View>
       <View style={styles.actions}>
-        {press ? <Button label={CLIENT_ID ? 'Check and send' : 'See your names'} testID="to-outbox" onPress={() => router.replace('/outbox')} /> : null}
+        {press ? <Button label={CLIENT_ID ? text.checkAndSend : text.seeYourNames} testID="to-outbox" onPress={() => router.replace('/outbox')} /> : null}
         {goOn}
         {tried && waiting === 0 && !pack.exhausted && !filling.has(pack.id) ? (
-          <T accessibilityLiveRegion="polite">iNaturalist sent no more just now. The app tries again by itself.</T>
+          <T accessibilityLiveRegion="polite">{text.feedEnd.noneNow}</T>
         ) : null}
         {problem ? <T tone="warn" accessibilityLiveRegion="polite">{problem}</T> : null}
-        <Button kind="plain" label="Look through them again" onPress={onAgain} />
+        <Button kind="plain" label={text.feedEnd.lookThrough} onPress={onAgain} />
       </View>
       <View style={styles.wall}>
         {answers.map(({ observation: o, decision }) => (
@@ -115,7 +116,7 @@ export function FeedEnd({ pack, waiting, so, onContinue, onAgain }: {
                 accessible={false} accessibilityLabel=""
               />
             ) : null}
-            <View style={styles.label}><T as="strong">{decision.kind === 'pass' ? 'Could not tell' : describe(decision)}</T></View>
+            <View style={styles.label}><T as="strong">{decision.kind === 'pass' ? text.feedEnd.couldNotTell : describe(decision)}</T></View>
           </View>
         ))}
       </View>

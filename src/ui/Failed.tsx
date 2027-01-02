@@ -3,6 +3,7 @@ import { type ErrorBoundaryProps, usePathname, useRouter } from 'expo-router';
 import { openBrowserAsync } from 'expo-web-browser';
 import { Platform, ScrollView, StyleSheet } from 'react-native';
 import type { ReactNode } from 'react';
+import { text } from '../text';
 import { Button, Empty } from './primitives';
 import { space, useTheme } from './theme';
 
@@ -14,7 +15,7 @@ export function report(error?: Error) {
   const about = `Namely Wild ${Constants.expoConfig?.version}, ${system}`;
   // A SyntaxError quotes the stored text that could not be read.
   const why = error instanceof SyntaxError ? '' : Array.from(error?.message ?? '').slice(0, 300).join('');
-  const body = `What were you doing?\n\n\n\n${about}${error ? `\n${error.name}: ${why}` : ''}`;
+  const body = `${text.start.whatWereYouDoing}\n\n\n\n${about}${error ? `\n${error.name}: ${why}` : ''}`;
   void openBrowserAsync(`${REPO}/issues/new?body=${encodeURIComponent(body)}`);
 }
 
@@ -29,9 +30,9 @@ export function Failed({ title, error, children, retry, action }: {
         title={title}
         action={
           <>
-            <Button label="Try again" testID="reload" onPress={retry} />
+            <Button label={text.tryAgain} testID="reload" onPress={retry} />
             {action}
-            <Button kind="tonal" label="Report this problem" onPress={() => report(error)} />
+            <Button kind="tonal" label={text.start.reportProblem} onPress={() => report(error)} />
           </>
         }
       >
@@ -47,10 +48,10 @@ export function ScreenFailed({ error, retry }: ErrorBoundaryProps) {
   const onNames = usePathname() === '/outbox';
   return (
     <Failed
-      title="This screen stopped working" error={error} retry={() => void retry()}
-      action={onNames ? null : <Button kind="tonal" label="See your names" testID="to-outbox" onPress={() => router.push('/outbox')} />}
+      title={text.start.screenStopped} error={error} retry={() => void retry()}
+      action={onNames ? null : <Button kind="tonal" label={text.seeYourNames} testID="to-outbox" onPress={() => router.push('/outbox')} />}
     >
-      Nothing was deleted. If this keeps happening, please report it.
+      {text.start.nothingDeleted}
     </Failed>
   );
 }

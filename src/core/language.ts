@@ -15,7 +15,7 @@ export const isLanguage = (code: string | null): code is Language => code !== nu
 
 /** iNaturalist knows these only by another code. It answers any other spelling of Chinese in traditional characters. */
 const OTHER_CODES: Record<string, Language> = { no: 'nb', nn: 'nb', iw: 'he' };
-const languageOf = (tag: string): string => {
+export const languageOf = (tag: string): string => {
   const [code = '', ...rest] = tag.split('-');
   if (code === 'zh')
     return !rest.includes('Hans') && rest.some((part) => ['Hant', 'TW', 'HK', 'MO'].includes(part)) ? 'zh-TW' : 'zh-CN';

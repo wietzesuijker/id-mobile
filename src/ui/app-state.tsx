@@ -14,10 +14,10 @@ import { fillPack, removePack, runsLow, wantsFill } from '../sync/download';
 import { readAgain } from '../sync/fresh';
 import { readResults } from '../sync/results';
 import type { SyncResult } from '../sync/sync';
+import { text } from '../text';
 import { namesIn, useOneLanguage } from './language';
 import { usePhotosAhead } from './photos-ahead';
 import { RETRY_MAX_MS, RETRY_MS, useSending } from './sending';
-import type { REFUSED } from './words';
 
 /** `feed` is the one that was open and offers the Undo, null when none was. */
 type LastDecision = { uuid: string; decision: Decision; replaced: DecisionRecord | null; feed: string | null };
@@ -52,7 +52,7 @@ export type AppState = {
   readResults(): Promise<void>;
   last: LastDecision | null;
   /** The latest decision or undo, if it was not taken. */
-  refused: { uuid: string; why: keyof typeof REFUSED } | null;
+  refused: { uuid: string; why: keyof typeof text.refused } | null;
   /** False when it was not taken, with the reason in `refused`. */
   decide(observation: Observation, decision: Decision): Promise<boolean>;
   undo(): Promise<void>;
@@ -114,7 +114,7 @@ export function useLive<T>(query: (store: Store) => Promise<T>): T | undefined {
 export const useSentNames = () => useLive(sentNames);
 const sentNames = async (store: Store) => {
   const [names, hidden] = await Promise.all([store.sentNames(), store.hidden()]);
-  return names.map((n) => ({ ...n, result: maskedSince(n.result, hidden) }));
+  return names.map((n) => ({ ...n, result: maskedSince(n.result, hidden, text.record.someoneHidden) }));
 };
 /** Whether an unsent name waits for a press of Send. Any other goes by itself. Undefined until loaded. */
 export const useWaits = () => {

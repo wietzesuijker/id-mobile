@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiError } from '../api/client';
+import { text } from '../text';
 import { X } from './icons';
-import { Button, Card, Chip, IconButton, Input, Row, T } from './primitives';
-import { space } from './theme';
-import { couldNot } from './words';
+import { Actions, Button, Card, Chip, IconButton, Input, Row, T } from './primitives';
+import { space, useLayout } from './theme';
 
 export type Choice = { id: number; label: string };
 type Found = Choice & { detail?: string };
@@ -26,7 +26,7 @@ export function useFinder(search: (q: string) => Promise<Found[]>) {
         setFound({ query: typed, list: await search(typed) });
       } catch (e) {
         if (!(e instanceof ApiError)) throw e;
-        setProblem(couldNot[e.kind]);
+        setProblem(text.couldNot[e.kind]);
       } finally {
         setBusy(false);
       }
@@ -38,27 +38,28 @@ export function Finder({ label, chosen, onChoose, finder: { query, setQuery, fou
   label: string; chosen: Choice | null; onChoose: (c: Choice | null) => void;
   finder: ReturnType<typeof useFinder>;
 }) {
+  const { stack } = useLayout();
   if (chosen)
     return (
       <Card tone="tint">
         <Row>
           <T as="strong" style={styles.fill}>{chosen.label}</T>
-          <IconButton icon={X} label={`Remove ${chosen.label}`} onPress={() => onChoose(null)} />
+          <IconButton icon={X} label={text.begin.remove(chosen.label)} onPress={() => onChoose(null)} />
         </Row>
       </Card>
     );
   return (
     <View style={styles.finder}>
       <T as="small" tone="quiet">{label}</T>
-      <Row>
+      <Actions>
         <Input
           value={query} onChangeText={setQuery} onSubmitEditing={() => void run()} returnKeyType="search"
-          accessibilityLabel={label} autoCorrect={false} style={styles.fill}
+          accessibilityLabel={label} autoCorrect={false} style={!stack && styles.fill}
         />
-        <Button kind="tonal" label="Search" busy={busy} onPress={() => void run()} accessibilityLabel={`Search, ${label}`} />
-      </Row>
+        <Button kind="tonal" label={text.search} busy={busy} onPress={() => void run()} accessibilityLabel={text.begin.searchLabel(label)} />
+      </Actions>
       {problem ? <T as="small" tone="warn" accessibilityLiveRegion="polite">{problem}</T> : null}
-      {found?.length === 0 ? <T as="small" tone="quiet">Nothing found by that name.</T> : null}
+      {found?.length === 0 ? <T as="small" tone="quiet">{text.begin.nothingFound}</T> : null}
       <View style={styles.wrap}>
         {found?.slice(0, 6).map((c) => (
           <Chip
