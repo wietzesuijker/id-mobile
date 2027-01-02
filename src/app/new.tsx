@@ -17,7 +17,7 @@ import { Page } from '../ui/Page';
 import { Actions, Button, Chip, T } from '../ui/primitives';
 import { Stand } from '../ui/Stand';
 import { plainName } from '../ui/TaxonName';
-import { BRAND, radius, space, useTheme } from '../ui/theme';
+import { BRAND, radius, space, useLayout, useTheme } from '../ui/theme';
 
 const TRIPS = [null, 50, 100, 200];
 /** Twenty insect records took 10 MB with the photos of the species to compare. */
@@ -79,6 +79,7 @@ function Form({ setup, change, learn }: {
   const theme = useTheme();
   const router = useRouter();
   const { width } = useWindowDimensions();
+  const { stack } = useLayout();
   const { store, api, online } = useApp();
   const beginFeed = useBegin();
   const [busy, setBusy] = useState<PackKind | null>(null);
@@ -90,7 +91,7 @@ function Form({ setup, change, learn }: {
   const set = (part: Partial<Setup>) => { change(part); setProblem(null); };
 
   const column = Math.min(width, 640) - 2 * space.l;
-  const across = column >= 500 ? 4 : column >= 320 ? 3 : 2;
+  const across = column >= 500 ? 4 : column >= 320 && !stack ? 3 : 2;
   const tile = Math.floor((column - (across - 1) * space.m) / across);
 
   const begin = async (kind: PackKind) => {

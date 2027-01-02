@@ -3,8 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { ApiError } from '../api/client';
 import { text } from '../text';
 import { X } from './icons';
-import { Button, Card, Chip, IconButton, Input, Row, T } from './primitives';
-import { space } from './theme';
+import { Actions, Button, Card, Chip, IconButton, Input, Row, T } from './primitives';
+import { space, useLayout } from './theme';
 
 export type Choice = { id: number; label: string };
 type Found = Choice & { detail?: string };
@@ -38,6 +38,7 @@ export function Finder({ label, chosen, onChoose, finder: { query, setQuery, fou
   label: string; chosen: Choice | null; onChoose: (c: Choice | null) => void;
   finder: ReturnType<typeof useFinder>;
 }) {
+  const { stack } = useLayout();
   if (chosen)
     return (
       <Card tone="tint">
@@ -50,13 +51,13 @@ export function Finder({ label, chosen, onChoose, finder: { query, setQuery, fou
   return (
     <View style={styles.finder}>
       <T as="small" tone="quiet">{label}</T>
-      <Row>
+      <Actions>
         <Input
           value={query} onChangeText={setQuery} onSubmitEditing={() => void run()} returnKeyType="search"
-          accessibilityLabel={label} autoCorrect={false} style={styles.fill}
+          accessibilityLabel={label} autoCorrect={false} style={!stack && styles.fill}
         />
         <Button kind="tonal" label={text.search} busy={busy} onPress={() => void run()} accessibilityLabel={text.begin.searchLabel(label)} />
-      </Row>
+      </Actions>
       {problem ? <T as="small" tone="warn" accessibilityLiveRegion="polite">{problem}</T> : null}
       {found?.length === 0 ? <T as="small" tone="quiet">{text.begin.nothingFound}</T> : null}
       <View style={styles.wrap}>

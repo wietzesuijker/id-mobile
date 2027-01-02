@@ -161,7 +161,7 @@ function Asked({ observation, title, question, actions, children }: {
   );
 }
 
-/** Two cells of the same size. */
+/** Two cells of the same size, or one above the other at large text, each as high as its words. */
 function Two({ children }: { children: ReactNode }) {
   return <View style={[styles.two, useLayout().stack && styles.stacked]}>{children}</View>;
 }
@@ -169,10 +169,11 @@ function Two({ children }: { children: ReactNode }) {
 /** One of the two names, with a photo of the species when this phone has one. */
 function Half({ taxon, by, from }: { taxon: Taxon; by: string; from?: string | null }) {
   const theme = useTheme();
+  const { stack } = useLayout();
   const load = useCallback((s: Store) => s.references([taxon.id]), [taxon.id]);
   const reference = useLive(load)?.get(taxon.id);
   return (
-    <View style={[styles.half, { backgroundColor: theme.tint }]}>
+    <View style={[!stack && styles.half, { backgroundColor: theme.tint }]}>
       {reference ? (
         <Image
           source={openPhoto(reference.uri)} style={styles.photo} contentFit="cover" cachePolicy="memory"
@@ -191,10 +192,11 @@ function Half({ taxon, by, from }: { taxon: Taxon; by: string; from?: string | n
 
 function Answer({ testID, onPress, children }: { testID: string; onPress: () => void; children: ReactNode }) {
   const theme = useTheme();
+  const { stack } = useLayout();
   return (
     <Pressable
       accessibilityRole="button" testID={testID} onPress={onPress}
-      style={({ pressed }) => [styles.half, styles.cell, { backgroundColor: pressed ? theme.press : theme.tint }]}
+      style={({ pressed }) => [!stack && styles.half, styles.cell, { backgroundColor: pressed ? theme.press : theme.tint }]}
     >
       {children}
     </Pressable>

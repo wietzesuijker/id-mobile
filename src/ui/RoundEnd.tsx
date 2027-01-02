@@ -13,7 +13,7 @@ import type { Picture } from './questions';
 import { Button, T } from './primitives';
 import { readyFamily } from './ready';
 import { plainName, spoken } from './TaxonName';
-import { space } from './theme';
+import { space, useLayout } from './theme';
 
 /** What a round leads to, then its photos, the missed ones first because those are worth another look. */
 export function RoundEnd({ asked, picture, feed, again }: {
@@ -23,6 +23,7 @@ export function RoundEnd({ asked, picture, feed, again }: {
 }) {
   const router = useRouter();
   const begin = useBegin();
+  const { stack } = useLayout();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const load = useCallback(async (store: Store) => {
@@ -56,7 +57,7 @@ export function RoundEnd({ asked, picture, feed, again }: {
   return (
     <View style={styles.end} testID="round-end">
       <View style={styles.words}>
-        <T as="display">{matched ? text.round.matched(matched, asked.length) : text.round.saw(asked.length)}</T>
+        <T as={stack ? 'title' : 'display'}>{matched ? text.round.matched(matched, asked.length) : text.round.saw(asked.length)}</T>
         {family ? (
           <T><T as="strong">{ready}</T>{whatNow}</T>
         ) : feed ? (

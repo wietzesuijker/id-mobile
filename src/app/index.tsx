@@ -12,12 +12,13 @@ import { ArrowRight, Search, Settings } from '../ui/icons';
 import { Button, IconButton, T } from '../ui/primitives';
 import { useGround, usePictures } from '../ui/questions';
 import { Stand } from '../ui/Stand';
-import { space } from '../ui/theme';
+import { space, useLayout } from '../ui/theme';
 import { Wall } from '../ui/Wall';
 import { goesAlone } from '../ui/words';
 
 /** Opens on the next photo that waits, with what happened to earlier names above it. */
 export default function Home() {
+  const { stack } = useLayout();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const home = useLive(loadHome);
@@ -84,7 +85,7 @@ export default function Home() {
             <T>{text.home.waitText}</T>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
-            {GROUP_KEYS.map((g) => <GroupTile key={g} group={g} width={132} onPress={() => router.push({ pathname: '/new', params: { group: g } })} />)}
+            {GROUP_KEYS.map((g) => <GroupTile key={g} group={g} width={stack ? 180 : 132} onPress={() => router.push({ pathname: '/new', params: { group: g } })} />)}
           </ScrollView>
         </View>
         <View style={styles.wall}>

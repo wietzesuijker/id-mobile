@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
   smaller: { flex: 1 },
   bands: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 6, marginTop: space.xs, paddingHorizontal: space.l },
   band: { flex: 1 },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xs },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', paddingHorizontal: space.xs },
   body: { flexGrow: 1, gap: space.m },
   ask: { flexGrow: 1, gap: space.m },
   words: { paddingHorizontal: space.l, gap: space.xs },

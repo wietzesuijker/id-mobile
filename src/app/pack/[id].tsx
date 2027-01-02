@@ -177,10 +177,10 @@ export default function PackScreen() {
   const undoRow = why ? (
     <T as="small" tone="warn" accessibilityLiveRegion="polite" testID="refused">{text.refused[why]}</T>
   ) : undoable && lastPick !== undefined && lastOne?.state === 'pending' && lastOne.cutOff === null && (!mine || mine === lastOne) ? (
-    <Row key={undoable.uuid} accessibilityLiveRegion="polite">
-      <T as="small" style={styles.fill}>{justSaid(undoable.decision, lastPick)}</T>
+    <Actions key={undoable.uuid} accessibilityLiveRegion="polite">
+      <T as="small" style={!stack && styles.fill}>{justSaid(undoable.decision, lastPick)}</T>
       <Button kind="plain" label={text.undo} icon={Undo2} testID="undo" onPress={() => void undo()} />
-    </Row>
+    </Actions>
   ) : null;
 
   const look = shown && (
