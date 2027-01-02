@@ -4,7 +4,7 @@ import type { Question } from '../core/question';
 import type { Photo, Taxon } from '../core/types';
 import { focus, type Picture } from './questions';
 import { T } from './primitives';
-import { plainName } from './TaxonName';
+import { plainName, spoken } from './TaxonName';
 import { space, useLayout, useTheme } from './theme';
 
 /** From here on the photos go small beside the names, so that the record stays on the screen with them. Next to the record there is room. */
@@ -26,6 +26,7 @@ export function Choices({ choices, picture, onPick }: {
           key={taxon.id} accessibilityRole="button" testID={`choice-${taxon.id}`}
           accessibilityLabel={`${plainName(taxon)}${taxon.common ? `, ${taxon.name}` : ''}`}
           onPress={() => onPick(taxon)}
+          {...spoken(taxon)}
           style={({ pressed }) => [
             styles.choice, many && styles.row, { flexBasis: basis, backgroundColor: pressed ? theme.press : theme.tint },
           ]}
@@ -36,7 +37,7 @@ export function Choices({ choices, picture, onPick }: {
               style={many ? styles.thumb : styles.large}
             />
           ) : null}
-          <View style={[styles.name, many && styles.beside]}><T as="strong" android_hyphenationFrequency="full">{plainName(taxon)}</T></View>
+          <View style={[styles.name, many && styles.beside]}><T as="strong" android_hyphenationFrequency="full" {...spoken(taxon)}>{plainName(taxon)}</T></View>
         </Pressable>
       ))}
     </View>

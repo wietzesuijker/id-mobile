@@ -7,6 +7,7 @@ test('species have names in the language of the phone, until another is chosen',
   const first = page.getByTestId('choice-43335');
   await page.goto('./round');
   await expect(first).toContainText('Zèbre des Plaines');
+  await expect(first).toHaveAttribute('lang', 'fr');
 
   await page.goto('./settings');
   const languages = page.getByRole('radiogroup', { name: 'Language' }).getByRole('radio');
