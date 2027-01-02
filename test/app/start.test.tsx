@@ -20,7 +20,8 @@ jest.mock('expo-router', () => {
   return { Stack, router: {}, usePathname: () => '/', useRouter: () => ({}) };
 });
 jest.mock('../../src/api/session', () => ({ signedInAs: jest.fn() }));
-jest.mock('../../src/db/open', () => ({ openAppDb: async () => ({}) }));
+let mockTakeOver = () => {};
+jest.mock('../../src/db/open', () => ({ openAppDb: async (onMoved: () => void) => { mockTakeOver = onMoved; return {}; } }));
 jest.mock('../../src/db/store', () => ({ createStore: () => ({ recover: async () => {} }) }));
 jest.mock('../../src/sync/sync', () => ({ sendUnderWay: jest.fn(() => null) }));
 jest.mock('../../src/ui/app-state', () => ({ AppProvider: ({ children }: { children: unknown }) => children }));
@@ -39,6 +40,19 @@ beforeEach(() => {
 afterEach(() => { jest.useRealTimers(); });
 
 const pass = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
+
+const speaks = (...tags: string[]) =>
+  jest.mocked(useLocales).mockReturnValue(tags.map((languageTag) => ({ ...getLocales()[0], languageTag })) as ReturnType<typeof useLocales>);
+
+// First in this file, because the app opens its data once per run and tells only the screens that asked.
+test('a change of language does not take the data back from a newer tab', async () => {
+  const { rerender } = await render(<Layout />);
+  await act(async () => mockTakeOver());
+  expect(screen.getByRole('button', { name: 'Use it here' })).toBeTruthy();
+  speaks('es-MX');
+  await rerender(<Layout />);
+  expect(reloadAppAsync).not.toHaveBeenCalled();
+});
 
 test('a start that hangs says so after a while, and still opens when it gets there', async () => {
   let answer = (_: null) => {};
@@ -74,9 +88,6 @@ test('fonts that never load hold the app up for 20 seconds only', async () => {
   expect(log).toHaveBeenCalledWith('The start is still waiting for the fonts');
   expect(screen.getByText('Home')).toBeTruthy();
 });
-
-const speaks = (...tags: string[]) =>
-  jest.mocked(useLocales).mockReturnValue(tags.map((languageTag) => ({ ...getLocales()[0], languageTag })) as ReturnType<typeof useLocales>);
 
 test('a phone that changes to another language of the app starts it again, and any other change does not', async () => {
   const { rerender } = await render(<Layout />);

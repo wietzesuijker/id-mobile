@@ -3,6 +3,7 @@ import { NEAR_KM } from '../core/filter';
 import { lookupTaxon, shortlist } from '../core/nearby';
 import { speciesOf } from '../core/practice';
 import type { Observation } from '../core/types';
+import { OtherTab } from '../db/db';
 import type { KeptSize, Pack, Store, WantedPhoto } from '../db/store';
 
 const PARALLEL_PHOTOS = 4;
@@ -157,7 +158,8 @@ async function complete(
         try {
           const { uri, bytes } = await files.save(next);
           await store.savePhoto(next.photo.id, next.size, uri, bytes);
-        } catch {
+        } catch (e) {
+          if (e instanceof OtherTab) throw e;
           failed.set(key(next), next);
         }
       }

@@ -54,7 +54,8 @@ export const en = {
     dataNotOpened: 'Your data could not be opened',
     newerData: 'This data was written by a newer version of the app. Update the app to open it.',
     oldBrowser: 'Namely Wild needs a newer browser to keep your names safe.',
-    otherTab: 'Namely Wild is open in another tab. Close that one, then try again.',
+    otherTab: 'Namely Wild is open in another tab', closeOtherTab: 'Close that tab, then try again.',
+    movedTab: 'The names you gave here are saved, and they are there too. Only a comment you were still writing is lost.', useItHere: 'Use it here',
     screenStopped: 'This screen stopped working', reportProblem: 'Report this problem',
   },
 

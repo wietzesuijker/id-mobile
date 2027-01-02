@@ -3,6 +3,7 @@ import { Try } from 'expo-router/build/views/Try';
 import { Text } from 'react-native';
 import type { ReactNode } from 'react';
 import { signOut } from '../../src/api/session';
+import { OtherTab } from '../../src/db/db';
 import type { Pack, Store } from '../../src/db/store';
 import { fillPack } from '../../src/sync/download';
 import { readResults } from '../../src/sync/results';
@@ -14,7 +15,7 @@ import { germanica, identify, observation } from '../core/helpers';
 const mockNetwork = { isConnected: true, type: 'WIFI' };
 jest.mock('expo-network', () => ({ NetworkStateType: { CELLULAR: 'CELLULAR' }, useNetworkState: () => ({ ...mockNetwork }) }));
 jest.mock('../../src/platform/photos', () => ({ photoFiles: {} }));
-jest.mock('../../src/api/session', () => ({ signedInAs: async () => 'ann', signOut: jest.fn(async () => {}) }));
+jest.mock('../../src/api/session', () => ({ apiToken: async () => 'jwt', signedInAs: async () => 'ann', signOut: jest.fn(async () => {}) }));
 jest.mock('../../src/sync/sync');
 jest.mock('../../src/sync/results', () => ({ readResults: jest.fn(async () => {}) }));
 jest.mock('../../src/sync/download', () => ({ ...jest.requireActual<object>('../../src/sync/download'), fillPack: jest.fn() }));
@@ -148,4 +149,15 @@ describe('what became of the sent names', () => {
     await act(() => result.current.readResults());
     expect(reads).not.toHaveBeenCalled();
   });
+});
+
+test('a tab that lost the data to a newer one sends nothing more', async () => {
+  const fetched = jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no network'));
+  const lost = { subscribe: () => () => {}, packs: async () => [], setting: async () => { throw new OtherTab(); } } as unknown as Store;
+  const { result } = await renderHook(useApp, {
+    wrapper: ({ children }: { children: ReactNode }) => <AppProvider store={lost} initialLogin={null}>{children}</AppProvider>,
+  });
+  fetched.mockClear();
+  await expect(result.current.api.send('u', { kind: 'pass' })).rejects.toThrow(OtherTab);
+  expect(fetched).not.toHaveBeenCalled();
 });

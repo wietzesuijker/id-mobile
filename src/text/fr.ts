@@ -59,7 +59,8 @@ export const fr: Text = {
     dataNotOpened: 'Impossible d’ouvrir tes données',
     newerData: 'Ces données viennent d’une version plus récente de l’appli. Mets l’appli à jour pour les ouvrir.',
     oldBrowser: 'Namely Wild a besoin d’un navigateur plus récent pour garder tes noms en sécurité.',
-    otherTab: 'L’appli est ouverte dans un autre onglet. Ferme-le, puis réessaie.',
+    otherTab: 'Namely Wild est ouverte dans un autre onglet', closeOtherTab: 'Ferme cet autre onglet, puis réessaie.',
+    movedTab: 'Les noms que tu as donnés ici sont enregistrés et se trouvent aussi là-bas. Seul un commentaire pas encore terminé est perdu.', useItHere: 'L’utiliser ici',
     screenStopped: 'Cet écran a cessé de fonctionner', reportProblem: 'Signaler ce problème',
   },
 

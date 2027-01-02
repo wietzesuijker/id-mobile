@@ -54,7 +54,8 @@ export const es: Text = {
     dataNotOpened: 'No se pudieron abrir tus datos',
     newerData: 'Una versión más nueva de la app guardó estos datos. Actualiza la app para abrirlos.',
     oldBrowser: 'Namely Wild necesita un navegador más nuevo para cuidar tus nombres.',
-    otherTab: 'Namely Wild está abierta en otra pestaña. Ciérrala e intenta de nuevo.',
+    otherTab: 'Namely Wild está abierta en otra pestaña', closeOtherTab: 'Cierra esa pestaña e intenta de nuevo.',
+    movedTab: 'Los nombres que pusiste aquí están guardados y también están allí. Solo se pierde un comentario a medio escribir.', useItHere: 'Usarla aquí',
     screenStopped: 'Esta pantalla dejó de funcionar', reportProblem: 'Avisar de este problema',
   },
 

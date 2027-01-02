@@ -16,7 +16,7 @@ import { useEffect, useState } from 'react';
 import { Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { signedInAs } from '../api/session';
-import { NewerData } from '../db/db';
+import { NewerData, OtherTab } from '../db/db';
 import { openAppDb } from '../db/open';
 import { createStore, type Store } from '../db/store';
 import { start } from '../platform/start';
@@ -41,8 +41,8 @@ let waitingFor = 'the database';
 
 let opening: Promise<Store> | undefined;
 /** Once per run. Android can rebuild the screens at any time, and a send under way must not be recovered then. */
-const openStore = () => (opening ??= (async () => {
-  const store = createStore(await openAppDb());
+const openStore = (onMoved: () => void) => (opening ??= (async () => {
+  const store = createStore(await openAppDb(onMoved));
   waitingFor = 'unfinished sends';
   // A name caught mid-send by a crash belongs to the person again until the next send.
   // With no space to save that, the app still opens. Sending recovers it too.
@@ -50,7 +50,7 @@ const openStore = () => (opening ??= (async () => {
   return store;
 })());
 
-type Boot = { store: Store; login: string | null } | { error: Error } | null;
+type Boot = { store: Store; login: string | null } | { error: Error } | 'moved' | null;
 
 /** An iPhone draws no back button on a sheet, and swiping it down is not open to everyone. */
 const sheet = (title: string) => ({
@@ -81,21 +81,24 @@ export default function Layout() {
 
   useEffect(() => {
     (async () => {
-      const store = await openStore();
+      const store = await openStore(() => setBoot('moved'));
       waitingFor = 'the sign-in';
-      setBoot({ store, login: await signedInAs() });
+      const login = await signedInAs();
+      setBoot((now) => now ?? { store, login });
       waitingFor = 'the fonts';
-    })().catch((e: unknown) => setBoot({ error: e instanceof Error ? e : new Error(String(e)) }));
+    })().catch((e: unknown) => setBoot((now) => now ?? { error: e instanceof Error ? e : new Error(String(e)) }));
   }, []);
 
   // iOS ends the app when its language changes, Android only tells it. It also tells of every turn of the phone.
   const moved = pick(useLocales().map((l) => l.languageTag)) !== textLanguage;
+  const otherTab = boot === 'moved' || (boot !== null && 'error' in boot && boot.error instanceof OtherTab);
   useEffect(() => {
-    if (!moved) return;
+    // To start again would take the data back from the other tab.
+    if (!moved || otherTab) return;
     // On Android a request outlives the restart, and a name could then be sent twice.
     const again = () => void reloadAppAsync();
     void Promise.resolve(sendUnderWay()).then(again, again);
-  }, [moved]);
+  }, [moved, otherTab]);
 
   const ready = boot !== null && (fontsLoaded || fontError !== null || late !== null);
   useEffect(() => {
@@ -115,6 +118,18 @@ export default function Layout() {
       <Failed title={text.start.slow} error={late} retry={() => void reloadAppAsync()}>
         {text.start.slowText}
       </Failed>
+    );
+
+  if (boot === 'moved')
+    return (
+      <Failed title={text.start.otherTab} again={text.start.useItHere} retry={() => void reloadAppAsync()}>
+        {text.start.movedTab}
+      </Failed>
+    );
+
+  if (otherTab)
+    return (
+      <Failed title={text.start.otherTab} retry={() => void reloadAppAsync()}>{text.start.closeOtherTab}</Failed>
     );
 
   if ('error' in boot)
