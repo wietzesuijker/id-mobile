@@ -97,6 +97,18 @@ for (const [setting, use] of Object.entries(SETTINGS))
     });
   });
 
+test('a slow tap on a control does not select its words', async ({ page }) => {
+  await page.goto('./settings');
+  const selects = (words: string) => page.getByText(words, { exact: true }).last().evaluate((text) => {
+    const style = getComputedStyle(text);
+    return style.userSelect || style.getPropertyValue('-webkit-user-select');
+  });
+  expect(await selects('Everything')).toBe('none');
+  await page.goto('./new');
+  expect(await selects('Birds')).toBe('none');
+  expect(await selects('What do you know?')).not.toBe('none');
+});
+
 test('the page takes its colour from the photo as soon as the photo has been read', async ({ page, context }) => {
   const green = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNQaDAAAAGUANHragfEAAAAAElFTkSuQmCC';
   await context.route(/\/photos\/\d+\//, (route) =>
