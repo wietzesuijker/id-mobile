@@ -122,7 +122,7 @@ export class INaturalist {
 }
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' };
-const json = (route: Route, body: unknown, status = 200) => route.fulfill({ json: body, status, headers: CORS });
+export const json = (route: Route, body: unknown, status = 200) => route.fulfill({ json: body, status, headers: CORS });
 const page = (route: Route, results: unknown[]) => json(route, { total_results: results.length, results });
 
 export const test = base.extend<{ inat: INaturalist }>({

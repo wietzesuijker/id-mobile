@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { startPack, test } from './inaturalist';
+import { downloadPack, hoverfly, json, openPack, startPack, test } from './inaturalist';
 
 test.use({ locale: 'fr-CA' });
 
@@ -37,7 +37,30 @@ test.describe('in Hebrew', () => {
     await page.goto('./round');
     await expect(page.getByTestId('choice-43335')).toHaveAttribute('lang', 'he');
     await expect(page.getByRole('heading').first()).toHaveCSS('direction', 'ltr');
-    await page.goto('./');
-    await expect(page.getByText('זברה מצויה', { exact: true }).last()).toHaveCSS('direction', 'ltr');
+    await page.getByTestId('close-round').click();
+    await expect(page.getByTestId('wall').getByText('זברה מצויה', { exact: true })).toHaveCSS('direction', 'ltr');
+  });
+
+  test('a group found by its name keeps the order of its words', async ({ page }) => {
+    await page.route('**/v2/taxa/autocomplete*', (route) => json(route, { total_results: 1, results: [{ ...hoverfly, preferred_common_name: 'זברה' }] }));
+    await page.goto('./new');
+    await page.getByLabel('Search for a family, a genus or a species', { exact: true }).fill('equus');
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(/^זברה, species/)).toHaveCSS('direction', 'ltr');
+  });
+
+  test('a comment follows the direction of its own language', async ({ page }) => {
+    await downloadPack(page);
+    await openPack(page);
+    await page.getByTestId('name-it').click();
+    await page.getByTestId('add-comment').click();
+    await page.getByTestId('comment').fill('נקודות על הפנים.');
+    await page.getByTestId('name-search').fill('vulgaris');
+    await page.getByTestId('result-0').click();
+    await page.getByTestId('keep').click();
+    await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+    await page.goto('./outbox');
+    await page.getByTestId('decision-pending').click();
+    await expect(page.getByText('נקודות על הפנים.')).toHaveCSS('direction', 'rtl');
   });
 });

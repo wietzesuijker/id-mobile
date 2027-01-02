@@ -14,7 +14,7 @@ import { openPhoto } from '../platform/photos';
 import { starterPhotos } from '../starter';
 import { useApp } from './app-state';
 import { ChevronLeft, ChevronRight } from './icons';
-import { IconButton } from './primitives';
+import { IconButton, T } from './primitives';
 import { font, space, useLayout, useTheme } from './theme';
 
 const MAX_ZOOM = 6;
@@ -168,7 +168,7 @@ export function PhotoPager({ photos, stored, subject, words }: {
       <View style={[styles.caption, stack && styles.stacked]}>
         <View style={styles.words}>
           {words}
-          <Text style={[styles.credit, ink]}>{shown && credit(shown)}</Text>
+          <T as="small" style={ink}>{shown && credit(shown)}</T>
         </View>
         {photos.length > 1 ? (
           <View style={styles.turn}>
@@ -191,7 +191,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row', justifyContent: 'space-between', gap: space.l, paddingHorizontal: space.l, paddingVertical: space.m,
   },
   stacked: { flexDirection: 'column', gap: 0 },
-  credit: { fontFamily: font.regular, fontSize: 14, lineHeight: 19 },
   words: { flexShrink: 1, gap: 2 },
   turn: { flexDirection: 'row', alignItems: 'center' },
   count: { fontFamily: font.semibold, fontSize: 14, lineHeight: 19 },

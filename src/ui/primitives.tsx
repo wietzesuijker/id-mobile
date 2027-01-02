@@ -73,7 +73,7 @@ export function Button({
       ]}
     >
       {busy ? <ActivityIndicator color={ink} /> : Icon ? <Icon size={20} color={ink} /> : null}
-      <Text style={[TYPE.strong, styles.label, { color: ink }]}>{label}</Text>
+      <T as="strong" style={[styles.label, { color: ink }]}>{label}</T>
     </Pressable>
   );
 }
@@ -105,9 +105,7 @@ export function Chip({ label, selected, onPress, role = 'radio' }: {
         backgroundColor: selected ? theme.accent : pressed ? theme.press : theme.tint,
       }]}
     >
-      <Text style={[selected ? TYPE.strong : TYPE.body, { color: selected ? theme.onAccent : theme.ink }]}>
-        {label}
-      </Text>
+      <T as={selected ? 'strong' : 'body'} tone={selected ? 'onAccent' : 'ink'}>{label}</T>
     </Pressable>
   );
 }
