@@ -26,7 +26,14 @@ finish() {
 }
 trap finish EXIT
 xcrun simctl install "$device" build/Build/Products/Release-iphonesimulator/*.app
+# Maestro can hang for good when the simulator is slow to answer. macOS has no timeout command, and the alarm outlives exec.
+flow() {
+  perl -e 'alarm shift; exec @ARGV' 900 maestro --device "$device" test --no-ansi --test-output-dir "$out/$1" "test/phone/$1.yaml"
+}
 for flow in 1-download 2-identify 3-restart; do
-  maestro --device "$device" test --no-ansi --test-output-dir "$out/$flow" "test/phone/$flow.yaml"
+  status=0
+  flow "$flow" || status=$?
+  # 142 is the alarm. Any other failure is a real one.
+  if [ $status = 142 ]; then echo "::warning::$flow hung, trying once more"; flow "$flow"; elif [ $status != 0 ]; then exit $status; fi
   xcrun simctl terminate "$device" $app || true
 done
