@@ -47,10 +47,10 @@ export default function Home() {
   const met = home.species.filter((s) => home.matched.has(s.taxon.id)).length;
 
   return (
-    <Stand colour={ground} screen style={styles.fill}>
+    <Stand colour={ground} screen style={[styles.fill, { paddingTop: insets.top }]}>
       <ScrollView
         contentContainerStyle={[styles.page, {
-          paddingTop: insets.top, paddingBottom: insets.bottom + space.xxl, paddingLeft: insets.left, paddingRight: insets.right,
+          paddingBottom: insets.bottom + space.xxl, paddingLeft: insets.left, paddingRight: insets.right,
         }]}
       >
         <View>

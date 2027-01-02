@@ -32,7 +32,7 @@ export default function Compare() {
   const mine = data?.observation?.photos[0];
   const theirs = data?.reference?.photo;
   const ground = useGround(mine, mine && picture?.(mine, 'large'), data?.observation?.taxon);
-  const other = useGround(theirs, theirs && picture?.(theirs, 'medium'), data?.observation?.taxon);
+  const other = useGround(theirs, theirs && picture?.(theirs, 'medium'), data?.reference?.taxon);
   if (!data?.observation) return null;
   if (!data.reference)
     return (

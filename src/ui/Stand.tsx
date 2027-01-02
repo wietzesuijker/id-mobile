@@ -1,4 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
+import { Stack } from 'expo-router';
 import { View, type ViewProps } from 'react-native';
 import { Ground, useTheme } from './theme';
 
@@ -9,9 +10,12 @@ export function Stand({ colour, screen, ...rest }: ViewProps & { colour: string;
 
 function Flat({ screen, style, ...rest }: ViewProps & { screen?: boolean }) {
   const theme = useTheme();
+  const clock = theme.dark ? 'light' : 'dark';
   return (
     <>
-      {screen ? <StatusBar style={theme.dark ? 'light' : 'dark'} /> : null}
+      {screen ? <StatusBar style={clock} /> : null}
+      {/* iPhone asks the screen itself and does not listen to StatusBar. */}
+      {screen ? <Stack.Screen options={{ statusBarStyle: clock }} /> : null}
       <View style={[{ backgroundColor: theme.page }, style]} {...rest} />
     </>
   );

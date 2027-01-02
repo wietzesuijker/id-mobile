@@ -117,9 +117,9 @@ Photos and grids run to the screen edge. Words keep 16px from it, and 12px from 
 - **Wide or on its side:** as soon as the screen is wider than it is high, the photo goes on the left and the words on the right.
 - **Short screens:** under 760px high the photo takes less height.
 - **Large text:** from a font scale above 1.3, buttons go one per line, grids get fewer columns, and photos in a list go small beside their names.
-- **Readable width:** forms and bars stop at 640px, results at 720px, Home at 1080px.
+- **Readable width:** forms stop at 640px, results and the naming bar at 720px, Home at 1080px.
 
-In a question the photo takes up to 40 percent of the height on a phone and 80 percent beside the words. After an answer it shrinks to 25 percent on a phone, so the two species fit under it. On a short screen the question gives it 32 percent on a phone and 66 beside the words.
+In a question the photo takes up to 40 percent of the height on a phone and 80 percent beside the words. After an answer it shrinks to 25 percent on a phone, so the two species fit under it. On a short screen the question gives it 32 percent on a phone, and a round gives it 66 beside the words.
 
 Every control is at least 48px high and buttons are 52px. Groups of photos that can go on sideways, such as the groups on Home, scroll sideways at a fixed tile of 132px.
 

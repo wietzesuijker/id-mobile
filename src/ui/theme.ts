@@ -39,7 +39,8 @@ export function useMean(uri: string | null | undefined): string | null | undefin
     let gone = false;
     meanColour(uri).catch(() => null).then((read) => {
       const colour = read ?? '';
-      means.set(uri, colour);
+      // A photo that could not be read may be there the next time.
+      if (read) means.set(uri, read);
       if (!gone) setFound({ uri, colour });
     });
     return () => { gone = true; };

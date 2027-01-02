@@ -59,7 +59,11 @@ export default function RoundScreen() {
       </View>
       {question && photo && source ? (
         <View style={[styles.fill, beside && styles.beside]}>
-          {beside ? <View style={[styles.record, answer && styles.smaller]}><Record observation={question.observation} source={source} share={short ? 0.66 : 0.8} /></View> : null}
+          {beside ? (
+            <ScrollView style={[styles.record, answer && styles.smaller]} tabIndex={Platform.OS === 'web' ? 0 : undefined}>
+              <Record observation={question.observation} source={source} share={short ? 0.66 : 0.8} />
+            </ScrollView>
+          ) : null}
           <View style={styles.fill}>
             <ScrollView ref={scroll} style={styles.fill} contentContainerStyle={styles.body} tabIndex={Platform.OS === 'web' ? 0 : undefined}>
               {beside ? null : <Record observation={question.observation} source={source} share={answer ? 0.25 : short ? 0.32 : 0.4} />}
