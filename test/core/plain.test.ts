@@ -16,11 +16,16 @@ test.each([
   ['a picture is named', 'Look: <img src="https://x.org/a.jpg">', 'Look: (picture)'],
   ['bold and italic letters lose only their tags', '<b>Apis</b> <em>mellifera</em>', 'Apis mellifera'],
   ['what only looks like a tag stays', 'wings <5 mm, a<b and c>d, &lt;b&gt;', 'wings <5 mm, a<b and c>d, <b>'],
+  ['a sum with letters that are also tags stays', '0.01<p and n>30, (0.01 <p-value> 0.05), 3<li and 4>x', '0.01<p and n>30, (0.01 <p-value> 0.05), 3<li and 4>x'],
+  ['a paragraph with attributes is still a paragraph', 'One<p align="left" dir=ltr>Two</p>', 'One\nTwo'],
+  ['a power keeps its sign and its decimals', '10<sup>3.5</sup>, 10<sup>−2</sup>', '10^3.5, 10^−2'],
+  ['bold words inside a link stay in it', '<a title="a key" href="https://x.org/k"><b>this</b> key</a>', 'this key (https://x.org/k)'],
   ['plain text stays as it was', 'Two lines\n\nand * a star', 'Two lines\n\nand * a star'],
 ])('%s', (_name, from, to) => expect(plain(from)).toBe(to));
 
 test('a long comment made to be slow still reads at once', () => {
   const start = performance.now();
-  for (const part of ['<a href="x', '<a href=x>', '<b x=', '[', '<p', '<del>']) plain(part.repeat(Math.ceil(16_000 / part.length)));
+  for (const part of ['<a href="x', '<a href=x>', '<b x=', '[', '<p', '<del>', '<p>x', '<sup>1</sup>', '[a](https:b']) plain(part.repeat(Math.ceil(16_000 / part.length)));
+  for (const part of ['href=', ' href=', ' x=y', ' x', ' ', "='"]) plain(`<a ${part.repeat(Math.ceil(16_000 / part.length))}`);
   expect(performance.now() - start).toBeLessThan(3_000);
 });
