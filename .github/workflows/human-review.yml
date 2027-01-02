@@ -1,0 +1,42 @@
+name: Human review
+# This event runs the version on main, so a pull request cannot change its own check. It never runs the pull request's code.
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled]
+concurrency: human-review-${{ github.event.pull_request.number }}
+permissions:
+  contents: read
+  pull-requests: write
+  statuses: write
+
+jobs:
+  human-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      # The label belongs to the pull request. This ties it to the commit that the person read.
+      - name: Note which commit was read
+        if: github.event.label.name == 'human-reviewed'
+        env: { STATE: "${{ github.event.action == 'labeled' && 'success' || 'failure' }}" }
+        run: gh api "repos/$GH_REPO/statuses/$SHA" -f state="$STATE" -f context=read-by-a-person --silent
+      - name: A new push needs a new look
+        if: github.event.action == 'synchronize'
+        # Only tidying up: the check below goes by the commit, and the label is often not there.
+        run: gh api -X DELETE "repos/$GH_REPO/issues/$PR/labels/human-reviewed" --silent || true
+      - name: Look for changes to sending, storage, sign-in, native code, dependencies and workflows
+        run: |
+          files=$(gh api --paginate "repos/$GH_REPO/pulls/$PR/files" --jq '.[] | .filename + " " + (.previous_filename // "") | gsub("\n"; "?")')
+          all=$(gh api "repos/$GH_REPO/pulls/$PR" --jq .changed_files)
+          (( $(wc -l <<< "$files") == all )) || files="(GitHub did not list every file) .github/"
+          risky=$(grep -E '(^| )([^/ ]+\.(json|[cm]?[jt]s)|\.npmrc|\.github/|plugins/|src/(api|db|sync)/|src/core/reconcile|src/platform/secrets|src/app/oauth|src/ui/(sending|app-state))' <<< "$files" || true)
+          [[ -n $risky ]] || { echo "Nothing here needs a person's review."; exit 0; }
+          echo "$risky"
+          read=$(gh api "repos/$GH_REPO/commits/$SHA/status" --jq '.statuses[] | select(.context == "read-by-a-person") | .state')
+          [[ $read == success ]] && { echo "A person has read this commit."; exit 0; }
+          echo "::error::A person has to read these files first, and then add the label human-reviewed."
+          exit 1

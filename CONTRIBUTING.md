@@ -55,6 +55,8 @@ If you find yourself writing a rule here that a tool could check, write the chec
 2. Run `npm run check` and `npm run test:web`.
 3. Ask an agent that didn't write the change to break it. Tests by the author share the author's blind spots.
 4. Open a pull request that says what changes for the person using the app. `check` and `android` must pass.
-5. Changes to sending, storage, sign-in, native plugins and workflows wait until a person has read them.
+5. Changes to sending, storage, sign-in, native code, dependencies and workflows wait until a person has read them and added the label `human-reviewed`. The check `human-review` fails until then. The label counts for the commit it was added to, so a new push needs a new look.
+
+Agents never add that label. GitHub can't tell the difference, because agents here use the maintainer's account, so this step rests on trust.
 
 Write for someone who reads it once: short sentences, everyday words, no history of how you got there.
