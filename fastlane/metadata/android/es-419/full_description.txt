@@ -11,7 +11,7 @@ Un solo nombre dado con cuidado puede bastar. Cuando una segunda persona llega p
 • ¿Vas a un lugar sin señal? Guarda antes 50, 100 o 200 registros. Nombrar funciona igual sin conexión, y los nombres esperan en tu teléfono.
 • Antes de enviar un nombre, la app lee el registro de nuevo. Si alguien dio un nombre que no encaja con el tuyo, o si cambiaron las fotos, el tuyo espera hasta que lo mires.
 • Mira después quién estuvo de acuerdo, quién llegó más lejos y quién vio otra cosa.
-• Nombres de especies en 32 idiomas. El resto de la app está en español o en inglés.
+• Nombres de especies en 32 idiomas. El resto de la app está en español, inglés o francés.
 • Reporta una foto o un comentario a iNaturalist, u oculta todo lo de una persona.
 • Compatible con tema oscuro, texto grande y lectores de pantalla.
 
