@@ -2,7 +2,7 @@ import { act, render } from '@testing-library/react-native';
 import type { Api } from '../../src/api/client';
 import type { Taxon } from '../../src/core/types';
 import type { Store } from '../../src/db/store';
-import { useOneLanguage } from '../../src/ui/language';
+import { starterFor, useOneLanguage } from '../../src/ui/language';
 import { RETRY_MS } from '../../src/ui/sending';
 import { memoryStore, taxon } from '../core/helpers';
 
@@ -75,4 +75,15 @@ test('a setting that could not be read once does not stop later changes', async 
   await act(() => store.saveSetting('names', 'fr'));
   await settle();
   expect(await languages(store)).toEqual(['fr']);
+});
+
+test('the first round leaves out the photos of someone hidden', async () => {
+  const store = await memoryStore();
+  const all = await starterFor(store);
+  const [first] = all.questions;
+  await store.hide(first!.observation.observer);
+  const { questions, again } = await starterFor(store);
+  expect(questions).toEqual(all.questions.slice(1));
+  await store.hide(again[first!.observation.uuid]!.observation.observer);
+  expect((await starterFor(store)).again[first!.observation.uuid]).toBeUndefined();
 });

@@ -1,5 +1,5 @@
 import type { Db, Statement } from './db';
-import { namesOn, packQueries, saveObservation, type KeptSize } from './packs';
+import { HIDDEN, namesOn, packQueries, saveObservation, type KeptSize } from './packs';
 import { compare, type Agreement } from '../core/compare';
 import type { Language } from '../core/language';
 import { snapshot, withName } from '../core/reconcile';
@@ -99,6 +99,11 @@ export type Store = ReturnType<typeof createStore>;
 /** The same name again, after the app said that it is far from every confirmed record, is the answer to that. */
 const KEPT_THOUGH_FAR = `CASE WHEN (reason = 'far' OR json ->> '$.farIsRight') AND json ->> '$.taxon.id' = excluded.json ->> '$.taxon.id'
   THEN json_set(excluded.json, '$.farIsRight', json('true')) ELSE excluded.json END`;
+
+/** In one statement, so that two taps in a row both count. */
+const hiddenChange = (how: 'UNION' | 'EXCEPT', login: string): Statement => [
+  `INSERT OR REPLACE INTO setting SELECT 'hidden-people', json_group_array(value)
+   FROM (SELECT value FROM json_each(${HIDDEN}) ${how} SELECT ?)`, [login]];
 
 const languageOf = (taxon: string) => `coalesce(${taxon} ->> '$.language', 'en')`;
 /** A taxon in saved JSON with the common name that the taxon table has for it. */
@@ -400,5 +405,13 @@ export function createStore(db: Db, now: () => number = Date.now) {
     },
     saveSetting: (key: string, value: string) =>
       write(['INSERT OR REPLACE INTO setting VALUES (?, ?)', [key, value]]),
+
+    /** The people whose photos and words are not shown, by login. Known to this phone alone. */
+    async hidden(): Promise<string[]> {
+      const [row] = await db.all<{ json: string }>(`SELECT ${HIDDEN} AS json`, []);
+      return JSON.parse(row!.json);
+    },
+    hide: (login: string) => write(hiddenChange('UNION', login)),
+    unhide: (login: string) => write(hiddenChange('EXCEPT', login)),
   };
 }
