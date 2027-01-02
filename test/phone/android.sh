@@ -6,6 +6,11 @@ app=io.github.wietzesuijker.namelywild
 out=phone-results
 export MAESTRO_CLI_NO_ANALYTICS=1
 mkdir -p "$out"
+# An emulator can drop its connection for a moment, between two steps as well as during one.
+adb() {
+  timeout 120 adb wait-for-device || { echo "The emulator was gone for two minutes" >&2; return 1; }
+  command adb "$@"
+}
 log=
 trap 'kill $log 2> /dev/null || true; adb exec-out screencap -p > "$out/last.png" || true' EXIT
 # A file and not a pipe, which a program the test tool leaves behind could hold open.
@@ -34,7 +39,7 @@ flow() {
 adb shell settings put global hide_error_dialogs 1
 
 # What people get when they update: the published app, in a build for this emulator that is signed like the new one.
-before=v0.2.1
+before=v0.3.1
 tools=$(mktemp -d)
 new=android/app/build/outputs/apk/release/app-release.apk
 get() { curl -fsSL --retry 5 --retry-all-errors --connect-timeout 20 "$1" -o "$2"; }
