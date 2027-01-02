@@ -81,14 +81,21 @@ export const fillPack = (store: Store, api: Api, files: PhotoFiles, packId: stri
 
 async function fill(store: Store, api: Api, files: PhotoFiles, packId: string, { signedIn, ahead }: FillOptions) {
   let failed = 0;
+  const unanswered: Unanswered = new Map();
   const [start] = await store.packs(packId);
   const batches = BATCHES + (start ? Math.ceil(tripLacks(start) / BATCH) : 0);
   for (let batch = 0; batch < batches; batch++) {
     const added = await topUp(store, api, packId, signedIn);
-    failed = await complete(store, api, files, packId, ahead);
+    failed = await complete(store, api, files, packId, ahead, unanswered);
     const [pack] = await store.packs(packId);
     if (added === 0 || !pack || !runsLow(pack)) break;
   }
+  // One can be a short fault, or a record that is too much for iNaturalist every time. For more, another fill follows.
+  if (unanswered.size === 1) {
+    unanswered.clear();
+    failed = await complete(store, api, files, packId, ahead, unanswered);
+  }
+  if (unanswered.size > 1) throw [...unanswered.values()].at(-1);
   return failed;
 }
 
@@ -128,8 +135,13 @@ const failures = new WeakMap<Store, Map<string, number>>();
 /** One failure can be a short fault, and the first records are the ones someone is waiting for. */
 const OFTEN = 2;
 
+/** The records whose lookup failed in this fill. They wait until the others had their turn. */
+type Unanswered = Map<string, ApiError>;
+
 /** Fetches what the records of a feed still lack. */
-async function complete(store: Store, api: Api, files: PhotoFiles, packId: string, ahead: FillOptions['ahead']): Promise<number> {
+async function complete(
+  store: Store, api: Api, files: PhotoFiles, packId: string, ahead: FillOptions['ahead'], unanswered: Unanswered,
+): Promise<number> {
   const [pack] = await store.packs(packId);
   if (!pack) return 0;
 
@@ -156,9 +168,9 @@ async function complete(store: Store, api: Api, files: PhotoFiles, packId: strin
   // The connection can turn slow or quick on the way, and then other photos are due.
   const photos = async (size: KeptSize) => { while (!(await savePhotos(size))); };
 
-  /** Returns the error that says iNaturalist is down for these lookups. The names can still come. */
+  let silent: ApiError | null = null;
   const nearby = async () => {
-    const todo = await store.withoutNearby(packId);
+    const todo = (await store.withoutNearby(packId)).filter((o) => !unanswered.has(o.uuid));
     // The family of a record is among its ancestors, and only a known taxon tells which one it is.
     await learn(store, api, todo.flatMap((o) => o.taxon?.ancestors ?? []));
     const failedLookups = failures.get(store) ?? new Map<string, number>();
@@ -175,17 +187,18 @@ async function complete(store: Store, api: Api, files: PhotoFiles, packId: strin
         [answered, skipped] = [true, false];
       } catch (e) {
         if (!(e instanceof ApiError && (e.status === 408 || e.status >= 500))) throw e;
-        const expected = often(o) > 0;
         failedLookups.set(o.uuid, (failedLookups.get(o.uuid) ?? 0) + 1);
-        // One record can be too much for iNaturalist every time. Two in a row mean that it is down, unless it answered
-        // for others and these failed often before.
-        if (skipped && !(answered && expected)) return e;
+        unanswered.set(o.uuid, e);
+        // Two in a row mean that iNaturalist may be down.
+        if (skipped) {
+          if (!answered) silent = e;
+          break;
+        }
         skipped = true;
       }
       await photos('medium');
     }
     await photos('medium');
-    return null;
   };
 
   // Both run to the end even if one fails, so nothing is still writing once the feed is released.
@@ -201,7 +214,8 @@ async function complete(store: Store, api: Api, files: PhotoFiles, packId: strin
   if (!pack.namesReady) await store.saveChecklist(packId, await api.checklist(pack.filter));
   await learn(store, api, await store.unknownAncestors());
   if (!pack.namesReady) await store.namesReady(packId);
-  if (looked.value) throw looked.value;
+  // While it answers for some, the records that come next get their turn too.
+  if (silent) throw silent;
   return failed.size;
 }
 
