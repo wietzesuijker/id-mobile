@@ -34,6 +34,10 @@ const RECORDS: Record<Focus | 'all', { label: string; says: string }> = {
     says: 'Species with a threatened status somewhere. iNaturalist hides the exact place of some of these.',
   },
   introduced: { label: 'Introduced there', says: 'Species that people brought to the place where the photo was taken.' },
+  unexpected: {
+    label: 'Not expected there',
+    says: 'iNaturalist does not expect the species at that place. The name may be wrong, the species may be new there, or the map it uses may have a gap.',
+  },
   all: { label: 'All that wait', says: 'Every record with a photo that still needs a name.' },
 };
 
@@ -46,7 +50,7 @@ const SETTING = 'last-group';
 
 const isGroup = (key: string | undefined): key is GroupKey => key !== undefined && Object.hasOwn(GROUP, key);
 
-/** Nothing that waits without any name can stop at a species, be threatened or be introduced. */
+/** Nothing that waits without any name can stop at a species, be threatened, be introduced or be out of place. */
 const unnamed = (what: What) => what !== null && 'group' in what && what.group === 'unnamed';
 
 function filterOf({ what, where, records, order, trip }: Setup, near: Position | null, kind: PackKind): PackFilter {
@@ -69,6 +73,8 @@ export default function KnowAGroup() {
   useEffect(() => {
     void store.setting(SETTING).then((saved) => {
       const last = saved ? JSON.parse(saved) as Setup : START;
+      // Another version of the app may have saved a choice that this one does not have.
+      if (!(last.records in RECORDS)) last.records = START.records;
       setSetup(isGroup(group) ? { ...last, what: { group } } : last);
     });
   }, [store, group]);

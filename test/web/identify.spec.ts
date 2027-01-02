@@ -338,6 +338,16 @@ test('does not download everything when a typed group was never chosen', async (
   await expect(page.getByTestId(`pack-${hoverfly.preferred_common_name}`)).toBeVisible();
 });
 
+test('the group form opens after another version saved a choice this one does not have', async ({ page }) => {
+  await downloadPack(page);
+  await page.goto('./manifest.json');
+  const db = await saved(page);
+  db.exec("UPDATE setting SET value = json_set(value, '$.records', 'from-later') WHERE key = 'last-group'");
+  await save(page, db);
+  await page.goto('./new');
+  await expect(page.getByRole('radio', { name: 'One more name needed' })).toBeChecked();
+});
+
 test('a comment left unfinished is not sent with a later answer', async ({ page, inat }) => {
   await signIn(page);
   await downloadPack(page);

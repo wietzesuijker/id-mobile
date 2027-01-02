@@ -16,7 +16,7 @@ Learning and naming need no account. Sending needs an iNaturalist account and a 
 ## What it does
 
 - **Opens on a photo and a question.** Two look-alikes at first, then four, up to nine. Afterwards you see both side by side. When you match them reliably, the app offers real records of the same family.
-- **Brings the records where one name counts.** Most waiting records have a species name from one person. If a second person reaches the same species, the record usually becomes research grade. You can also choose records that are stuck above species, threatened or introduced.
+- **Brings the records where one name counts.** Most waiting records have a species name from one person. If a second person reaches the same species, the record usually becomes research grade. You can also choose records that are stuck above species, threatened, introduced, or named as a species that iNaturalist does not expect at that place.
 - **Hides earlier names until you have given yours.** A second opinion is worth more when it is independent. If the two differ, you see both and choose again.
 - **Offers the species recorded nearby, with photos.** They come from the area of the record, never from a model that looks at the picture. You can search for any other name, or name only the genus or family.
 - **Names species in your language.** The names come from iNaturalist, in 32 languages. The app picks the one your phone uses, and you can choose another. The rest of the app is in English.
