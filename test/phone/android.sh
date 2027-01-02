@@ -33,10 +33,35 @@ flow() {
 # The launcher can freeze on a slow emulator, and its dialog would cover the app.
 adb shell settings put global hide_error_dialogs 1
 
-adb install android/app/build/outputs/apk/release/app-release.apk
+# What people get when they update: the published app, in a build for this emulator that is signed like the new one.
+before=v0.2.0
+tools=$(mktemp -d)
+new=android/app/build/outputs/apk/release/app-release.apk
+get() { curl -fsSL --retry 5 --retry-all-errors --connect-timeout 20 "$1" -o "$2"; }
+get https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar "$tools/bundletool.jar"
+echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $tools/bundletool.jar" | sha256sum -c
+get "https://github.com/wietzesuijker/namely-wild/releases/download/$before/namely-wild-$before.aab" "$tools/before.aab"
+java -jar "$tools/bundletool.jar" build-apks --mode=universal --bundle="$tools/before.aab" --output="$tools/before.apks" \
+  --ks=android/app/debug.keystore --ks-pass=pass:android --ks-key-alias=androiddebugkey --key-pass=pass:android
+unzip -p "$tools/before.apks" universal.apk > "$tools/before.apk"
+# The published app is driven by the steps that it was tested with.
+git fetch --quiet origin "refs/tags/$before:refs/tags/$before"
+for name in 1-download 2-identify; do git show "$before:test/phone/$name.yaml" > "test/phone/before-$name.yaml"; done
+cp test/phone/3-restart.yaml test/phone/updated.yaml
+
+adb install "$tools/before.apk"
 # Written as it comes, because the test tool clears the phone's log before every flow.
 while true; do adb wait-for-device logcat || sleep 1; done > "$out/logcat.txt" 2> /dev/null &
 log=$!
+flow before-1-download
+adb shell cmd connectivity airplane-mode enable
+flow before-2-identify
+adb install -r "$new"
+flow updated
+adb shell cmd connectivity airplane-mode disable
+adb uninstall $app
+
+adb install "$new"
 flow 1-download
 
 adb shell cmd connectivity airplane-mode enable
