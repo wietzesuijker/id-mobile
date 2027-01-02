@@ -60,6 +60,8 @@ npm run screenshots # store and README images, from CC0 photos on iNaturalist
 npm run test:web   # the whole flow in a browser, offline included, with accessibility checks
 ```
 
+AI agents wrote most of the code. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules they work by, and which check enforces each one.
+
 | Folder | Holds |
 | --- | --- |
 | `src/core` | Types and decisions, with no I/O |
