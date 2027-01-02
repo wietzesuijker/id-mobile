@@ -6,6 +6,11 @@ app=io.github.wietzesuijker.namelywild
 out=phone-results
 export MAESTRO_CLI_NO_ANALYTICS=1
 mkdir -p "$out"
+# An emulator can drop its connection for a moment, between two steps as well as during one.
+adb() {
+  timeout 120 adb wait-for-device || { echo "The emulator was gone for two minutes" >&2; return 1; }
+  command adb "$@"
+}
 log=
 trap 'kill $log 2> /dev/null || true; adb exec-out screencap -p > "$out/last.png" || true' EXIT
 # A file and not a pipe, which a program the test tool leaves behind could hold open.
