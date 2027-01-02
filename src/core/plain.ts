@@ -7,9 +7,9 @@ const ENTITY: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', 
 const VALUE = `=(?:"[^"<]*"|'[^'<]*'|[^\\s"'<>]+)`;
 const TAG = new RegExp(
   '<(/?)(a|img|br|p|b|i|u|em|strong|small|s|del|ins|sub|sup|ul|ol|li|h[1-6]|blockquote|div|span|pre|code|cite|abbr|hr|table|thead|tbody|tr|td|th|iframe)'
-  + `((?:\\s+[\\w-]+${VALUE}(?:\\s+[\\w-]+(?:${VALUE})?)*)?)\\s*/?>`, 'gi');
+  + `((?:\\s+[\\w-]+${VALUE}(?:\\s+[\\w-]+(?:${VALUE})?)*)?\\s*/?|\\s+[\\w:-]+\\s*=\\s*["'][^<>]*)>`, 'gi');
 const BLOCK = /^(?:p|ul|ol|li|h[1-6]|blockquote|div|table|tr)$/;
-const HREF = /\shref=(?:"([^"]*)"|'([^']*)'|(\S+))/i;
+const HREF = /\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|(\S+))/i;
 
 const bare = (url: string) => url.replace(/\/$/, '');
 const link = (words: string, url: string) => (words.trim() === '' || bare(words) === bare(url) ? url : `${words} (${url})`);
@@ -23,7 +23,9 @@ export function plain(raw: string): string {
   let anchor: { at: number; url: string } | null = null;
   let raised: number | null = null;
   const newLine = () => {
-    if (out.endsWith(' ')) out = out.slice(0, -1);
+    let end = out.length;
+    while (out[end - 1] === ' ' || out[end - 1] === '\t') end--;
+    out = out.slice(0, end);
     if (out !== '' && !out.endsWith('\n')) out += '\n';
   };
   for (const tag of text.matchAll(TAG)) {
