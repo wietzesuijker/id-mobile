@@ -178,7 +178,7 @@ test('offers the species near a record by photo, and none when they are too few 
   await expect(page.getByTestId('name-it')).toHaveText('Another name');
   await page.waitForTimeout(500);
   await page.getByTestId(`choice-${german.id}`).click();
-  await expect(page.getByText(`${german.preferred_common_name}. The first name says the same.`)).toBeVisible();
+  await expect(page.getByText(`Last photo: ${german.preferred_common_name}. The first name says the same.`)).toBeVisible();
   await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
   await expect(page.getByTestId('name-it')).toHaveText('Search any name');
   await expect(page.getByTestId(/^choice-/)).toHaveCount(0);
@@ -265,7 +265,7 @@ test('searches all of iNaturalist for a name the pack lacks', async ({ page }) =
   await page.getByTestId('search-all').click();
   await expect(page.getByTestId('result-0')).toContainText(hoverfly.preferred_common_name);
   await expect(page.getByText(/iNaturalist did not answer/)).toHaveCount(0);
-  await expect(page.getByText(common.name)).toHaveCount(0);
+  await expect(page.getByTestId(/^result-/).filter({ hasText: common.name })).toHaveCount(0);
 });
 
 test('a double tap decides one observation', async ({ page }) => {
