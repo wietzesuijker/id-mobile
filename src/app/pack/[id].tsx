@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { AppState, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { credit } from '../../core/photo';
+import { plain } from '../../core/plain';
 import { needsDisagreementAnswer } from '../../core/reconcile';
 import type { Observation, Taxon } from '../../core/types';
 import type { Store } from '../../db/store';
@@ -61,8 +62,8 @@ export default function PackScreen() {
   // A new decision moves on to the next undecided record. Undo comes back to the one undone.
   if (data && last !== handled) {
     setHandled(last);
-    if (last) setAt(firstOpen(observations.findIndex((o) => o.uuid === last.uuid) + 1)?.uuid ?? 'done');
-    else if (handled) setAt(handled.uuid);
+    if (last?.feed === id) setAt(firstOpen(observations.findIndex((o) => o.uuid === last.uuid) + 1)?.uuid ?? 'done');
+    else if (!last && handled?.feed === id) setAt(handled.uuid);
   }
   const shown = at === 'done' ? null : (observations.find((o) => o.uuid === at) ?? firstOpen(0));
   if (!shown && at !== 'done' && observations.length > 0) setAt('done');
@@ -159,13 +160,15 @@ export default function PackScreen() {
       </Page>
     );
 
-  const lastOne = last && data.decided.get(last.uuid);
-  const why = unsaved === uuid && shown ? 'unsaved' : refused && [uuid, last?.uuid].includes(refused.uuid) ? refused.why : null;
+  // An answer given in another feed does not wait for an Undo here.
+  const undoable = last?.feed === id ? last : null;
+  const lastOne = undoable && data.decided.get(undoable.uuid);
+  const why = unsaved === uuid && shown ? 'unsaved' : refused && [uuid, undoable?.uuid].includes(refused.uuid) ? refused.why : null;
   const undoRow = why ? (
     <T as="small" tone="warn" accessibilityLiveRegion="polite" testID="refused">{REFUSED[why]}</T>
-  ) : last && lastPick !== undefined && lastOne?.state === 'pending' && lastOne.cutOff === null && (!mine || mine === lastOne) ? (
-    <Row key={last.uuid} accessibilityLiveRegion="polite">
-      <T as="small" style={styles.fill}>{justSaid(last.decision, lastPick)}.</T>
+  ) : undoable && lastPick !== undefined && lastOne?.state === 'pending' && lastOne.cutOff === null && (!mine || mine === lastOne) ? (
+    <Row key={undoable.uuid} accessibilityLiveRegion="polite">
+      <T as="small" style={styles.fill}>{justSaid(undoable.decision, lastPick)}.</T>
       <Button kind="plain" label="Undo" icon={Undo2} testID="undo" onPress={() => void undo()} />
     </Row>
   ) : null;
@@ -290,9 +293,9 @@ function Said({ observation: o, online }: { observation: Observation; online: bo
   return (
     <View style={styles.said}>
       {o.identifications.filter((i) => i.current).reverse().map((i) => <Given key={i.uuid} identification={i} />)}
-      {o.notes ? <T>{o.notes}</T> : null}
+      {o.notes ? <T>{plain(o.notes)}</T> : null}
       {o.comments?.map((c) => (
-        <View key={c.uuid}><T as="small" tone="quiet">{c.login}, {day(c.createdAt)}</T><T>{c.body}</T></View>
+        <View key={c.uuid}><T as="small" tone="quiet">{c.login}, {day(c.createdAt)}</T><T>{plain(c.body)}</T></View>
       ))}
       {online ? (
         <Link href={`https://www.inaturalist.org/observations/${o.id}`} asChild>

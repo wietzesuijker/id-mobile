@@ -89,7 +89,7 @@ export function FeedEnd({ pack, waiting, so, onContinue, onAgain }: {
             {press ? 'Names go to iNaturalist when you send them. '
               : unsent.length === 0 ? ''
                 : !online ? 'Your names go to iNaturalist when you are back online. '
-                  : unsent.every((a) => a.observation.uuid === last?.uuid) ? 'Your last answer goes to iNaturalist when you leave this page. '
+                  : last?.feed === pack.id && unsent.every((a) => a.observation.uuid === last.uuid) ? 'Your last answer goes to iNaturalist when you leave this page. '
                     : 'Your names go to iNaturalist by themselves. '}
             Each record that two people name the same will probably become research grade
             {sum.gbif > 0 ? `, and ${sum.gbif} of yours can then go to GBIF, where researchers look` : ''}.

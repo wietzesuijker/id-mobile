@@ -70,6 +70,24 @@ test('a held name changed from the records waits for its Undo like any other', a
   await expect.poll(() => sent(inat)).toContain(1);
 });
 
+test('a name given in one list cannot be undone from another, because it does not wait for that', async ({ page, inat, context }) => {
+  await signIn(page, true);
+  await downloadPack(page);
+  await downloadPack(page);
+  await page.getByTestId('pack-Anything').first().click();
+  await expect(page.getByText('1 of 4', { exact: true })).toBeVisible();
+  await context.setOffline(true);
+  await decide(page, 'agree');
+  await expect(page.getByTestId('undo')).toBeVisible();
+  await page.getByTestId('close-pack').click();
+  await page.getByTestId('pack-Anything').last().click();
+  await expect(page.getByTestId('pass')).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId('undo')).toBeHidden();
+  await context.setOffline(false);
+  await expect.poll(() => sent(inat)).toEqual([1]);
+});
+
 test('nobody else can sign in while a name is on its way', async ({ page, inat }) => {
   let land = () => {};
   const landed = new Promise<void>((done) => { land = done; });
