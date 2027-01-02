@@ -38,7 +38,10 @@ test('someone just hidden can still be reported, without their words', async () 
   await open();
   mockHidden = [];
   for (const name of ['Photo 1 by anna', "bo's comment 1", "anna's name", "bo's account"]) expect(screen.getByRole('radio', { name })).toBeTruthy();
-  expect(screen.queryByText(/From bo/)).toBeNull();
+  for (const name of ["bo's comment 1", "anna's name"]) {
+    await fireEvent.press(screen.getByRole('radio', { name }));
+    expect(screen.queryByText(/From (bo|anna)/)).toBeNull();
+  }
 });
 
 test('a report that got no answer may have arrived, and a refused sign-in says what to do', async () => {

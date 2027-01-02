@@ -108,7 +108,8 @@ test('a name given on the record of someone hidden stays, and theirs is no longe
   await expect(page.getByTestId('change')).toBeVisible();
 });
 
-test('a practice photo can be reported once it has an answer', async ({ page }) => {
+test('a practice photo can be reported once it has an answer', async ({ page, inat }) => {
+  for (const o of inat.observations) o.user.login = 'bo';
   await page.goto('./new?learn=1');
   await page.getByTestId('group-any').click();
   await page.getByTestId('learn').click();
@@ -116,7 +117,11 @@ test('a practice photo can be reported once it has an answer', async ({ page }) 
   await expect(page.getByTestId('to-report')).toHaveCount(0);
   await page.getByTestId('show-me').click();
   await page.getByTestId('to-report').click();
-  await expect(page.getByRole('button', { name: /^Hide everything by observer/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Hide everything by bo' }).click();
+  await expect(page.getByText(/^You hid bo/)).toBeVisible();
+  await page.goBack();
+  await page.reload();
+  await expect(page.getByText(/Photos by people you hid are left out/)).toBeVisible();
 });
 
 test('a feed of only hidden people says why it is empty', async ({ page, inat }) => {
@@ -126,9 +131,12 @@ test('a feed of only hidden people says why it is empty', async ({ page, inat })
   await page.getByRole('button', { name: 'Hide everything by bo' }).click();
   await page.goBack();
   await expect(page.getByText(/someone you hid/)).toBeVisible();
+  // iNaturalist has no more of these, so there is nothing to ask for.
+  await expect(page.getByTestId('more')).toHaveCount(0);
 });
 
-test('a feed emptied by hiding someone can get more', async ({ page, inat }) => {
+/** Opens a feed that has lost its records to hiding, while iNaturalist has a new one and does not answer yet. */
+async function emptied(page: Page, inat: INaturalist) {
   for (const o of inat.observations) o.user.login = 'bo';
   await downloadPack(page);
   await openSheet(page);
@@ -145,10 +153,23 @@ test('a feed emptied by hiding someone can get more', async ({ page, inat }) => 
   await page.route('**/v2/observations?*', (route) => route.abort());
   await page.goto('./');
   await page.getByTestId('pack-Anything').click();
-  const more = page.getByRole('button', { name: 'More like these' });
-  await expect(more).toBeVisible();
+  await expect(page.getByTestId('more')).toHaveText('More like these');
+}
+
+test('a feed emptied by hiding someone can get more', async ({ page, inat }) => {
+  await emptied(page, inat);
   await page.unroute('**/v2/observations?*');
-  await more.click();
+  await page.getByTestId('more').click();
+  await expect(page.getByText('1 of 1', { exact: true })).toBeVisible();
+});
+
+test('without a connection an emptied feed asks for one, and fills once it is back', async ({ page, context, inat }) => {
+  await emptied(page, inat);
+  await context.setOffline(true);
+  await expect(page.getByText(/Connect to get more like these/)).toBeVisible();
+  await expect(page.getByTestId('more')).toHaveCount(0);
+  await page.unroute('**/v2/observations?*');
+  await context.setOffline(false);
   await expect(page.getByText('1 of 1', { exact: true })).toBeVisible();
 });
 

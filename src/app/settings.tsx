@@ -101,7 +101,7 @@ export default function SettingsScreen() {
       {data.hidden.length > 0 || back ? (
         <Part>
           <T as="title">People you hid</T>
-          <T>Their records, comments and notes do not show in your groups. Records you already answered stay. Only this phone knows.</T>
+          <T>Their records, comments and notes do not show in your groups. Names you gave on them stay. Only this phone knows.</T>
           {data.hidden.map((p) => <Button key={p} kind="tonal" label={`Show ${p} again`} onPress={() => show(p)} />)}
           <View accessibilityLiveRegion="polite">
             {back ? <T tone={back.failed ? 'warn' : 'ink'}>{back.failed ? REFUSED.unsaved : `You see ${back.person} again.`}</T> : null}
