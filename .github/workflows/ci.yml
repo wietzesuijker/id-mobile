@@ -95,9 +95,17 @@ jobs:
       - name: Build for the simulator
         run: |
           set -o pipefail
-          xcodebuild -workspace ios/*.xcworkspace -scheme NamelyWild -configuration Release \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
-            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO | tail -n 200
+          build() {
+            xcodebuild -workspace ios/*.xcworkspace -scheme NamelyWild -configuration Release \
+              -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+              ARCHS=arm64 CODE_SIGNING_ALLOWED=NO | tee "$RUNNER_TEMP/build.log" | tail -n 200
+          }
+          # Expo gives its search for native modules five seconds, which a busy machine can miss. It says to build again.
+          build || {
+            grep -q "Scanning for @ExpoModule classes didn't complete" "$RUNNER_TEMP/build.log"
+            echo "::warning::Expo did not finish its search for native modules, building again"
+            build
+          }
       - name: Install Maestro
         run: |
           curl -fsSL --retry 5 --retry-all-errors --connect-timeout 20 https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip -o "$RUNNER_TEMP/maestro.zip"
