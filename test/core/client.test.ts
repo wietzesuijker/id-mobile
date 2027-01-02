@@ -139,7 +139,32 @@ test('a comment is asked for with whether a moderator hid it', async () => {
   const { api, fetch } = answering(200, { total_results: 0, results: [] });
   await api.observations([1]);
   const [url] = fetch.mock.calls[0] as unknown as [string];
-  expect(new URL(url).searchParams.get('fields')).toContain('comments:(uuid:!t,hidden:!t,');
+  expect(new URL(url).searchParams.get('fields')).toContain('hidden:!t,created_at:!t,body:!t,user:');
+});
+
+test('a comment and a name come with the number a report needs, if iNaturalist gives it', async () => {
+  const comment = { uuid: 'c', created_at: '2026-08-02T10:00:00Z', body: 'Hi', user: { login: 'bo' } };
+  const name = { uuid: 'i', current: true, created_at: '', user: { login: 'bo' }, taxon: { id: 1, name: 'Aves', rank: 'class', rank_level: 50 } };
+  const { api, fetch } = answering(200, { total_results: 1, results: [
+    raw(1, { comments: [{ ...comment, id: 7 }, comment], identifications: [{ ...name, id: 8 }, { ...name, id: 'x' }] }),
+  ] });
+  const read = (await api.observations([1])).get(1) as Observation;
+  expect(read.comments!.map((c) => c.id)).toEqual([7, undefined]);
+  expect(read.identifications.map((i) => i.id)).toEqual([8, undefined]);
+  const fields = new URL(String((fetch.mock.calls as unknown[][])[0]![0])).searchParams.get('fields');
+  expect(fields).toContain('identifications:(id:!t,');
+  expect(fields).toContain('comments:(id:!t,');
+});
+
+test('a report says what, which one and why, and goes out under the account it was written for', async () => {
+  const fetch = jest.fn(async () => new Response('{}', { status: 200 }));
+  const token = jest.fn(async () => 'jwt');
+  await createApi({ fetch, gapMs: 0, token }).report('Comment', 7, 'spam', 'ann');
+  const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+  expect([url, init.method]).toEqual(['https://api.inaturalist.org/v2/flags', 'POST']);
+  expect(JSON.parse(String(init.body))).toEqual({ flag: { flaggable_type: 'Comment', flaggable_id: 7, flag: 'spam' } });
+  expect(init.headers).toMatchObject({ Authorization: 'jwt' });
+  expect(token).toHaveBeenCalledWith('ann');
 });
 
 test('the disagreement answer is sent only when it was asked', async () => {

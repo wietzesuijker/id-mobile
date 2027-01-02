@@ -27,6 +27,8 @@ export type PhotoSize = 'small' | 'medium' | 'large' | 'original';
 export type ChecklistEntry = { taxon: Taxon; count: number; photo: Photo | null };
 
 export type Identification = {
+  /** Missing from records stored by early builds. */
+  id?: number;
   uuid: string;
   login: string;
   taxon: Taxon;
@@ -38,7 +40,8 @@ export type Identification = {
   body: string | null;
 };
 
-export type Comment = { uuid: string; login: string; createdAt: string; body: string };
+/** `id` is missing from records stored by early builds. */
+export type Comment = { id?: number; uuid: string; login: string; createdAt: string; body: string };
 
 export type Observation = {
   id: number;

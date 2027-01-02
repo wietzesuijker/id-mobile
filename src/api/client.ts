@@ -20,6 +20,8 @@ const MIN_GAP_MS = 1_000;
 /** Observations are otherwise served from caches for five minutes, which hides names given since. */
 const FRESH = { ttl: '-1' };
 
+export type Reportable = 'Observation' | 'Photo' | 'Comment' | 'Identification';
+
 export type ApiErrorKind = 'offline' | 'auth' | 'busy' | 'rejected' | 'unreadable';
 
 export class ApiError extends Error {
@@ -176,6 +178,10 @@ export function createApi({ fetch: doFetch = fetch, token, locale = async () => 
       return page.results.flatMap((r) =>
         r.place ? [{ id: r.place.id, label: r.place.display_name }] : [],
       );
+    },
+    /** Tells iNaturalist's curators about something, in public. `reason` is one of theirs, or the person's own words. */
+    async report(type: Reportable, id: number, reason: string, as: string) {
+      await call('POST', '/flags', { flag: { flaggable_type: type, flaggable_id: id, flag: reason } }, undefined, undefined, as);
     },
     async me() {
       const page = await get(mePage, '/users/me', { fields: FIELDS.me });
