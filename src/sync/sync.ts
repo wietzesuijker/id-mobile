@@ -1,6 +1,7 @@
 import { ApiError, type Api, type ApiErrorKind } from '../api/client';
+import { FAR_FROM_KNOWN_KM } from '../core/filter';
 import { reconcile, type Outcome } from '../core/reconcile';
-import type { Observation } from '../core/types';
+import type { Decision, Observation } from '../core/types';
 import type { Store } from '../db/store';
 
 const BATCH = 10;
@@ -15,6 +16,19 @@ export const CAN_STILL_LAND_MS = 120_000;
 
 /** `unsure` counts the names that wait, because an earlier one for the same record may still arrive or show. */
 export type SyncResult = { sent: number; held: number; unsure: number; stopped: ApiErrorKind | 'unsaved' | null };
+
+/** So many records saved with a photo need no question, which takes a second for each name. */
+const PLENTY = 10;
+
+/** Whether iNaturalist has no confirmed record of this species near there. Never in the way: without an answer, the name goes. */
+async function farFromKnown(store: Store, api: Api, decision: Decision, now: Observation | null): Promise<boolean> {
+  // A finer name than a species is too often left off confirmed records for its count to say much.
+  if (decision.kind === 'pass' || decision.farIsRight || decision.taxon.rankLevel !== 10 || !now?.location) return false;
+  const { taxon } = decision;
+  const saved = await store.nearby(now.uuid);
+  if (saved && saved.radiusKm <= FAR_FROM_KNOWN_KM && saved.species.some((e) => e.taxon.id === taxon.id && e.count >= PLENTY)) return false;
+  return api.confirmedNear(now.location, taxon.id, FAR_FROM_KNOWN_KM).then((n) => n === 0, () => false);
+}
 
 class OldRead extends Error {}
 
@@ -65,7 +79,7 @@ async function run(store: Store, api: Api, me: string, without?: Unasked): Promi
       const { observation: { id, uuid }, decision, seen, cutOff } = record;
       const found = live.get(id) ?? null;
       const now = found === 'unreadable' ? null : found;
-      const outcome: Outcome = found === 'unreadable'
+      let outcome: Outcome = found === 'unreadable'
         // v0.1.0 did not keep whose name was cut off.
         ? { action: 'hold', reason: 'unreadable' } : reconcile(decision, seen, now, me, cutOff && (cutOff.by || me));
       const canStillLand = cutOff !== null && Math.abs(readAt - cutOff.at) < CAN_STILL_LAND_MS;
@@ -75,6 +89,9 @@ async function run(store: Store, api: Api, me: string, without?: Unasked): Promi
       // An earlier name can still arrive on top of this one, even when this one is already there.
       const wait = decision.kind === 'identify' && (lags || (canStillLand && outcome.action !== 'hold'
         && (outcome.action !== 'done' || cutOff.at < record.decidedAt)));
+      if (outcome.action === 'send' && !wait && (await farFromKnown(store, api, decision, now))) {
+        outcome = { action: 'hold', reason: 'far' };
+      }
       if (without && !(await without.may(uuid))) continue;
       if (!(await store.claim(record, outcome.action === 'send' && !wait ? me : null))) continue;
       if (outcome.action === 'hold' && !wait) {

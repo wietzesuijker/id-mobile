@@ -96,6 +96,10 @@ const CUT_OFF = `
 
 export type Store = ReturnType<typeof createStore>;
 
+/** The same name again, after the app said that it is far from every confirmed record, is the answer to that. */
+const KEPT_THOUGH_FAR = `CASE WHEN (reason = 'far' OR json ->> '$.farIsRight') AND json ->> '$.taxon.id' = excluded.json ->> '$.taxon.id'
+  THEN json_set(excluded.json, '$.farIsRight', json('true')) ELSE excluded.json END`;
+
 const languageOf = (taxon: string) => `coalesce(${taxon} ->> '$.language', 'en')`;
 /** A taxon in saved JSON with the common name that the taxon table has for it. */
 const renamed = (taxon: string) =>
@@ -238,7 +242,7 @@ export function createStore(db: Db, now: () => number = Date.now) {
       const taken = await write([
         `INSERT INTO decision (observation_uuid, json, seen, state, decided_at, release_to)
          SELECT ?, ?, ?, 'pending', ?, ? WHERE NOT ${ONLY_PRACTICE}
-         ON CONFLICT (observation_uuid) DO UPDATE SET json = excluded.json,
+         ON CONFLICT (observation_uuid) DO UPDATE SET json = ${KEPT_THOUGH_FAR},
            seen = json_patch(excluded.seen, json_object('sent', seen -> '$.sent')),
            state = 'pending', reason = NULL, detail = NULL, sent_at = NULL, decided_at = excluded.decided_at,
            release_to = excluded.release_to

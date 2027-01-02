@@ -3,6 +3,7 @@ import { openDb } from '../../src/db/db';
 import { createStore } from '../../src/db/store';
 import { CAN_STILL_LAND_MS, sendUnderWay, sync } from '../../src/sync/sync';
 import type { Observation, Taxon } from '../../src/core/types';
+import { FAR_FROM_KNOWN_KM } from '../../src/core/filter';
 import { fakeServer } from './fake-server';
 import {
   connection, germanica, identification, identify, memoryStore, observation, pack, vespula, vulgaris,
@@ -377,5 +378,70 @@ describe('sending without being asked', () => {
     } finally {
       clock.mockRestore();
     }
+  });
+});
+
+describe('a species with no confirmed record near the photo', () => {
+  const montreal = { lat: 45.5, lng: -73.6 };
+  async function far(over: Partial<Observation> = {}, count: () => Promise<number> = async () => 0) {
+    const o = observation(1, { location: montreal, ...over });
+    const store = await memoryStore();
+    const server = fakeServer([o]);
+    const asked: unknown[] = [];
+    const api = { ...server.api, confirmedNear: (...a: unknown[]) => { asked.push(a); return count(); } } as Api;
+    await store.addPack(pack, [o]);
+    await store.decide(o, identify(germanica));
+    return { o, store, server, api, asked };
+  }
+
+  test('goes back to the person, and is sent once they keep it', async () => {
+    const { o, store, server, api, asked } = await far();
+    expect(await sync(store, api, 'me')).toMatchObject({ sent: 0, held: 1 });
+    expect((await store.decisionFor(o.uuid))!.reason).toBe('far');
+    expect(server.mine()).toBe(0);
+    await store.decide(o, identify(germanica));
+    expect(await sync(store, api, 'me')).toMatchObject({ sent: 1, held: 0 });
+    expect(asked).toEqual([[montreal, germanica.id, FAR_FROM_KNOWN_KM]]);
+  });
+
+  test.each<[string, Partial<Observation>, () => Promise<number>]>([
+    ['it was confirmed near there', {}, async () => 1],
+    ['the count does not come', {}, async () => { throw new ApiError('busy', '', 503); }],
+    ['the record has no position', { location: null }, async () => 0],
+  ])('is sent when %s', async (_, over, count) => {
+    const { store, api } = await far(over, count);
+    expect(await sync(store, api, 'me')).toMatchObject({ sent: 1, held: 0, stopped: null });
+  });
+
+  test.each([[10, 50, 0], [9, 50, 1], [10, 500, 1]])('%i records saved within %i km: asked %i times', async (count, radiusKm, times) => {
+    const { o, store, api, asked } = await far({}, async () => 1);
+    await store.saveNearby(o.uuid, [{ taxon: germanica, count, photo: null }], radiusKm);
+    expect(await sync(store, api, 'me')).toMatchObject({ sent: 1 });
+    expect(asked).toHaveLength(times);
+  });
+
+  test('keeping it lasts when the same name comes back for another reason', async () => {
+    const { o, store, api, asked } = await far();
+    await sync(store, api, 'me');
+    await store.decide(o, identify(germanica));
+    await store.hold(o.uuid, 'rejected', null, false);
+    await store.decide(o, identify(germanica, true));
+    expect(await sync(store, api, 'me')).toMatchObject({ sent: 1 });
+    expect(asked).toHaveLength(1);
+  });
+
+  test('another name after that is asked about again', async () => {
+    const { o, store, api, asked } = await far({ taxon: null, identifications: [] });
+    await sync(store, api, 'me');
+    await store.decide(o, identify(vulgaris));
+    expect(await sync(store, api, 'me')).toMatchObject({ sent: 0, held: 1 });
+    expect(asked).toHaveLength(2);
+  });
+
+  test.each([['genus', vespula], ['subspecies', { ...germanica, id: 99, rank: 'subspecies', rankLevel: 5 }]])('a %s is not asked about', async (_, name) => {
+    const { o, store, api, asked } = await far({ taxon: null, identifications: [] });
+    await store.decide(o, identify(name));
+    expect(await sync(store, api, 'me')).toMatchObject({ sent: 1 });
+    expect(asked).toEqual([]);
   });
 });

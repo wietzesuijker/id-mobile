@@ -31,6 +31,10 @@ export type PackFilter = {
 export type Focus = 'finish' | 'stuck' | 'threatened' | 'introduced' | 'unexpected';
 
 export const NEAR_KM = 50;
+
+/** Wide enough for a blurred position, which is off by tens of kilometres, and for places where few people look. */
+export const FAR_FROM_KNOWN_KM = 200;
+
 /** The lowest and highest record id a feed holds, which is where its next batch goes on. */
 export type Held = { min: number; max: number };
 
