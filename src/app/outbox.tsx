@@ -4,6 +4,7 @@ import { useCallback, type ReactElement } from 'react';
 import { FlatList, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CLIENT_ID } from '../api/session';
+import { plain } from '../core/plain';
 import { SENT_SHOWN, type DecisionRecord, type SentName, type Store } from '../db/store';
 import { useApp, useLive, useSentNames, useWaits } from '../ui/app-state';
 import { Send } from '../ui/icons';
@@ -91,7 +92,7 @@ export default function YourNames() {
           where={n.record ? placeAndDate(n.record) : undefined} title={heard(n.taxon, since)} label={`Photo you named ${plainName(n.taxon)}`}
           action={n.record ? 'See the record' : 'See it on iNaturalist'} onPress={open(n)}
         >
-          {other.body ? <T>{other.login} wrote: {other.body}</T> : null}
+          {other.body ? <T>{other.login} wrote: {plain(other.body)}</T> : null}
           <T>
             {since.kind === 'disagreed' ? 'Look at the photo again with both names in mind. Which one fits?'
               : `You said ${plainName(n.taxon)}. Their name is one step closer, so both can fit.`}

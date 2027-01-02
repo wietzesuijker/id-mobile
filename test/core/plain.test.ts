@@ -7,8 +7,20 @@ test.each([
   ['a Markdown link reads the same way', 'See [this key](https://x.org/a).', 'See this key (https://x.org/a).'],
   ['line breaks and blocks start new lines', '<p>One</p><p>Two<br>Three<br/>Four</p>', 'One\nTwo\nThree\nFour'],
   ['a list keeps its items apart', '<ul><li>wing</li><li>leg</li></ul>', '• wing\n• leg'],
+  ['a link without quotes keeps its address', '<a href=https://x.org/k>key</a>', 'key (https://x.org/k)'],
+  ['an address that differs by its last slash is said once', '<a href="https://x.org">https://x.org/</a>', 'https://x.org'],
+  ['a block or a list starts a new line after text', 'Look at<p>the legs</p>Keys:<ul><li>a</li></ul>', 'Look at\nthe legs\nKeys:\n• a'],
+  ['cells of a table stay apart', '<tr><td>a</td><td>b</td></tr>', 'a b'],
+  ['a power stays a power', '10<sup>5</sup> m<sup>-2</sup>, the 1<sup>st</sup>', '10^5 m^-2, the 1st'],
+  ['struck out words are marked', 'it is <del>not</del> this, <s>nor</s> that', 'it is ~~not~~ this, ~~nor~~ that'],
   ['a picture is named', 'Look: <img src="https://x.org/a.jpg">', 'Look: (picture)'],
   ['bold and italic letters lose only their tags', '<b>Apis</b> <em>mellifera</em>', 'Apis mellifera'],
   ['what only looks like a tag stays', 'wings <5 mm, a<b and c>d, &lt;b&gt;', 'wings <5 mm, a<b and c>d, <b>'],
   ['plain text stays as it was', 'Two lines\n\nand * a star', 'Two lines\n\nand * a star'],
 ])('%s', (_name, from, to) => expect(plain(from)).toBe(to));
+
+test('a long comment made to be slow still reads at once', () => {
+  const start = performance.now();
+  for (const part of ['<a href="x', '<a href=x>', '<b x=', '[', '<p', '<del>']) plain(part.repeat(Math.ceil(16_000 / part.length)));
+  expect(performance.now() - start).toBeLessThan(3_000);
+});
