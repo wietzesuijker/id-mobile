@@ -121,20 +121,23 @@ function ZoomablePhoto({ photo, stored, size, label, ink, onZoomed, zoomed }: {
   );
 }
 
+const near = (a: number, b: number) => Math.abs(a - b) < 1;
+
 /**
- * Give it a `key` per observation so it starts again at the first photo. It takes the ground it stands on, and has
+ * Opens at photo `first`. Give it a `key` per observation so it starts again. It takes the ground it stands on, and has
  * any `words` above the credit.
  */
-export function PhotoPager({ photos, stored, subject, words }: {
-  photos: Photo[]; stored: Map<number, string>; subject: string; words?: ReactNode;
+export function PhotoPager({ photos, first = 0, stored, subject, words }: {
+  photos: Photo[]; first?: number; stored: Map<number, string>; subject: string; words?: ReactNode;
 }) {
   const theme = useTheme();
   const { stack } = useLayout();
   const still = useReducedMotion();
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(first);
   const [zoomed, setZoomed] = useState(false);
   const strip = useRef<ScrollViewInstance>(null);
+  const wide = useRef(0);
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setSize({ width, height });
@@ -153,7 +156,16 @@ export function PhotoPager({ photos, stored, subject, words }: {
       <ScrollView
         ref={strip} style={styles.fill} testID="photos" onLayout={onLayout} horizontal pagingEnabled scrollEnabled={!zoomed && photos.length > 1}
         showsHorizontalScrollIndicator={false} scrollEventThrottle={32}
-        onScroll={(e) => size.width && setPage(Math.round(e.nativeEvent.contentOffset.x / size.width))}
+        onContentSizeChange={(width) => {
+          if (width === wide.current) return;
+          wide.current = width;
+          strip.current?.scrollTo({ x: page * size.width, animated: false });
+        }}
+        onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
+          // While a turned phone gives the strip its new width, it moves by itself. That is not a swipe.
+          const settled = near(layoutMeasurement.width, size.width) && near(contentSize.width, wide.current);
+          if (size.width && settled) setPage(Math.round(contentOffset.x / size.width));
+        }}
       >
         {size.width > 0
           ? photos.map((photo, i) => (

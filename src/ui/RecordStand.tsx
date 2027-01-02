@@ -41,7 +41,7 @@ export function RecordStand({ observation: o, title, right, small, children }: {
           <View testID="look">
             <WholePhoto
               picture={source} share={share} label="Photo of the record, open it large"
-              onPress={() => router.push({ pathname: '/photos/[uuid]', params: { uuid: o.uuid } })}
+              onPress={() => router.push({ pathname: '/photos/[uuid]', params: { uuid: o.uuid, at: photo.id } })}
             />
           </View>
         ) : null}
