@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { common, decide, downloaded, downloadPack, german, hoverfly, named, observation, openPack, save, saved, signIn, startPack, test } from './inaturalist';
+import { common, decide, downloaded, downloadPack, german, hoverfly, named, nameIt, observation, openPack, save, saved, signIn, startPack, test } from './inaturalist';
 
 /** A name that goes too early arrives within three seconds. */
 const NOTHING_SENT_MS = 5_000;
@@ -243,4 +243,24 @@ test('someone who saves data gets the photos of the next five records, and more 
   await page.goto('./settings');
   await page.getByRole('radio', { name: 'Everything' }).click();
   await expect.poll(() => fetched.size).toBe(12);
+});
+
+test('a species with no confirmed record near the photo comes back once, and goes when they keep it', async ({ page, inat }) => {
+  await signIn(page, true);
+  await downloadPack(page);
+  await page.route(/\/v2\/observations\?.*radius=200/, (route) => route.fulfill({
+    json: { total_results: 0, results: [] }, headers: { 'Access-Control-Allow-Origin': '*' },
+  }));
+  await openPack(page);
+  await nameIt(page, 'rara11');
+  await page.getByTestId('keep').click();
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await page.getByTestId('close-pack').click();
+  await expect(page.getByTestId('outbox')).toHaveText('Look again');
+  expect(inat.identified).toEqual([]);
+  await page.getByTestId('outbox').click();
+  await page.getByTestId('decision-held').click();
+  await expect(page.getByTestId('held-reason')).toHaveText('No confirmed record near here');
+  await page.getByTestId('confirm').click();
+  await expect.poll(() => sent(inat)).toEqual([1]);
 });

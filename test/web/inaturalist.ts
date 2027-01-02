@@ -109,7 +109,7 @@ export class INaturalist {
     const ids = url.searchParams.get('id')?.split(',').map(Number);
     if (path === '/observations') return page(route, this.observations.filter((o) => !ids || ids.includes(o.id)));
     if (path === '/observations/species_counts') {
-      const found = [german, common, hoverfly].map((t) => ({ count: 1, taxon: { ...t, default_photo: toCompare(t) } }));
+      const found = [german, common, hoverfly].map((t) => ({ count: 50, taxon: { ...t, default_photo: toCompare(t) } }));
       // Around a record there are enough species to choose from, and the app does not ask again for a wider circle.
       if (url.searchParams.has('lat')) found.push(...this.rare.map((t) => ({ count: 1, taxon: { ...t, default_photo: toCompare(t) } })));
       return page(route, found);

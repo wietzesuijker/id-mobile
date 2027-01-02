@@ -69,6 +69,8 @@ export type Decision =
       /** Set only when the taxon is an ancestor of the observation's taxon: is the finer name wrong? */
       disagreement: boolean | null;
       body: string | null;
+      /** Kept after the app said that there is no confirmed record of it near there. */
+      farIsRight?: true;
     }
   | { kind: 'pass' };
 
@@ -90,6 +92,7 @@ export type HoldReason =
   | 'withdrawn'
   | 'contradicted'
   | 'refined'
+  | 'far'
   | 'rejected'
   | 'unreadable';
 

@@ -139,6 +139,13 @@ export function createApi({ fetch: doFetch = fetch, token, locale = async () => 
       });
       return page.results;
     },
+    /** How many confirmed records there are of a taxon around a position. */
+    async confirmedNear(at: Position, taxonId: number, radiusKm: number): Promise<number> {
+      return (await get(countPage, '/observations', {
+        taxon_id: String(taxonId), lat: String(at.lat), lng: String(at.lng), radius: String(radiusKm),
+        quality_grade: 'research', per_page: '0',
+      })).total_results;
+    },
     /** How many records need a name in a scope. Served from iNaturalist's caches, so it can be minutes old. */
     async waiting(filter: PackFilter): Promise<number> {
       return (await get(countPage, '/observations', { ...waitingParams(filter), per_page: '0' })).total_results;

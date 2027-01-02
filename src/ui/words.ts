@@ -1,5 +1,6 @@
 import type { ApiErrorKind } from '../api/client';
 import { compare } from '../core/compare';
+import { FAR_FROM_KNOWN_KM } from '../core/filter';
 import type { Moved } from '../core/moved';
 import type { Question } from '../core/question';
 import type { Since } from '../core/since';
@@ -92,6 +93,10 @@ export const HELD: Record<HoldReason, { title: string; text: string }> = {
   refined: {
     title: 'It now has a finer name',
     text: 'iNaturalist needs to know whether you think the finer name is wrong.',
+  },
+  far: {
+    title: 'No confirmed record near here',
+    text: `iNaturalist has no confirmed record of this species within ${FAR_FROM_KNOWN_KM} km of this photo. Yours may still be right, so look again before it goes.`,
   },
   rejected: {
     title: 'iNaturalist did not accept it',
