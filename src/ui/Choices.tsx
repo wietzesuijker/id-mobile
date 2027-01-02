@@ -36,7 +36,7 @@ export function Choices({ choices, picture, onPick }: {
               style={many ? styles.thumb : styles.large}
             />
           ) : null}
-          <View style={styles.name}><T as="strong" android_hyphenationFrequency="full">{plainName(taxon)}</T></View>
+          <View style={[styles.name, many && styles.beside]}><T as="strong" android_hyphenationFrequency="full">{plainName(taxon)}</T></View>
         </Pressable>
       ))}
     </View>
@@ -48,6 +48,8 @@ const styles = StyleSheet.create({
   choice: { flexGrow: 1, flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'center' },
   large: { width: '100%', flexGrow: 1, minHeight: 88 },
-  thumb: { width: 72, height: 84 },
+  // Room for "Woodpecker" in one piece on a phone 360 wide.
+  thumb: { width: 64, height: 84 },
   name: { flexShrink: 1, minHeight: 48, paddingHorizontal: space.m, paddingVertical: space.s, justifyContent: 'center' },
+  beside: { paddingHorizontal: space.s },
 });

@@ -47,6 +47,27 @@ test('opens and shows photos with no connection after a reload', { tag: '@offlin
   await shown(choices.locator('img'));
 });
 
+// "Yellowjacket" is about as wide as "Woodpecker" and "Honeysuckle".
+test('a small phone keeps each word of a name in one piece', async ({ page, inat }) => {
+  inat.rare = [...inat.rare, { ...inat.rare[0]!, id: 14, name: 'Vespula rara14', preferred_common_name: 'Rare Yellowjacket 14' }];
+  await page.setViewportSize({ width: 360, height: 760 });
+  await downloadPack(page);
+  await openPack(page);
+  const names = page.getByTestId(/^choice-/);
+  // From six on, the photos go beside the names.
+  await expect(names).toHaveCount(6);
+  const broken = await names.evaluateAll((all) => all.flatMap((choice) => {
+    const text = document.createTreeWalker(choice, NodeFilter.SHOW_TEXT).nextNode()!;
+    return [...text.textContent!.matchAll(/\S+/g)].filter(({ 0: word, index }) => {
+      const range = document.createRange();
+      range.setStart(text, index);
+      range.setEnd(text, index + word.length);
+      return new Set([...range.getClientRects()].map((r) => r.top)).size > 1;
+    }).map(([word]) => word);
+  }));
+  expect(broken).toEqual([]);
+});
+
 // Fonts set out first and photos once those are in. Either can set out before the service worker is there and arrive after it.
 for (const [kind, worker] of [['font', 700], ['photo', 3_500]] as const)
   test(`one visit on a slow line keeps every ${kind} for later`, { tag: '@offline' }, async ({ page, context }) => {
