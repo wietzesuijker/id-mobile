@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { plain } from '../core/plain';
@@ -6,7 +6,7 @@ import type { Identification, Observation } from '../core/types';
 import { useApp } from './app-state';
 import { ChevronDown, ChevronUp, ExternalLink } from './icons';
 import { PhotoPanel } from './PhotoPanel';
-import { Row, T } from './primitives';
+import { Button, Row, T } from './primitives';
 import { Slip } from './Slip';
 import { plainName, TaxonName } from './TaxonName';
 import { space, TOUCH, useTheme } from './theme';
@@ -57,7 +57,17 @@ export function ObservationView({ observation: o, stored, above, children }: {
           <T as="small" dir="auto">{plain(c.body)}</T>
         </View>
       ))}
+      <ToReport uuid={o.uuid} />
     </PhotoPanel>
+  );
+}
+
+export function ToReport({ uuid }: { uuid: string }) {
+  const router = useRouter();
+  return (
+    <View style={styles.report}>
+      <Button kind="plain" label="Report or hide someone" testID="to-report" onPress={() => router.push({ pathname: '/report/[uuid]', params: { uuid } })} />
+    </View>
   );
 }
 
@@ -111,6 +121,8 @@ const styles = StyleSheet.create({
   record: { gap: space.xs },
   by: { minHeight: 20 },
   given: { marginLeft: space.l },
+  /** The words start where the other lines do. */
+  report: { alignSelf: 'flex-start', marginLeft: -space.l },
   /** As big as a finger, over the gaps around its line. */
   link: {
     width: TOUCH, height: TOUCH, marginVertical: -space.m, marginRight: -space.m,

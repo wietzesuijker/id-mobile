@@ -10,6 +10,7 @@ Namely Wild collects nothing about you. It has no analytics, no advertising, no 
 - For each record you name, the name you gave first and the name it was compared with.
 - Your answers in practice rounds.
 - The choices you made for your last group, to fill in the next one. If you use "near me", that includes your phone's rough position, rounded to 0.1 degree (about 11 km). It is kept only on your phone, as the place you chose.
+- The logins of people you hid. Nobody is told, and nothing that leaves your phone shows whom you hid.
 - Your iNaturalist username and sign-in, if you sign in. On Android and iOS the sign-in is kept in the system's secure storage. In a browser the sign-in lasts until you close the tab, and the username until you sign out or clear the site's data. The app never sees your password.
 
 Android backups are turned off for the app. Uninstalling it, or clearing the site's data in a browser, removes everything above, with one exception. iOS can keep a saved sign-in after you uninstall an app, so sign out first.
@@ -21,6 +22,7 @@ Android backups are turned off for the app. Uninstalling it, or clearing the sit
 - While you are signed in, the record numbers of your latest sent names, to read what became of them. The app asks when it opens and after names were sent.
 - Right before the name of a species goes, a request that counts its confirmed records around the photo. The request holds that species and the record's public position. Like every request to iNaturalist while you are signed in, it shows which account asks.
 - Your names, comments and "reviewed" marks. While you are signed in, each one goes to iNaturalist when you move on to the next record, or as soon as there is a connection. Names you gave before you signed in wait until you press Send. In the settings you can choose to send only when you press Send. Names and comments are public on iNaturalist, under your account. You can edit or withdraw them there.
+- A report, only when you press "Send the report": what it is about, by its number on iNaturalist, and the reason you chose or typed. It is public there under your login.
 - The app's version, the version of your system or browser, and the error, if there was one, only when you choose to report a problem. That opens a page on GitHub with them filled in. They become public when you submit it.
 
 iNaturalist handles this under [its own privacy policy](https://www.inaturalist.org/pages/privacy).

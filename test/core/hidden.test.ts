@@ -1,5 +1,5 @@
 import type { Api } from '../../src/api/client';
-import { masked, SOMEONE } from '../../src/core/hidden';
+import { masked, maskedSince, SOMEONE } from '../../src/core/hidden';
 import { fillPack } from '../../src/sync/download';
 import { germanica, identification, identify, memoryStore, observation, pack, vulgaris } from './helpers';
 
@@ -86,4 +86,13 @@ test('a record is shown without what someone hidden wrote, but with the name the
     identifications: [{ login: 'ann', body: 'Look' }, { login: SOMEONE, body: null }],
   });
   expect(masked(observation(1, { comments: undefined }), ['bo']).comments).toBeUndefined();
+});
+
+test('what someone hidden said about a sent name keeps their name for it, without login or words', () => {
+  const mine = identification('me', germanica);
+  const result = { kind: 'disagreed', mine, other: identification('bo', vulgaris, { body: 'No' }) } as const;
+  expect(maskedSince(result, ['bo'])).toMatchObject({ kind: 'disagreed', mine, other: { login: SOMEONE, taxon: vulgaris, body: null } });
+  expect(maskedSince(result, ['ann'])).toEqual(result);
+  expect(maskedSince({ kind: 'waiting', mine }, ['bo'])).toEqual({ kind: 'waiting', mine });
+  expect(maskedSince(null, ['bo'])).toBeNull();
 });

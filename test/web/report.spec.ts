@@ -1,0 +1,142 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Page } from '@playwright/test';
+import { decide, downloadPack, type INaturalist, openPack, signIn, test } from './inaturalist';
+
+const RUDE = { id: 77, uuid: 'c', created_at: '2026-08-03T10:00:00Z', body: 'You are all fools', user: { login: 'bo' } };
+
+/** Opens the sheet from the first record, which shows what others said once it has an answer. */
+async function openSheet(page: Page, how: 'agree' | 'pass' = 'pass') {
+  await page.goto('./');
+  await openPack(page);
+  await decide(page, how);
+  await page.getByTestId('previous').click();
+  await page.getByTestId('to-report').click();
+  await expect(page.getByText('Hide someone', { exact: true })).toBeVisible();
+}
+
+async function withComment(page: Page, inat: INaturalist) {
+  inat.observations[0]!.comments.push(RUDE);
+  await downloadPack(page);
+}
+
+test('a comment is reported to iNaturalist, under the login of whoever is signed in', async ({ page, inat }) => {
+  await withComment(page, inat);
+  await signIn(page);
+  await openSheet(page);
+  const send = page.getByRole('button', { name: 'Send the report' });
+  await expect(send).toBeDisabled();
+  await page.getByRole('radio', { name: "bo's comment" }).click();
+  await expect(page.getByText('You are all fools').last()).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Made by AI' })).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: 'Breaks copyright' })).toHaveCount(0);
+  await page.getByRole('radio', { name: 'Offensive or misleading' }).click();
+  await send.click();
+  await expect(page.getByText('Your report is sent.')).toBeVisible();
+  expect(inat.reported).toEqual([{ flag: { flaggable_type: 'Comment', flaggable_id: 77, flag: 'inappropriate' } }]);
+  await expect(send).toBeDisabled();
+});
+
+test('a refused report says so and keeps what was typed', async ({ page, context, inat }) => {
+  await downloadPack(page);
+  await signIn(page);
+  await openSheet(page);
+  await page.getByRole('radio', { name: 'Photo by observer1' }).click();
+  await page.getByRole('radio', { name: 'Something else' }).click();
+  const field = page.getByTestId('reason');
+  const send = page.getByRole('button', { name: 'Send the report' });
+  await field.fill('no');
+  await expect(send).toBeDisabled();
+  await field.fill('Shows a house number');
+  await context.setOffline(true);
+  await expect(page.getByText('Reports need a connection.')).toBeVisible();
+  await expect(send).toHaveCount(0);
+  await context.setOffline(false);
+  inat.refuse = 422;
+  await send.click();
+  await expect(page.getByText('iNaturalist did not accept this report.')).toBeVisible();
+  await expect(field).toHaveValue('Shows a house number');
+  inat.refuse = null;
+  await send.click();
+  await expect(page.getByText('Your report is sent.')).toBeVisible();
+  expect(inat.reported).toEqual([{ flag: { flaggable_type: 'Photo', flaggable_id: 10, flag: 'Shows a house number' } }]);
+});
+
+test('without a sign-in the sheet opens the record on iNaturalist, where it can be reported', async ({ page, context }) => {
+  await context.route('https://www.inaturalist.org/**', (route) => route.fulfill({ body: 'The record' }));
+  await downloadPack(page);
+  await openSheet(page);
+  await expect(page.getByRole('button', { name: 'Send the report' })).toHaveCount(0);
+  const [tab] = await Promise.all([context.waitForEvent('page'), page.getByRole('button', { name: 'Open the record on iNaturalist' }).click()]);
+  await expect(tab).toHaveURL('https://www.inaturalist.org/observations/1');
+});
+
+test('hiding someone takes their photos and words out of sight until they are shown again', async ({ page, context, inat }) => {
+  inat.observations[0]!.comments.push(RUDE);
+  const [, second] = inat.observations;
+  second!.user.login = 'bo';
+  await downloadPack(page);
+  await openSheet(page);
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Hide everything by bo' }).click();
+  await expect(page.getByText('You hid bo.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Hide everything by bo' })).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByText('1 of 3', { exact: true })).toBeVisible();
+  await expect(page.getByText('You are all fools')).toHaveCount(0);
+  await context.setOffline(false);
+
+  await page.goto('./settings');
+  await page.getByRole('button', { name: 'Show bo again' }).click();
+  await expect(page.getByText('People you hid')).toHaveCount(0);
+  await page.goto('./');
+  await page.getByTestId('pack-Anything').click();
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await page.getByTestId('previous').click();
+  await expect(page.getByText('You are all fools')).toBeVisible();
+});
+
+test('a name given on the record of someone hidden stays, and theirs is no longer by their login', async ({ page }) => {
+  await downloadPack(page);
+  await openSheet(page, 'agree');
+  await page.getByRole('button', { name: 'Hide everything by observer1' }).click();
+  await expect(page.getByText('You hid observer1.')).toBeVisible();
+  await page.goto('./outbox');
+  await expect(page.getByTestId('decision-pending')).toHaveCount(1);
+  await page.getByTestId('decision-pending').click();
+  await expect(page.getByText(/Named by Someone you hid/)).toBeVisible();
+  await expect(page.getByTestId('change')).toBeVisible();
+});
+
+test('a feed of only hidden people says why it is empty', async ({ page, inat }) => {
+  for (const o of inat.observations) o.user.login = 'bo';
+  await downloadPack(page);
+  await openSheet(page);
+  await page.getByRole('button', { name: 'Hide everything by bo' }).click();
+  await page.goBack();
+  await expect(page.getByText(/someone you hid/)).toBeVisible();
+});
+
+test('signing in comes with the rules for what is posted', async ({ page }) => {
+  await page.goto('./settings');
+  await expect(page.getByText(/^By signing in you agree to iNaturalist's Terms and Community Guidelines/)).toBeVisible();
+  await expect(page.getByTestId('sign-in')).toHaveText('Agree and sign in with iNaturalist');
+  await expect(page.getByRole('button', { name: 'Read the Terms' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Read the Community Guidelines' })).toBeVisible();
+});
+
+for (const colorScheme of ['light', 'dark'] as const)
+  test(`the sheet can be read and used by everyone, ${colorScheme}`, async ({ page, inat }) => {
+    await page.emulateMedia({ colorScheme });
+    await withComment(page, inat);
+    await signIn(page);
+    await openSheet(page);
+    await page.getByRole('radio', { name: "bo's comment" }).click();
+    await page.getByRole('radio', { name: 'Something else' }).click();
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+    // Large text is a narrower page to a browser.
+    await page.setViewportSize({ width: 196, height: 420 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    const clipped = await page.getByTestId('report').evaluate((e) => e.scrollWidth - e.clientWidth);
+    expect(clipped).toBeLessThanOrEqual(0);
+  });

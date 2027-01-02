@@ -177,7 +177,7 @@ Square photos 2px apart with words under them. They show a round, a feed and the
 A `card` block with the name, who gave it and when. It shows only after someone has answered.
 
 ### Navigation
-There is no tab bar. Home is the hub, and a cross or the back arrow leads back to it. Headers take the ground and the ink of their screen. Name it, Photos and Compare open as sheets.
+There is no tab bar. Home is the hub, and a cross or the back arrow leads back to it. Headers take the ground and the ink of their screen. Name it, Photos, Compare and Report or hide open as sheets.
 
 ## Do's and Don'ts
 

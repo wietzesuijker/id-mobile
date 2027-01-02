@@ -23,6 +23,7 @@ Learning and naming need no account. Sending needs an iNaturalist account and a 
 - **Sends as you go.** With a connection, a name goes out when you move on to the next record, and you see what it changed. You can also keep names until you press Send.
 - **Works the same without signal.** Save 50, 100 or 200 records for a trip. On mobile data or a slow connection, the app saves only the next few photos ahead, unless you choose otherwise. Every decision is stored the moment you make it, and goes out later.
 - **Never sends over a record that changed.** See the next section.
+- **Lets you report and hide.** Report a photo, a record, a comment or a name to iNaturalist's curators, or hide everything by one person on your phone.
 - **Shows what became of your names.** Disagreements come first, because those are the ones to learn from.
 
 Every name comes from a person.

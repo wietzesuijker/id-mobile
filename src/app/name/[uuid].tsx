@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { masked } from '../../core/hidden';
 import { credit } from '../../core/photo';
 import { needsDisagreementAnswer } from '../../core/reconcile';
 import type { Observation, Taxon } from '../../core/types';
@@ -30,12 +31,12 @@ export default function NameScreen() {
   // Picked on the screen underneath, which leaves only the question about it.
   const [picked] = useState(() => (pick === 'feed' ? takenFor(uuid) : null));
   const load = useCallback(async (s: Store) => {
-    const [observation, blindPick, near, record] = await Promise.all([
-      s.observation(uuid), s.blindPick(uuid), s.nearby(uuid), s.decisionFor(uuid),
+    const [observation, blindPick, near, record, hidden] = await Promise.all([
+      s.observation(uuid), s.blindPick(uuid), s.nearby(uuid), s.decisionFor(uuid), s.hidden(),
     ]);
     const before = record?.decision.kind === 'identify' ? record.decision : null;
     return {
-      observation,
+      observation, hidden,
       blind: !blindPick && !record,
       /** Too few species near a record would give the hidden name away. */
       few: (near?.species.length ?? 0) < ENOUGH,
@@ -54,7 +55,7 @@ export default function NameScreen() {
   if (!observation && data?.observation) setObservation(data.observation);
 
   if (!data || !observation) return null;
-  const { blind, few, preset } = data;
+  const { blind, few, preset, hidden } = data;
   // Coming from a held decision, only the comment shown with it is sent, never a draft from somewhere else.
   const body = step === null && preset ? (preset.body ?? '') : (typed ?? data.comment);
   const setBody = (text: string) => {
@@ -98,7 +99,7 @@ export default function NameScreen() {
     );
 
   const existing = observation.taxon!;
-  const by = namedBy(observation.identifications.filter((i) => i.current).reverse());
+  const by = namedBy(masked(observation, hidden).identifications.filter((i) => i.current).reverse());
   const another = (kind: 'plain' | 'tonal') => (
     <Button kind={kind} grow={kind === 'tonal'} label="Choose another name" testID="another" onPress={() => setStep({ at: 'search' })} />
   );

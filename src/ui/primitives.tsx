@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
   grow: { flexGrow: 1, flexShrink: 1 },
   iconButton: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
   chip: {
-    minHeight: TOUCH, borderRadius: radius, paddingHorizontal: space.l, justifyContent: 'center',
+    minHeight: TOUCH, maxWidth: '100%', borderRadius: radius, paddingHorizontal: space.l, paddingVertical: space.s, justifyContent: 'center',
   },
   input: {
     minHeight: TOUCH, borderRadius: radius, borderWidth: 1, paddingHorizontal: space.m,
