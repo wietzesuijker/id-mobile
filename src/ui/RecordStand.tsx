@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { credit } from '../core/photo';
 import type { Observation } from '../core/types';
 import { ChevronRight } from './icons';
-import { placeAndDate } from './ObservationView';
+import { placeAndDateSentence } from './ObservationView';
 import { IconButton, T } from './primitives';
 import { useGround, usePictures } from './questions';
 import { SheetHeader } from './SheetHeader';
@@ -48,7 +48,7 @@ export function RecordStand({ observation: o, title, right, small, children }: {
         {tight ? null : (
           <View style={[styles.under, stack && styles.stacked]}>
             <T as="small" tone="quiet" style={[styles.credit, !stack && styles.fill]}>
-              {placeAndDate(o)}. {photo ? credit(photo) : 'The photos of this record are no longer on iNaturalist.'}
+              {placeAndDateSentence(o)} {photo ? credit(photo) : 'The photos of this record are no longer on iNaturalist.'}
             </T>
             {o.photos.length > 1 ? (
               <View style={styles.turn}>

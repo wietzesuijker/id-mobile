@@ -4,9 +4,11 @@ import { useState } from 'react';
 import { StyleSheet, View, type ViewProps } from 'react-native';
 import { ApiError } from '../api/client';
 import { CLIENT_ID } from '../api/session';
+import { LANGUAGES, type Language } from '../core/language';
 import type { Store } from '../db/store';
 import { useApp, useLive } from '../ui/app-state';
 import { REPO, report } from '../ui/Failed';
+import { namesIn, phoneLanguages } from '../ui/language';
 import { Page } from '../ui/Page';
 import { Actions, Button, Chip, T } from '../ui/primitives';
 import { space } from '../ui/theme';
@@ -15,6 +17,7 @@ import { megabytes } from '../ui/words';
 const facts = async (store: Store) => ({
   bytes: await store.photoBytes(), groups: (await store.packs()).length,
   sending: (await store.setting('sending')) ?? 'auto', ahead: (await store.setting('ahead')) ?? 'auto',
+  names: await namesIn(store),
 });
 
 const SENDING = [
@@ -27,12 +30,15 @@ const AHEAD = [
   { value: 'few', label: 'Only a few', text: 'The next five records. A trip still saves everything.' },
 ];
 
+const byName = (Object.keys(LANGUAGES) as Language[]).sort((a, b) => LANGUAGES[a].localeCompare(LANGUAGES[b]));
+
 export default function SettingsScreen() {
   const { store, login, sending, filling, signIn, signOut, clear, release } = useApp();
   const data = useLive(facts);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [everyLanguage, setEveryLanguage] = useState(false);
   const start = async () => {
     setBusy(true);
     setProblem(null);
@@ -48,6 +54,7 @@ export default function SettingsScreen() {
   const downloading = filling.size > 0;
   const save = (key: string, value: string) => void store.saveSetting(key, value).then(() => release(), () => {});
   if (!data) return null;
+  const languages = everyLanguage ? byName : [...new Set([...phoneLanguages(), data.names])];
 
   return (
     <Page>
@@ -75,6 +82,15 @@ export default function SettingsScreen() {
         <T as="title">Connection</T>
         {CLIENT_ID ? <Choice title="Send my names" options={SENDING} chosen={data.sending} onChoose={(v) => save('sending', v)} /> : null}
         <Choice title="Save photos ahead" options={AHEAD} chosen={data.ahead} onChoose={(v) => save('ahead', v)} />
+      </Part>
+      <Part>
+        <T as="title">Species names</T>
+        <Choice
+          title="Language" chosen={data.names} onChoose={(v) => save('names', v)}
+          options={languages.map((value) => ({ value, label: LANGUAGES[value] }))}
+        />
+        <T as="small" tone="quiet">Where a species has no name in this language, you see its scientific name.</T>
+        {everyLanguage ? null : <Button kind="tonal" label="Other languages" testID="other-languages" onPress={() => setEveryLanguage(true)} />}
       </Part>
       <Part>
         <T as="title">Storage</T>
@@ -113,15 +129,16 @@ export default function SettingsScreen() {
 const Part = (props: ViewProps) => <View style={styles.part} {...props} />;
 
 function Choice({ title, options, chosen, onChoose }: {
-  title: string; options: typeof SENDING; chosen: string; onChoose: (value: string) => void;
+  title: string; options: { value: string; label: string; text?: string }[]; chosen: string; onChoose: (value: string) => void;
 }) {
+  const text = options.find((o) => o.value === chosen)?.text;
   return (
     <View style={styles.choice}>
       <T as="heading">{title}</T>
       <View style={styles.wrap} accessibilityRole="radiogroup" accessibilityLabel={title}>
         {options.map((o) => <Chip key={o.value} label={o.label} selected={o.value === chosen} onPress={() => onChoose(o.value)} />)}
       </View>
-      <T as="small" tone="quiet" accessibilityLiveRegion="polite">{options.find((o) => o.value === chosen)?.text}</T>
+      {text ? <T as="small" tone="quiet" accessibilityLiveRegion="polite">{text}</T> : null}
     </View>
   );
 }

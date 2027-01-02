@@ -1,17 +1,20 @@
 import type { LucideIcon } from './icons';
 import type { ReactNode } from 'react';
 import {
-  ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View,
   type TextInputProps, type TextProps, type ViewProps,
 } from 'react-native';
 import { font, radius, space, TOUCH, useLayout, useTheme } from './theme';
 
+/** For letters that the app's fonts lack, such as Cyrillic: a browser would show those in a thin font. */
+const HEAVY = Platform.OS === 'web' ? { fontWeight: '700' } as const : null;
+
 const TYPE = {
-  display: { fontFamily: font.display, fontSize: 46, lineHeight: 44 },
-  title: { fontFamily: font.display, fontSize: 32, lineHeight: 33 },
-  heading: { fontFamily: font.display, fontSize: 23, lineHeight: 26 },
+  display: { ...HEAVY, fontFamily: font.display, fontSize: 46, lineHeight: 44 },
+  title: { ...HEAVY, fontFamily: font.display, fontSize: 32, lineHeight: 33 },
+  heading: { ...HEAVY, fontFamily: font.display, fontSize: 23, lineHeight: 26 },
   body: { fontFamily: font.regular, fontSize: 17, lineHeight: 24 },
-  strong: { fontFamily: font.semibold, fontSize: 17, lineHeight: 22 },
+  strong: { ...HEAVY, fontFamily: font.semibold, fontSize: 17, lineHeight: 22 },
   small: { fontFamily: font.regular, fontSize: 14, lineHeight: 19 },
 } as const;
 

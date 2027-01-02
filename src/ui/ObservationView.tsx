@@ -15,6 +15,9 @@ import { day, namedBy } from './words';
 export const placeAndDate = (o: Observation) =>
   [o.place, o.observedOn && day(o.observedOn)].filter(Boolean).join(', ') || 'No place or date';
 
+/** The same as a sentence. In some languages a date already ends in a full stop. */
+export const placeAndDateSentence = (o: Observation) => placeAndDate(o).replace(/\.?$/, '.');
+
 const NEW_TAB = { hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' } };
 
 /** The photo, what the record says, and whatever the screen lets you do about it. */
@@ -96,7 +99,8 @@ export function Given({ identification: i, style }: {
   return (
     <Slip style={style}>
       <TaxonName taxon={i.taxon} />
-      <T as="small">{i.login}, {day(i.createdAt)}{i.disagreement ? '. Disagrees with the name before' : ''}</T>
+      <T as="small">{i.login}, {day(i.createdAt)}</T>
+      {i.disagreement ? <T as="small">Disagrees with the name before</T> : null}
       {i.body ? <T as="small" tone="quiet">{plain(i.body)}</T> : null}
     </Slip>
   );

@@ -5,6 +5,7 @@ import {
 import {
   checklistParams, observationParams, waitingParams, type Held, type PackFilter, type PackKind,
 } from '../core/filter';
+import type { Language } from '../core/language';
 import { AGENT } from '../platform/agent';
 import type { Decision, Observation, Position } from '../core/types';
 
@@ -57,12 +58,14 @@ type Options = {
   fetch?: typeof fetch;
   /** The sign-in of whoever is signed in now. With `as`, only the one of that account. */
   token?: (as?: string) => Promise<string | null>;
+  /** The language for the names of species. */
+  locale?: () => Promise<Language>;
   gapMs?: number;
 };
 
 export type Api = ReturnType<typeof createApi>;
 
-export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }: Options = {}) {
+export function createApi({ fetch: doFetch = fetch, token, locale = async () => 'en', gapMs = MIN_GAP_MS }: Options = {}) {
   let slot = Promise.resolve();
   const takeSlot = () => {
     const mine = slot;
@@ -90,7 +93,7 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
   async function get<T extends z.ZodType>(
     schema: T, path: string, params: Record<string, string>, timeout?: number,
   ): Promise<z.output<T>> {
-    const query = new URLSearchParams(params).toString();
+    const query = new URLSearchParams({ ...params, locale: await locale() }).toString();
     const parsed = schema.safeParse(await call('GET', `${path}?${query}`, undefined, undefined, timeout));
     if (!parsed.success) throw new ApiError('unreadable', parsed.error.message);
     return parsed.data;

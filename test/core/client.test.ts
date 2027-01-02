@@ -189,3 +189,13 @@ test.each([identify(germanica), { kind: 'pass' } as const])('a name asks for the
   await createApi({ fetch, gapMs: 0, token }).send('obs-1', decision, undefined, 'ann');
   expect(token).toHaveBeenCalledWith('ann');
 });
+
+test('asks for names in the chosen language, as it is at that moment', async () => {
+  const fetch = jest.fn<Promise<Response>, [string]>(async () => new Response('{"total_results":0,"results":[]}'));
+  let language: 'fr' | 'nl' = 'fr';
+  const api = createApi({ fetch: fetch as never, gapMs: 0, locale: async () => language });
+  await api.observations([1]);
+  language = 'nl';
+  await api.searchTaxa('vos');
+  expect(fetch.mock.calls.map(([url]) => new URL(url).searchParams.get('locale'))).toEqual(['fr', 'nl']);
+});

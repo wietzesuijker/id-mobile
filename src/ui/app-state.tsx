@@ -13,6 +13,7 @@ import { fillPack, removePack, runsLow, wantsFill } from '../sync/download';
 import { readAgain } from '../sync/fresh';
 import { readResults } from '../sync/results';
 import type { SyncResult } from '../sync/sync';
+import { namesIn, useOneLanguage } from './language';
 import { usePhotosAhead } from './photos-ahead';
 import { RETRY_MAX_MS, RETRY_MS, useSending } from './sending';
 import type { REFUSED } from './words';
@@ -125,7 +126,7 @@ const unseenResults = (store: Store) => store.unseenResults();
 export function AppProvider({ store, initialLogin, children }: {
   store: Store; initialLogin: string | null; children: ReactNode;
 }) {
-  const api = useMemo(() => createApi({ token: apiToken }), []);
+  const api = useMemo(() => createApi({ token: apiToken, locale: () => namesIn(store) }), [store]);
   const network = useNetworkState();
   // Android calls the internet unreachable when its own check is blocked, which says nothing about iNaturalist.
   const online = network.isConnected !== false;
@@ -141,6 +142,7 @@ export function AppProvider({ store, initialLogin, children }: {
   // A browser only says it is online, and that may be over mobile data.
   const cellular = network.type === NetworkStateType.CELLULAR;
   const { chosen, photosAhead } = usePhotosAhead(store, cellular);
+  useOneLanguage(store, api, online);
 
   /** Signs `whose` out. By the time iNaturalist refuses one account, another can be signed in, and that one stays. */
   const leave = useCallback(async (whose: string) => {

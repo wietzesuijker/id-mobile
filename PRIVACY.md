@@ -16,7 +16,7 @@ Android backups are turned off for the app. Uninstalling it, or clearing the sit
 
 ## What leaves your device
 
-- Requests to iNaturalist and its photo hosts, when you choose a group, when the app gets more of it because it runs low, when you open it again, and when you search online or sign in. iNaturalist sees your IP address and what you asked for, as it does when you use its website.
+- Requests to iNaturalist and its photo hosts, when you choose a group, when the app gets more of it because it runs low, when you open it again, and when you search online or sign in. iNaturalist sees your IP address, what you asked for and the language you see species names in, as it does when you use its website.
 - If you use "near me", your rough position, rounded to 0.1 degree, in those requests, to ask for records nearby. The exact position never leaves your phone.
 - While you are signed in, the record numbers of your latest sent names, to read what became of them. The app asks when it opens and after names were sent.
 - Your names, comments and "reviewed" marks. While you are signed in, each one goes to iNaturalist when you move on to the next record, or as soon as there is a connection. Names you gave before you signed in wait until you press Send. In the settings you can choose to send only when you press Send. Names and comments are public on iNaturalist, under your account. You can edit or withdraw them there.
