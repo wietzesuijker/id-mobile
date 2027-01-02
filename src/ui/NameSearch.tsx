@@ -82,11 +82,12 @@ export function NameSearch({ observation, packId, blind, unsaved, body, onBody, 
   const extra = remote?.query === typed ? remote.taxa.filter((t) => !known.has(t.id)) : null;
   const everywhere = async () => {
     setSearching(true);
+    setProblem(null);
     try {
       setRemote({ query: typed, taxa: await api.searchTaxa(typed) });
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
-      setProblem(e.kind === 'offline' ? OFFLINE : couldNot[e.kind]);
+      setProblem(e.kind === 'offline' ? 'iNaturalist did not answer. You can still search the names on this phone.' : couldNot[e.kind]);
     } finally {
       setSearching(false);
     }
