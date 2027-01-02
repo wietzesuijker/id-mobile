@@ -146,6 +146,11 @@ export const checklistPage = results(
   z.object({ count: z.number(), taxon: rawTaxon.extend({ default_photo: licensedPhoto }) })
     .transform((e): ChecklistEntry => ({ count: e.count, taxon: toTaxon(e.taxon), photo: e.taxon.default_photo ?? null })),
 );
+/** The first photo of each species that its licence lets others show. iNaturalist's main photo is often not one. */
+export const taxonPhotosPage = results(
+  z.object({ id: z.number(), taxon_photos: z.array(z.object({ photo: licensedPhoto })) })
+    .transform((t) => ({ id: t.id, photo: t.taxon_photos.find((p) => p.photo)?.photo ?? null })),
+);
 export const placesPage = results(
   z.object({ place: z.object({ id: z.number(), display_name: z.string() }).nullish() }),
 );
@@ -162,6 +167,7 @@ const TAXON = `(${TAXON_FIELDS})`;
 export const FIELDS = {
   taxon: TAXON,
   checklist: `(count:!t,taxon:(${TAXON_FIELDS},default_photo:(id:!t,url:!t,attribution:!t,license_code:!t)))`,
+  taxonPhotos: '(id:!t,taxon_photos:(photo:(id:!t,url:!t,attribution:!t,license_code:!t)))',
   place: '(place:(id:!t,display_name:!t))',
   me: '(id:!t,login:!t)',
   observation:

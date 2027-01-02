@@ -388,6 +388,26 @@ describe('a record whose lookup always fails', () => {
     });
 });
 
+test.each([['near by', 50], ['further away', 500]])('practice keeps a record for later when a fault %s hides whether its species have a photo', async (_, faulty) => {
+  const store = await memoryStore();
+  const server = fakeServer([located(1, { grade: 'research', taxon: germanica })]);
+  server.near = pictured;
+  let fault = true;
+  const api = { ...server.api, nearby: async (...a: Parameters<Api['nearby']>) => {
+    const found = await server.api.nearby(...a);
+    if (!fault) return found;
+    if (a[2] < faulty) return [];
+    if (a[3]) throw new ApiError('busy', '', 503);
+    return found.map((e) => ({ ...e, photo: null }));
+  } } as Api;
+  await store.addPack(practice);
+  await fillPack(store, api, fakeFiles().files, 'p', wifi);
+  expect(await store.packs()).toMatchObject([{ total: 1, nearbyMissing: 1 }]);
+  fault = false;
+  await fillPack(store, api, fakeFiles().files, 'p', wifi);
+  expect(await store.packs()).toMatchObject([{ total: 1, nearbyMissing: 0 }]);
+});
+
 test('practice leaves nothing behind of a record it rejects, never gets it again, and draws on for others', async () => {
   const store = await memoryStore();
   const settled = (id: number, t: Taxon) => located(id, { grade: 'research', taxon: t });

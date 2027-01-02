@@ -108,8 +108,9 @@ async function lookUp(store: Store, api: Api, pack: Pack, o: Observation) {
   const within = lookupTaxon(o.taxon, ancestors);
   try {
     let radius = NEAR_KM;
-    let found = await api.nearby(o.location, within, radius);
-    if (found.length < FEW) found = await api.nearby(o.location, within, (radius = FAR_KM));
+    // Practice leaves out a record whose species have no photo, so there it has to be certain that they have none.
+    let found = await api.nearby(o.location, within, radius, practice);
+    if (found.length < FEW) found = await api.nearby(o.location, within, (radius = FAR_KM), practice);
     const kept = shortlist(found, pack.kind, o.taxon && speciesOf(o.taxon, ancestors));
     return kept ? store.saveNearby(o.uuid, kept, radius) : unfit();
   } catch (e) {

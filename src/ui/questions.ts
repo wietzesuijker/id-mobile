@@ -60,7 +60,8 @@ const feed = (packId: string): Source => ({
       if (!up) return null;
       const near = (await store.nearby(up.observation.uuid))?.species ?? [];
       const truth = near.find((e) => e.taxon.id === up.species || up.observation.taxon!.ancestors.includes(e.taxon.id));
-      const offered = truth ? choices(up.observation.uuid, truth, near, width(answers), answers) : [];
+      // Without a picture among pictures, the right answer gives itself away.
+      const offered = truth?.photo ? choices(up.observation.uuid, truth, near, width(answers), answers) : [];
       if (truth && offered.length > 1) return { observation: up.observation, species: truth.taxon, choices: offered };
       queue.splice(queue.indexOf(up), 1);
     }
