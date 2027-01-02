@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { credit } from '../core/photo';
 import type { Hero as HeroState } from './home';
-import { placeAndDate } from './ObservationView';
+import { placeAndDateSentence } from './ObservationView';
 import { Button, T } from './primitives';
 import type { Picture } from './questions';
 import { space, useLayout } from './theme';
@@ -23,7 +23,7 @@ export function Hero({ hero, source }: { hero: HeroState; source: Picture }) {
       <View style={beside && styles.half}>
         <WholePhoto picture={source} share={beside ? 0.7 : short ? 0.4 : 0.5} label={label} onPress={open} />
         <View style={styles.credit}>
-          <T as="small" tone="quiet">{placeAndDate(observation)}. {credit(observation.photos[0]!)}</T>
+          <T as="small" tone="quiet">{placeAndDateSentence(observation)} {credit(observation.photos[0]!)}</T>
         </View>
       </View>
       <View style={[styles.words, beside && styles.half]}>

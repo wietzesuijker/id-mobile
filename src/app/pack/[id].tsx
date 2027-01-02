@@ -12,7 +12,7 @@ import { useApp, useLive, useWaits } from '../../ui/app-state';
 import { Choices } from '../../ui/Choices';
 import { FeedEnd } from '../../ui/FeedEnd';
 import { ChevronLeft, ChevronRight, ExternalLink, Undo2, X } from '../../ui/icons';
-import { Given, placeAndDate } from '../../ui/ObservationView';
+import { Given, placeAndDateSentence } from '../../ui/ObservationView';
 import { Page } from '../../ui/Page';
 import { Actions, Button, Empty, IconButton, Row, T } from '../../ui/primitives';
 import { type Picture, useGround, usePictures } from '../../ui/questions';
@@ -276,7 +276,7 @@ function Look({ observation: o, at, onTurn, picture, share, placed }: {
       )}
       <View style={styles.under}>
         <T as="small" tone="quiet" style={styles.credit}>
-          {placeAndDate(o)}. {o.obscured ? `Exact place hidden.${placed ? ' May lie outside your area.' : ''} ` : ''}{photo ? credit(photo) : ''}
+          {placeAndDateSentence(o)} {o.obscured ? `Exact place hidden.${placed ? ' May lie outside your area.' : ''} ` : ''}{photo ? credit(photo) : ''}
         </T>
         {count > 1 ? (
           <Row>

@@ -97,7 +97,7 @@ export default function YourNames() {
             {since.kind === 'disagreed' ? 'Look at the photo again with both names in mind. Which one fits?'
               : `You said ${plainName(n.taxon)}. Their name is one step closer, so both can fit.`}
           </T>
-          <T as="small" tone="quiet">{other.login} said so on {day(other.createdAt)}.</T>
+          <T as="small" tone="quiet">{other.login} said so, {day(other.createdAt)}</T>
           {open(n) ? null : <T as="small">Connect to the internet to see it on iNaturalist.</T>}
         </Entry>
       );

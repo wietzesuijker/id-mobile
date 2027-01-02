@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { credit } from '../core/photo';
 import type { Observation } from '../core/types';
-import { placeAndDate } from './ObservationView';
+import { placeAndDateSentence } from './ObservationView';
 import { T } from './primitives';
 import type { Picture } from './questions';
 import { space } from './theme';
@@ -20,7 +20,7 @@ export function Record({ observation, source, share }: { observation: Observatio
         onPress={() => router.push({ pathname: '/photos/[uuid]', params: { uuid: observation.uuid } })}
       />
       <View style={styles.credit}>
-        <T as="small" tone="quiet">{placeAndDate(observation)}. {credit(observation.photos[0]!)}</T>
+        <T as="small" tone="quiet">{placeAndDateSentence(observation)} {credit(observation.photos[0]!)}</T>
       </View>
     </View>
   );

@@ -1,4 +1,5 @@
 import { createApi } from '../../src/api/client';
+import type { Observation } from '../../src/core/types';
 import { germanica, identify, pack, vulgaris } from './helpers';
 
 const answering = (status: number, body: unknown = null) => {
@@ -188,4 +189,27 @@ test.each([identify(germanica), { kind: 'pass' } as const])('a name asks for the
   const fetch = jest.fn(async () => Response.json({ results: [{ id: 9, uuid: '00000000-0000-4000-8000-000000000009' }] }));
   await createApi({ fetch, gapMs: 0, token }).send('obs-1', decision, undefined, 'ann');
   expect(token).toHaveBeenCalledWith('ann');
+});
+
+test('asks for names in the chosen language, as it is at that moment', async () => {
+  const fetch = jest.fn<Promise<Response>, [string]>(async () => new Response('{"total_results":0,"results":[]}'));
+  let language: 'fr' | 'nl' = 'fr';
+  const api = createApi({ fetch: fetch as never, gapMs: 0, locale: async () => language });
+  await api.observations([1]);
+  language = 'nl';
+  await api.searchTaxa('vos');
+  expect(fetch.mock.calls.map(([url]) => new URL(url).searchParams.get('locale'))).toEqual(['fr', 'nl']);
+});
+
+test('every name in an answer says which language it was asked for in, and English says nothing', async () => {
+  const given = { uuid: 'a', current: true, created_at: '', user: { login: 'bo' }, taxon: { id: 1, name: 'Aves', rank: 'class', rank_level: 50 } };
+  const body = { total_results: 1, results: [raw(1, { taxon: given.taxon, identifications: [given] })] };
+  const read = async (language: 'en' | 'nl') => {
+    const api = createApi({ fetch: (async () => Response.json(body)) as never, gapMs: 0, locale: async () => language });
+    const record = (await api.observations([1])).get(1) as Observation;
+    return [record.taxon, ...record.identifications.map((i) => i.taxon)].map((t) => t?.language);
+  };
+  const dutch = await read('nl');
+  expect(dutch).toEqual(['nl', 'nl']);
+  expect(await read('en')).toEqual([undefined, undefined]);
 });

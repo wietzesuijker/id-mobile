@@ -5,6 +5,7 @@ import {
 import {
   checklistParams, observationParams, waitingParams, type Held, type PackFilter, type PackKind,
 } from '../core/filter';
+import type { Language } from '../core/language';
 import { AGENT } from '../platform/agent';
 import type { Decision, Observation, Position } from '../core/types';
 
@@ -57,12 +58,21 @@ type Options = {
   fetch?: typeof fetch;
   /** The sign-in of whoever is signed in now. With `as`, only the one of that account. */
   token?: (as?: string) => Promise<string | null>;
+  /** The language for the names of species. */
+  locale?: () => Promise<Language>;
   gapMs?: number;
 };
 
 export type Api = ReturnType<typeof createApi>;
 
-export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }: Options = {}) {
+/** Notes on every taxon in an answer, before it is read, which language its name was asked for in. */
+function markLanguage(value: unknown, language: Language) {
+  if (typeof value !== 'object' || value === null) return;
+  if ('rank_level' in value) Object.assign(value, { language });
+  for (const inner of Object.values(value)) markLanguage(inner, language);
+}
+
+export function createApi({ fetch: doFetch = fetch, token, locale = async () => 'en', gapMs = MIN_GAP_MS }: Options = {}) {
   let slot = Promise.resolve();
   const takeSlot = () => {
     const mine = slot;
@@ -88,10 +98,13 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
   }
 
   async function get<T extends z.ZodType>(
-    schema: T, path: string, params: Record<string, string>, timeout?: number,
+    schema: T, path: string, params: Record<string, string>, timeout?: number, only?: Language,
   ): Promise<z.output<T>> {
-    const query = new URLSearchParams(params).toString();
-    const parsed = schema.safeParse(await call('GET', `${path}?${query}`, undefined, undefined, timeout));
+    const language = only ?? (await locale());
+    const query = new URLSearchParams({ ...params, locale: language }).toString();
+    const answer = await call('GET', `${path}?${query}`, undefined, undefined, timeout);
+    if (language !== 'en') markLanguage(answer, language);
+    const parsed = schema.safeParse(answer);
     if (!parsed.success) throw new ApiError('unreadable', parsed.error.message);
     return parsed.data;
   }
@@ -130,10 +143,11 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
     async waiting(filter: PackFilter): Promise<number> {
       return (await get(countPage, '/observations', { ...waitingParams(filter), per_page: '0' })).total_results;
     },
-    async taxa(ids: number[]) {
+    /** In `language`, or else in the one that is asked for at that moment. */
+    async taxa(ids: number[], language?: Language) {
       const page = await get(taxaPage, '/taxa', {
         id: ids.join(','), per_page: String(ids.length), fields: FIELDS.taxon,
-      });
+      }, undefined, language);
       return page.results;
     },
     async searchTaxa(q: string) {

@@ -1,8 +1,10 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { starterAgain, starterColours, starterFocus, starterPhotos, starterQuestions, starterTaxa } from '../../src/starter';
+import { LANGUAGES, type Language } from '../../src/core/language';
+import { starterColours, starterFocus, starterIn, starterPhotos } from '../../src/starter';
 import { memoryStore } from './helpers';
 
+const { taxa: starterTaxa, questions: starterQuestions, again: starterAgain } = starterIn('en');
 const again = starterQuestions.map((q) => starterAgain[q.observation.uuid]!);
 const all = [...starterQuestions, ...again];
 const photos = all.flatMap((q) => [...q.observation.photos, ...q.choices.map((c) => c.photo!)]);
@@ -51,4 +53,17 @@ test('only the right pick matches, and the answer counts for a family', async ()
       expect(await store.practiceAnswers()).toEqual([expect.objectContaining({ matched: right, family: expect.any(Number) })]);
     }
   }
+});
+
+test('the round has its names in every language, and English ones where a language has none', () => {
+  const names = (language: Language) => starterIn(language).questions.flatMap((q) => q.choices.map((c) => c.taxon.common));
+  expect(names('en')).toContain('Plains Zebra');
+  expect(names('nl')).toContain('Steppezebra');
+  expect(names('af')).toContain('Razorbill');
+  for (const language of Object.keys(LANGUAGES) as Language[]) expect(names(language)).not.toContain(null);
+  const groups = (language: Language) => starterIn(language).taxa.map((t) => t.common);
+  expect(groups('de')).toContain('Vögel');
+  expect(groups('de')).not.toContain('Birds');
+  expect(starterIn('de').taxa.every((t) => t.language === 'de')).toBe(true);
+  expect(starterIn('en').taxa.every((t) => t.language === undefined)).toBe(true);
 });

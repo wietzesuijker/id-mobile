@@ -11,7 +11,8 @@
     <link rel="apple-touch-icon" href="/namely-wild/icon-192.png" />
     <style>
       html, body { height: 100%; margin: 0; background: #ff9bb8; }
-      body { overflow: hidden; }
+      /* Bold text asks for weight 700 so that fallback fonts are bold too. The app's own bold fonts must not be thickened again. */
+      body { overflow: hidden; font-synthesis: style; }
       #root { display: flex; height: 100%; flex: 1; }
       :root { color-scheme: light dark; --ink: #20151a; --page: #ff9bb8; accent-color: var(--ink); caret-color: currentColor; }
       ::selection { background: var(--ink); color: var(--page); }

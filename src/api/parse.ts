@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Language } from '../core/language';
 import type { ChecklistEntry, Comment, Observation, Photo, Position, Taxon } from '../core/types';
 
 const rawTaxon = z.object({
@@ -8,6 +9,8 @@ const rawTaxon = z.object({
   rank_level: z.number().nullish(),
   preferred_common_name: z.string().nullish(),
   ancestor_ids: z.array(z.number()).nullish(),
+  /** Set by the client. iNaturalist does not say it. */
+  language: z.custom<Language>().optional(),
 });
 
 // Search results end `ancestor_ids` with the taxon itself, /taxa/{id} does not.
@@ -17,6 +20,7 @@ const toTaxon = (t: z.output<typeof rawTaxon>): Taxon => ({
   rank: t.rank ?? '',
   rankLevel: t.rank_level ?? 0,
   common: t.preferred_common_name || null,
+  language: t.language,
   ancestors: (t.ancestor_ids ?? []).filter((id) => id !== t.id),
 });
 const taxon = rawTaxon.transform(toTaxon);

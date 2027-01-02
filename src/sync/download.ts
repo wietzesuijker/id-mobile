@@ -6,7 +6,7 @@ import type { Observation } from '../core/types';
 import type { KeptSize, Pack, Store, WantedPhoto } from '../db/store';
 
 const PARALLEL_PHOTOS = 4;
-const TAXA_PER_REQUEST = 200;
+export const TAXA_PER_REQUEST = 200;
 /** A feed asks for more once fewer than this many records are left to decide on. */
 export const LOW = 10;
 const BATCH = 20;

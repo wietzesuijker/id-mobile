@@ -1,3 +1,5 @@
+import type { Language } from './language';
+
 /** `ancestors` runs root first and never contains the taxon itself, whatever the endpoint returned. */
 export type Taxon = {
   id: number;
@@ -5,6 +7,8 @@ export type Taxon = {
   rank: string;
   rankLevel: number;
   common: string | null;
+  /** The language that `common` was asked for in. Absent means English. */
+  language?: Language;
   ancestors: number[];
 };
 

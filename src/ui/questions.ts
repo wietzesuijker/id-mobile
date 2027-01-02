@@ -7,9 +7,10 @@ import type { Observation, Photo, Taxon } from '../core/types';
 import type { Store } from '../db/store';
 import { openPhoto } from '../platform/photos';
 import { photoUrl } from '../core/photo';
-import { starterAgain, starterColours, starterFocus, starterPhotos, starterQuestions, starterTaxa } from '../starter';
+import { starterColours, starterFocus, starterPhotos } from '../starter';
 import { useApp, useLive } from './app-state';
 import { GROUP, groupOf } from './Groups';
+import { starterFor } from './language';
 import { BRAND, useMean } from './theme';
 
 export type Picture = number | string;
@@ -24,15 +25,19 @@ type Source = {
 const starter: Source = {
   /** The answers given before the app was closed, so the first round goes on where it was. */
   async start(store) {
+    const { questions, again } = await starterFor(store);
     const asked: Asked[] = [];
     for (;;) {
-      const question = nextOfSet(starterQuestions, starterAgain, asked);
+      const question = nextOfSet(questions, again, asked);
       const given = question && (await store.practiceAnswer(question.observation.uuid));
       if (!question || !given) return asked;
       asked.push({ question, pick: given.pick, matched: given.matched });
     }
   },
-  next: async (_, asked) => nextOfSet(starterQuestions, starterAgain, asked),
+  async next(store, asked) {
+    const { questions, again } = await starterFor(store);
+    return nextOfSet(questions, again, asked);
+  },
 };
 
 /** How many waiting photos of a feed are looked through for the best next one. */
@@ -99,7 +104,7 @@ export function useRound(packId: string | undefined): Round {
     let gone = false;
     (async () => {
       // With no space to save them, the round still opens.
-      if (source === starter) await store.saveTaxa(starterTaxa).catch(() => {});
+      if (source === starter) await store.saveTaxa((await starterFor(store)).taxa).catch(() => {});
       const asked = rounds === 0 ? await source.start(store) : [];
       const question = await source.next(store, asked);
       if (!gone) setState({ asked, question, answer: null });

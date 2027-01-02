@@ -4,8 +4,8 @@ import type { Observation, Photo, Taxon } from '../core/types';
 import type { Pack } from '../db/packs';
 import type { DecisionRecord, Store, WantedPhoto } from '../db/store';
 import { openPhoto } from '../platform/photos';
-import { starterQuestions } from '../starter';
 import { FEW } from '../sync/ahead';
+import { starterFor } from './language';
 import { firstQuestion, type Picture } from './questions';
 
 /** What Home opens on. `practise` goes on with a round, `name` with the records of a feed that wait for a name. */
@@ -38,9 +38,12 @@ export type HomeState = {
 const STRIP = 8;
 const WALL = 12;
 
-const starterSpecies: Species[] = [...new Map(
-  starterQuestions.flatMap((q) => q.choices).map(({ taxon, photo }) => [taxon.id, { taxon, photo, uri: null }]),
-).values()];
+const starterSpecies = async (store: Store): Promise<Species[]> => {
+  const { questions } = await starterFor(store);
+  return [...new Map(
+    questions.flatMap((q) => q.choices).map(({ taxon, photo }) => [taxon.id, { taxon, photo, uri: null }]),
+  ).values()];
+};
 
 async function heroOf(store: Store, packs: Pack[]): Promise<Hero | null> {
   for (const pack of packs) {
@@ -84,7 +87,7 @@ export async function loadHome(store: Store): Promise<HomeState> {
   const sent = (tally.sent ?? 0) + sending;
   return {
     hero, ready, held, sending, sent,
-    species: near ?? starterSpecies, speciesNear: near !== null,
+    species: near ?? (await starterSpecies(store)), speciesNear: near !== null,
     feeds,
     matched: new Set(practised.map((p) => p.taxon.id)),
     fresh: welcomed === null && packs.length + practised.length + ready.length + held + sent === 0,
