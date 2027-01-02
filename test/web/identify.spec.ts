@@ -1,5 +1,5 @@
 import { expect, type Locator } from '@playwright/test';
-import { common, decide, downloaded, downloadPack, german, ground, hoverfly, named, nameIt, observation, openPack, save, saved, SETTLED_MS, signIn, startPack, test } from './inaturalist';
+import { common, decide, downloaded, downloadPack, german, ground, hoverfly, json, named, nameIt, observation, openPack, save, saved, SETTLED_MS, signIn, startPack, test } from './inaturalist';
 
 test('names a whole feed with no connection, then sends it', async ({ page, context, inat }) => {
   await signIn(page);
@@ -372,6 +372,21 @@ test('does not download everything when a typed group was never chosen', async (
   await page.getByTestId('download').click();
   await page.getByTestId('close-pack').click();
   await expect(page.getByTestId(`pack-${hoverfly.preferred_common_name}`)).toBeVisible();
+});
+
+test('someone who knows a place but no group gets everything there', async ({ page }) => {
+  await page.route(/\/v2\/search\?/, (route) => json(route, { total_results: 1, results: [{ place: { id: 77, display_name: 'Exmoor National Park' } }] }));
+  await page.goto('./new');
+  const place = page.getByLabel('Country, region or park', { exact: true });
+  await place.fill('exmoor');
+  await place.press('Enter');
+  await page.getByRole('button', { name: 'Exmoor National Park' }).click();
+  await expect(page.getByRole('radio', { name: 'A place' })).toBeChecked();
+  await expect(page.getByText('Exmoor National Park')).toBeVisible();
+  const asked = page.waitForRequest((r) => /\/v2\/observations\?/.test(r.url()) && new URL(r.url()).searchParams.get('place_id') === '77');
+  await page.getByTestId('download').click();
+  expect(new URL((await asked).url()).searchParams.has('taxon_id')).toBe(false);
+  await expect(page).toHaveURL(/\/pack\//);
 });
 
 test('the group form opens after another version saved a choice this one does not have', async ({ page }) => {

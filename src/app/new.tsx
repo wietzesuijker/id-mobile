@@ -141,6 +141,9 @@ function Form({ setup, change, learn }: {
         <Page>
           <T as="title">{learn ? text.begin.learnTitle : text.begin.title}</T>
           <Finder label={text.begin.searchGroup} chosen={null} finder={taxa} onChoose={(taxon) => { if (taxon) set({ what: { taxon } }); }} />
+          {learn ? null : (
+            <Finder label={text.begin.searchPlace} chosen={null} finder={places} onChoose={(place) => { if (place) set({ what: { group: 'any' }, where: { kind: 'place', place } }); }} />
+          )}
           <View style={[styles.wrap, { gap: space.m }]}>
             {GROUP_KEYS.filter((g) => !learn || g !== 'unnamed').map((g) => <GroupTile key={g} group={g} width={tile} onPress={() => set({ what: { group: g } })} />)}
           </View>
