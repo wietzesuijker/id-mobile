@@ -354,17 +354,17 @@ test('a feed whose records are all decided asks only so often in one go', async 
 
 describe('a record whose lookup always fails', () => {
   /** Record `id` lies at latitude `id`. The feed looks at the highest first. */
-  async function fillWith(failing: number[], error: ApiError) {
-    const store = await memoryStore();
+  async function fillWith(failing: number[], error: ApiError, fills = 1) {
+    const [store, tried] = [await memoryStore(), [] as number[]];
     const server = fakeServer([1, 2, 3, 4, 5].map((id) => observation(id, { location: { lat: id, lng: 0 } })));
-    const tried: number[] = [];
     const api = { ...server.api, nearby: async (...a: Parameters<Api['nearby']>) => {
       tried.push(a[0].lat);
       if (failing.includes(a[0].lat)) throw error;
       return server.api.nearby(...a);
     } } as Api;
     await store.addPack(pack);
-    const ended = await fillPack(store, api, fakeFiles().files, 'q', wifi).catch((e: unknown) => e);
+    let ended: unknown;
+    while (fills-- > 0) ended = await fillPack(store, api, fakeFiles().files, 'q', wifi).catch((e: unknown) => e);
     return { ended, tried, pack: (await store.packs())[0]! };
   }
 
@@ -380,6 +380,11 @@ describe('a record whose lookup always fails', () => {
   test('stops the fill when the one after it fails too', async () => {
     const error = new ApiError('busy', '', 503);
     expect(await fillWith([4, 3], error)).toMatchObject({ ended: error, tried: [5, 4, 3], pack: { nearbyMissing: 4 } });
+  });
+
+  test.each([[[5, 4], [5, 4, 5, 4, 3, 2, 1, 5]], [[2, 1], [5, 4, 3, 2, 1, 2, 1, 2]]])('goes last after two fills, so that %j stop no third', async (failing, tried) => {
+    const third = await fillWith(failing, new ApiError('busy', '', 503), 3);
+    expect(third).toMatchObject({ ended: 0, tried, pack: { nearbyMissing: 2, namesReady: true } });
   });
 
   test.each([['too many requests', new ApiError('busy', '', 429)], ['no network', new ApiError('offline', '')]])(

@@ -123,6 +123,11 @@ async function lookUp(store: Store, api: Api, pack: Pack, o: Observation) {
   }
 }
 
+/** How often the lookup of a record failed since the app started. */
+const failures = new WeakMap<Store, Map<string, number>>();
+/** One failure can be a short fault, and the first records are the ones someone is waiting for. */
+const OFTEN = 2;
+
 /** Fetches what the records of a feed still lack. */
 async function complete(store: Store, api: Api, files: PhotoFiles, packId: string, ahead: FillOptions['ahead']): Promise<number> {
   const [pack] = await store.packs(packId);
@@ -155,15 +160,25 @@ async function complete(store: Store, api: Api, files: PhotoFiles, packId: strin
     const todo = await store.withoutNearby(packId);
     // The family of a record is among its ancestors, and only a known taxon tells which one it is.
     await learn(store, api, todo.flatMap((o) => o.taxon?.ancestors ?? []));
+    const failedLookups = failures.get(store) ?? new Map<string, number>();
+    failures.set(store, failedLookups);
+    const often = (o: Observation) => { const n = failedLookups.get(o.uuid) ?? 0; return n < OFTEN ? 0 : n; };
+    // Those that failed often go last, the most failed at the very end, so that they do not keep the others waiting.
+    todo.sort((a, b) => often(a) - often(b));
     // Each record gets its species photos before the next is looked up, so the first is complete early.
     let skipped = false;
     for (const o of todo) {
       try {
         await lookUp(store, api, pack, o);
+        failedLookups.delete(o.uuid);
         skipped = false;
       } catch (e) {
+        if (!(e instanceof ApiError && (e.status === 408 || e.status >= 500))) throw e;
+        const expected = often(o) > 0;
+        failedLookups.set(o.uuid, (failedLookups.get(o.uuid) ?? 0) + 1);
         // One record can be too much for iNaturalist every time. Two in a row means that it is down.
-        if (skipped || !(e instanceof ApiError && (e.status === 408 || e.status >= 500))) throw e;
+        if (skipped) throw e;
+        if (expected) break;
         skipped = true;
       }
       await photos('medium');
