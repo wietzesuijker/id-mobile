@@ -1,6 +1,7 @@
 import type { Db, Statement } from './db';
-import { packQueries, saveObservation, type KeptSize } from './packs';
+import { namesOn, packQueries, saveObservation, type KeptSize } from './packs';
 import { compare, type Agreement } from '../core/compare';
+import type { Language } from '../core/language';
 import { snapshot, withName } from '../core/reconcile';
 import { searchable, searchPattern, searchWords } from '../core/search';
 import type { Since } from '../core/since';
@@ -95,9 +96,10 @@ const CUT_OFF = `
 
 export type Store = ReturnType<typeof createStore>;
 
+const languageOf = (taxon: string) => `coalesce(${taxon} ->> '$.language', 'en')`;
 /** A taxon in saved JSON with the common name that the taxon table has for it. */
 const renamed = (taxon: string) =>
-  `coalesce((SELECT json_set(${taxon}, '$.common', t.json ->> '$.common') FROM taxon t WHERE t.id = ${taxon} ->> '$.id'), ${taxon})`;
+  `coalesce((SELECT json_set(${taxon}, '$.common', t.json ->> '$.common', '$.language', ${languageOf('t.json')}) FROM taxon t WHERE t.id = ${taxon} ->> '$.id'), ${taxon})`;
 
 export function createStore(db: Db, now: () => number = Date.now) {
   const listeners = new Set<() => void>();
@@ -158,8 +160,12 @@ export function createStore(db: Db, now: () => number = Date.now) {
           SELECT ?, value ->> 'id', value ->> 'count' FROM json_each(?)`,
           [packId, JSON.stringify(entries.map((e) => ({ id: e.taxon.id, count: e.count })))]],
       ),
-    async knownTaxa(): Promise<number[]> {
-      return (await db.all<{ id: number }>('SELECT id FROM taxon')).map((r) => r.id);
+    /** The taxa whose saved name is in another language. */
+    async taxaNotIn(language: Language): Promise<number[]> {
+      const saved = languageOf('json');
+      // Two comparisons, because an index does not help `<>`.
+      const rows = await db.all<{ id: number }>(`SELECT id FROM taxon WHERE ${saved} < ? OR ${saved} > ?`, [language, language]);
+      return rows.map((r) => r.id);
     },
     /** Gives the saved records and the species near them the common names that their taxa have now. */
     renameRecords: () => write(
@@ -217,9 +223,9 @@ export function createStore(db: Db, now: () => number = Date.now) {
 
     async recentTaxa(limit = 12): Promise<Taxon[]> {
       const rows = await db.all<{ json: string }>(
-        `SELECT json_extract(json, '$.taxon') AS json FROM decision
-         WHERE json ->> 'kind' = 'identify' GROUP BY json_extract(json, '$.taxon.id')
-         ORDER BY max(decided_at) DESC LIMIT ?`, [limit]);
+        `SELECT ${renamed("d.json -> '$.taxon'")} AS json FROM decision d
+         WHERE d.json ->> 'kind' = 'identify' GROUP BY d.json ->> '$.taxon.id'
+         ORDER BY max(d.decided_at) DESC LIMIT ?`, [limit]);
       return rows.map((r) => JSON.parse(r.json));
     },
     async observation(uuid: string): Promise<Observation | null> {
@@ -307,7 +313,7 @@ export function createStore(db: Db, now: () => number = Date.now) {
       return write(
         [`UPDATE decision SET state = 'sent', sent_at = ?, seen = json_patch(seen, ?) WHERE observation_uuid = ?`,
           [now(), JSON.stringify({ sent: created ? { uuid: created, at: now() } : undefined }), uuid]],
-        ...(named ? [[
+        ...(named ? [saveTaxa(namesOn(named)), [
           `UPDATE observation SET json = json_set(json, '$.identifications', json(?), '$.taxon', json(?)) WHERE uuid = ?`,
           [JSON.stringify(named.identifications), JSON.stringify(named.taxon), uuid],
         ] satisfies Statement] : []),
@@ -357,7 +363,7 @@ export function createStore(db: Db, now: () => number = Date.now) {
     ) =>
       write(
         [`UPDATE decision SET state = 'held', reason = ?, detail = ? WHERE observation_uuid = ?`, [reason, detail, uuid]],
-        ...(live ? [saveObservation(live, now())] : []),
+        ...(live ? [saveTaxa(namesOn(live)), saveObservation(live, now())] : []),
         ...(settled ? [settle(uuid)] : []),
       ),
 

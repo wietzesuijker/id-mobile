@@ -18,27 +18,44 @@ export async function namesIn(store: Store): Promise<Language> {
 
 export const starterFor = async (store: Store) => starterIn(await namesIn(store));
 
-/** Keeps the saved names in the language that is asked for, also after the phone or the setting changed. */
+/** Keeps the saved names in the language that is asked for, whatever a request that was under way still saves. */
 export function useOneLanguage(store: Store, api: Api, online: boolean) {
   useEffect(() => {
     if (!online) return;
+    let stopped = false;
     let running = false;
-    let notBefore = 0;
+    let again = false;
+    let failed: Language | null = null;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     const check = async () => {
-      if (running || Date.now() < notBefore) return;
+      again = true;
+      if (running) return;
       running = true;
-      try {
-        let done: Language | null = null;
-        for (let language = await namesIn(store); language !== done; language = await namesIn(store)) {
+      while (again && !stopped) {
+        again = false;
+        let language: Language | null = null;
+        try {
+          language = await namesIn(store);
+          if (language === failed) continue;
           await translate(store, api, language);
-          done = language;
+          failed = null;
+        } catch {
+          failed = language;
+          clearTimeout(retry);
+          if (!stopped) retry = setTimeout(() => {
+            failed = null;
+            void check();
+          }, RETRY_MS);
         }
-      } catch {
-        notBefore = Date.now() + RETRY_MS;
       }
       running = false;
     };
     void check();
-    return store.subscribe(() => void check());
+    const unsubscribe = store.subscribe(() => void check());
+    return () => {
+      stopped = true;
+      clearTimeout(retry);
+      unsubscribe();
+    };
   }, [store, api, online]);
 }

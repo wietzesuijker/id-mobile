@@ -65,6 +65,13 @@ type Options = {
 
 export type Api = ReturnType<typeof createApi>;
 
+/** Notes on every taxon in an answer, before it is read, which language its name was asked for in. */
+function markLanguage(value: unknown, language: Language) {
+  if (typeof value !== 'object' || value === null) return;
+  if ('rank_level' in value) Object.assign(value, { language });
+  for (const inner of Object.values(value)) markLanguage(inner, language);
+}
+
 export function createApi({ fetch: doFetch = fetch, token, locale = async () => 'en', gapMs = MIN_GAP_MS }: Options = {}) {
   let slot = Promise.resolve();
   const takeSlot = () => {
@@ -91,10 +98,13 @@ export function createApi({ fetch: doFetch = fetch, token, locale = async () => 
   }
 
   async function get<T extends z.ZodType>(
-    schema: T, path: string, params: Record<string, string>, timeout?: number,
+    schema: T, path: string, params: Record<string, string>, timeout?: number, only?: Language,
   ): Promise<z.output<T>> {
-    const query = new URLSearchParams({ ...params, locale: await locale() }).toString();
-    const parsed = schema.safeParse(await call('GET', `${path}?${query}`, undefined, undefined, timeout));
+    const language = only ?? (await locale());
+    const query = new URLSearchParams({ ...params, locale: language }).toString();
+    const answer = await call('GET', `${path}?${query}`, undefined, undefined, timeout);
+    if (language !== 'en') markLanguage(answer, language);
+    const parsed = schema.safeParse(answer);
     if (!parsed.success) throw new ApiError('unreadable', parsed.error.message);
     return parsed.data;
   }
@@ -133,10 +143,11 @@ export function createApi({ fetch: doFetch = fetch, token, locale = async () => 
     async waiting(filter: PackFilter): Promise<number> {
       return (await get(countPage, '/observations', { ...waitingParams(filter), per_page: '0' })).total_results;
     },
-    async taxa(ids: number[]) {
+    /** In `language`, or else in the one that is asked for at that moment. */
+    async taxa(ids: number[], language?: Language) {
       const page = await get(taxaPage, '/taxa', {
         id: ids.join(','), per_page: String(ids.length), fields: FIELDS.taxon,
-      });
+      }, undefined, language);
       return page.results;
     },
     async searchTaxa(q: string) {

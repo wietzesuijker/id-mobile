@@ -26,7 +26,7 @@ type Starter = {
 export function starterIn(language: Language): Starter {
   const translated: Record<string, string> | null = language === 'en' ? null : names[language];
   const common = (t: Taxon) => (translated ? translated[t.id] ?? (chosen.has(t.id) ? t.common : null) : t.common);
-  const taxa = new Map(data.taxa.map((t): [number, Taxon] => [t.id, { ...t, common: common(t) }]));
+  const taxa = new Map(data.taxa.map((t): [number, Taxon] => [t.id, { ...t, common: common(t), ...(translated && { language }) }]));
   const ask = (set: Set, observation: Observation): Question => {
     const choices = set.choices.map(({ id, photo }): ChecklistEntry => ({ taxon: taxa.get(id)!, count: 0, photo }));
     return { observation, species: taxa.get(set.species)!, choices };

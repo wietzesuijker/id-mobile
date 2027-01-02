@@ -162,6 +162,8 @@ export const MIGRATIONS = [
   'ALTER TABLE decision ADD COLUMN release_to TEXT',
   // When the records that wait for an answer were last read again. Null until then.
   'ALTER TABLE pack ADD COLUMN read_at INTEGER',
+  // Species names in another language are looked for after every change.
+  "CREATE INDEX taxon_language ON taxon (coalesce(json ->> '$.language', 'en'))",
 ];
 
 /** One connection, one operation at a time, so no read ever lands inside another caller's transaction. */

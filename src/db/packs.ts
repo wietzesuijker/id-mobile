@@ -65,7 +65,7 @@ type Tools = {
   now(): number;
 };
 
-const namesOn = (o: Observation) => [...(o.taxon ? [o.taxon] : []), ...o.identifications.map((i) => i.taxon)];
+export const namesOn = (o: Observation) => [...(o.taxon ? [o.taxon] : []), ...o.identifications.map((i) => i.taxon)];
 
 /** Packs, what they hold and what practice has taught. The part of the store that knows no decision from inside. */
 export function packQueries(db: Db, { write, saveTaxa, now }: Tools) {
