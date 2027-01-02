@@ -45,6 +45,8 @@ The app stores what you saw along with what you decided. Before a name goes out,
 
 The rules are one pure function in [`src/core/reconcile.ts`](src/core/reconcile.ts).
 
+One check looks at the map instead. If iNaturalist has no confirmed record of your species within 200 km of the photo, the name comes back to you once, and goes when you keep it.
+
 ## Development
 
 You need Node 24. Android builds also need JDK 17 and the Android SDK, and iOS builds need Xcode.

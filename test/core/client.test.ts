@@ -238,3 +238,10 @@ test('every name in an answer says which language it was asked for in, and Engli
   expect(dutch).toEqual(['nl', 'nl']);
   expect(await read('en')).toEqual([undefined, undefined]);
 });
+
+test('confirmed records are counted around the position, for that taxon alone', async () => {
+  const { api, fetch } = answering(200, { total_results: 3, results: [] });
+  expect(await api.confirmedNear({ lat: 45.5, lng: -73.6 }, 4, 200)).toBe(3);
+  const asked = new URL(String((fetch.mock.calls as unknown[][])[0]![0])).searchParams;
+  expect(Object.fromEntries(asked)).toMatchObject({ taxon_id: '4', lat: '45.5', lng: '-73.6', radius: '200', quality_grade: 'research' });
+});
