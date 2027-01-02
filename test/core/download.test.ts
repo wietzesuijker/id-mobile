@@ -1,6 +1,7 @@
 import { ApiError, type Api } from '../../src/api/client';
 import type { Held } from '../../src/core/filter';
 import type { ChecklistEntry, Observation, Taxon } from '../../src/core/types';
+import { OtherTab } from '../../src/db/db';
 import type { WantedPhoto } from '../../src/db/store';
 import { fillPack, removePack, topUp, wantsFill, type PhotoFiles } from '../../src/sync/download';
 import {
@@ -456,4 +457,13 @@ test('a trip with fewer records than it was asked for takes them all', async () 
   const [filled] = await store.packs();
   expect(filled).toMatchObject({ total: 63, exhausted: true });
   expect(wantsFill(filled!)).toBe(false);
+});
+
+test('a tab that lost the data to a newer one stops fetching photos', async () => {
+  const store = await memoryStore();
+  await store.addPack(pack);
+  const { files, saved } = fakeFiles();
+  const lost = { ...store, savePhoto: async () => { throw new OtherTab(); } };
+  await expect(fillPack(lost, fakeServer(Array.from({ length: 20 }, (_, i) => located(i + 1))).api, files, pack.id, wifi)).rejects.toThrow(OtherTab);
+  expect(saved.length).toBeLessThanOrEqual(8);
 });

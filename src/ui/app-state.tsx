@@ -132,7 +132,15 @@ const unseenResults = (store: Store) => store.unseenResults();
 export function AppProvider({ store, initialLogin, children }: {
   store: Store; initialLogin: string | null; children: ReactNode;
 }) {
-  const api = useMemo(() => createApi({ token: apiToken, locale: () => namesIn(store) }), [store]);
+  const api = useMemo(() => createApi({
+    token: async (as) => {
+      const jwt = await apiToken(as);
+      // A tab that lost the data to a newer one cannot read, and must not send either.
+      await store.setting('sending');
+      return jwt;
+    },
+    locale: () => namesIn(store),
+  }), [store]);
   const network = useNetworkState();
   // Android calls the internet unreachable when its own check is blocked, which says nothing about iNaturalist.
   const online = network.isConnected !== false;

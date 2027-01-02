@@ -173,6 +173,11 @@ export class NewerData extends Error {
   override message = 'This data was written by a newer version of the app. Update the app to open it.';
 }
 
+/** Only one browser tab can have the data open. */
+export class OtherTab extends Error {
+  override message = 'Namely Wild is open in another tab.';
+}
+
 /** One connection, one operation at a time, so no read ever lands inside another caller's transaction. */
 export async function openDb(connection: Connection): Promise<Db> {
   let tail: Promise<unknown> = Promise.resolve();

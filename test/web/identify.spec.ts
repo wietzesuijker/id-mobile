@@ -451,16 +451,6 @@ test('a comment left unfinished is not sent with a later answer', async ({ page,
   expect(inat.identified).toEqual([{ observation_id: inat.observations[0]!.uuid, taxon_id: ground.id, disagreement: false }]);
 });
 
-test('a second tab is refused instead of overwriting the first', async ({ page, context }) => {
-  await downloadPack(page);
-  const second = await context.newPage();
-  await second.goto('./');
-  await expect(second.getByText('Namely Wild is open in another tab.')).toBeVisible();
-  await page.close();
-  await second.reload();
-  await expect(second.getByTestId('pack-Anything')).toBeVisible();
-});
-
 test('holding a key down decides one observation', async ({ page }) => {
   await downloadPack(page);
   await openPack(page);

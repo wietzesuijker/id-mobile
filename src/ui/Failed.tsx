@@ -19,8 +19,9 @@ export function report(error?: Error) {
   void openBrowserAsync(`${REPO}/issues/new?body=${encodeURIComponent(body)}`);
 }
 
-export function Failed({ title, error, children, retry, action }: {
-  title: string; error: Error; children: string; retry: () => void; action?: ReactNode;
+/** `error` is what to report. Without one nothing went wrong. */
+export function Failed({ title, error, children, retry, again = text.tryAgain, action }: {
+  title: string; error?: Error; children: string; retry: () => void; again?: string; action?: ReactNode;
 }) {
   const theme = useTheme();
   return (
@@ -30,9 +31,9 @@ export function Failed({ title, error, children, retry, action }: {
         title={title}
         action={
           <>
-            <Button label={text.tryAgain} testID="reload" onPress={retry} />
+            <Button label={again} testID="reload" onPress={retry} />
             {action}
-            <Button kind="tonal" label={text.start.reportProblem} onPress={() => report(error)} />
+            {error && <Button kind="tonal" label={text.start.reportProblem} onPress={() => report(error)} />}
           </>
         }
       >

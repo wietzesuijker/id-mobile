@@ -1,6 +1,6 @@
 import initSqlJs from 'sql.js/dist/sql-wasm-inline.js';
 import { text } from '../text';
-import { openDb } from './db';
+import { openDb, OtherTab } from './db';
 
 const finished = (tx: IDBTransaction) =>
   new Promise<void>((resolve, reject) => {
@@ -14,24 +14,49 @@ const request = <T>(r: IDBRequest<T>) =>
     r.onerror = () => reject(r.error);
   });
 
-/** Long enough for a reloading page to let go of the lock. */
+/** Long enough for a reloading page, or for another tab that finishes a save, to let go of the lock. */
 const TAB_WAIT_MS = 2_000;
 
+/** A tab that is still opening does not hear the first request. */
+const ASK_AGAIN_MS = 200;
+
+/** Sign-in comes back to a small window of this app, and the tab that asked for it must stay open. */
+const askedToOpen = () => !location.pathname.endsWith('/oauth');
+
 // expo-sqlite needs cross-origin isolation headers that static hosts such as GitHub Pages cannot send.
-// shortcut: the whole file is rewritten after each write, fine for a few MB, and only one tab may have it open.
+// shortcut: the whole file is rewritten after each write, fine for a few MB, and only one tab may have it open,
+// so the newest tab gets it and the one before stops reading and saving first.
 // Move to OPFS if the web app becomes more than a way to try it.
-export async function openAppDb() {
+export async function openAppDb(onMoved: () => void) {
   if (!navigator.locks || !('timeout' in AbortSignal))
     throw new Error(text.start.oldBrowser);
+  const tabs = new BroadcastChannel('namely-wild');
+  const ask = () => { if (askedToOpen()) tabs.postMessage('open'); };
+  ask();
+  const asking = setInterval(ask, ASK_AGAIN_MS);
+  let letGo = () => {};
   await new Promise<void>((resolve, reject) => {
     navigator.locks.request('namely-wild', { signal: AbortSignal.timeout(TAB_WAIT_MS) }, () => {
       resolve();
-      return new Promise(() => {}); // held until the tab closes
+      return new Promise<void>((done) => { letGo = done; }); // held until the tab closes or another one opens
     }).catch((e: unknown) => reject(
       e instanceof DOMException && ['TimeoutError', 'AbortError'].includes(e.name)
-        ? new Error(text.start.otherTab) : e,
+        ? new OtherTab() : e,
     ));
-  });
+  }).finally(() => clearInterval(asking));
+  let moved = false;
+  let saving: Promise<unknown> = Promise.resolve();
+  const stillHere = () => {
+    if (moved) throw new OtherTab();
+  };
+  tabs.onmessage = async () => {
+    // A tab that the browser had paused hears this late, when the other one gave up.
+    const { pending } = await navigator.locks.query();
+    if (moved || !pending?.some((lock) => lock.name === 'namely-wild')) return;
+    moved = true;
+    onMoved();
+    void saving.catch(() => {}).then(letGo);
+  };
   const opening = indexedDB.open('namely-wild', 1);
   opening.onupgradeneeded = () => opening.result.createObjectStore('files');
   const idb = await request(opening);
@@ -41,6 +66,7 @@ export async function openAppDb() {
   let sqlite = new SQL.Database(saved);
   const db = await openDb({
     async all(sql, params) {
+      stillHere();
       const statement = sqlite.prepare(sql);
       try {
         statement.bind(params);
@@ -54,10 +80,11 @@ export async function openAppDb() {
     exec: async (sql) => void sqlite.exec(sql),
     async committed() {
       try {
+        stillHere();
         const bytes = sqlite.export();
         const tx = idb.transaction('files', 'readwrite');
         tx.objectStore('files').put(bytes, 'db');
-        await finished(tx);
+        await (saving = finished(tx));
         saved = bytes;
       } catch (e) {
         // What was not saved must not be sent either, so go back to what is on disk.
