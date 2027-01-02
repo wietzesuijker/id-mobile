@@ -40,13 +40,13 @@ export default function Home() {
   const news = [
     differ > 0 && `Someone disagrees on ${plural(differ, 'record')}. Look again`,
     home.held > 0 && `${plural(home.held, 'name needs', 'names need')} another look`,
-    asking > 0 && `${plural(asking, 'name')} ready to send`,
+    asking > 0 && `${plural(asking, 'name')} ${CLIENT_ID ? 'ready to send' : 'on this phone'}`,
     // With a connection they are gone in a moment, and a line would take everything under it along. The button says it.
     going > 0 && !online && goesAlone(going, online),
     settled > 0 && `${plural(settled, 'record')} became research grade after your name`,
   ].filter((line) => line !== false);
   const next = home.held > 0 ? 'Look again'
-    : asking > 0 ? 'Check and send'
+    : asking > 0 && CLIENT_ID ? 'Check and send'
       : going + home.sending > 0 && online ? `${plural(going + home.sending, 'name')} on the way`
         : home.sent > 0 ? 'See what happened' : 'See your names';
   const met = home.species.filter((s) => home.matched.has(s.taxon.id)).length;

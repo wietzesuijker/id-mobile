@@ -78,7 +78,7 @@ export default function YourNames() {
         <T>{d.decision.kind === 'pass' ? 'You gave it no name.' : `You said ${describe(d.decision)}.`} It is not sent yet.</T>
       </Entry>
     )),
-    ...(asking.length ? [<Title key="ready">Ready to send</Title>] : []),
+    ...(asking.length ? [<Title key="ready">{CLIENT_ID ? 'Ready to send' : 'On this phone'}</Title>] : []),
     ...wall('ready', asking.map(unsent)),
     ...(going.length ? [<Title key="going">On the way</Title>] : []),
     ...wall('going', going.map(unsent)),

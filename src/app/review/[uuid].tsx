@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { StyleSheet, useColorScheme, View } from 'react-native';
+import { CLIENT_ID } from '../../api/session';
 import { needsDisagreementAnswer } from '../../core/reconcile';
 import type { Store } from '../../db/store';
 import { useApp, useLive, useWaits } from '../../ui/app-state';
@@ -56,7 +57,7 @@ export default function Review() {
   const title = reason ? HELD[reason].title
     : heardFrom && sent ? heard(sent.taxon, heardFrom)
     : lost ? lost.title
-    : state === 'pending' ? (waits(record!) ? 'Ready to send' : 'Goes to iNaturalist by itself') : state === 'sending' ? 'On its way to iNaturalist' : 'Sent to iNaturalist';
+    : state === 'pending' ? (waits(record!) ? (CLIENT_ID ? 'Ready to send' : 'On this phone') : 'Goes to iNaturalist by itself') : state === 'sending' ? 'On its way to iNaturalist' : 'Sent to iNaturalist';
   const theme = themeOf(ground, night);
 
   return (

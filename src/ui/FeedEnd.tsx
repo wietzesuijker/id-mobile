@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiError } from '../api/client';
+import { CLIENT_ID } from '../api/session';
 import { moved } from '../core/moved';
 import type { Pack } from '../db/packs';
 import type { DecisionRecord, SoFar, Store } from '../db/store';
@@ -86,7 +87,7 @@ export function FeedEnd({ pack, waiting, so, onContinue, onAgain }: {
         <SoFarLink so={so} />
         {named > 0 ? (
           <T>
-            {press ? 'Names go to iNaturalist when you send them. '
+            {press ? (CLIENT_ID ? 'Names go to iNaturalist when you send them. ' : 'Your names stay on this phone until a version of the app can send them. ')
               : unsent.length === 0 ? ''
                 : !online ? 'Your names go to iNaturalist when you are back online. '
                   : last?.feed === pack.id && unsent.every((a) => a.observation.uuid === last.uuid) ? 'Your last answer goes to iNaturalist when you leave this page. '
@@ -97,7 +98,7 @@ export function FeedEnd({ pack, waiting, so, onContinue, onAgain }: {
         ) : null}
       </View>
       <View style={styles.actions}>
-        {press ? <Button label="Check and send" testID="to-outbox" onPress={() => router.replace('/outbox')} /> : null}
+        {press ? <Button label={CLIENT_ID ? 'Check and send' : 'See your names'} testID="to-outbox" onPress={() => router.replace('/outbox')} /> : null}
         {goOn}
         {tried && waiting === 0 && !pack.exhausted && !filling.has(pack.id) ? (
           <T accessibilityLiveRegion="polite">iNaturalist sent no more just now. The app tries again by itself.</T>
