@@ -47,23 +47,24 @@ test('opens and shows photos with no connection after a reload', { tag: '@offlin
   await shown(choices.locator('img'));
 });
 
-test('one visit on a slow line keeps every font for later', { tag: '@offline' }, async ({ page, context }) => {
-  const fonts = new Set<string>();
-  const later = (ms: number) => new Promise((done) => setTimeout(done, ms));
-  // The fonts set out before the service worker is there, and arrive after it.
-  await context.route(/sw\.js$/, async (route) => { await later(700); await route.continue(); });
-  await context.route(/\.ttf/, async (route) => {
-    const first = !fonts.has(route.request().url());
-    fonts.add(route.request().url());
-    if (first) await later(2_500);
-    await route.continue();
+// Fonts set out first and photos once those are in. Either can set out before the service worker is there and arrive after it.
+for (const [kind, worker] of [['font', 700], ['photo', 3_500]] as const)
+  test(`one visit on a slow line keeps every ${kind} for later`, { tag: '@offline' }, async ({ page, context }) => {
+    const files = new Set<string>();
+    const later = (ms: number) => new Promise((done) => setTimeout(done, ms));
+    await context.route(/sw\.js$/, async (route) => { await later(worker); await route.continue(); });
+    await context.route(/namely-wild\/.*\.(ttf|webp)/, async (route) => {
+      const first = !files.has(route.request().url());
+      files.add(route.request().url());
+      if (first) await later(2_500);
+      await route.continue();
+    });
+    await page.goto('./');
+    const kept = () => page.evaluate(async () => (await (await caches.open('shell')).keys()).map((r) => r.url));
+    await expect.poll(async () => (await kept()).some((url) => url.includes('/_expo/static/')), { timeout: 15_000 }).toBe(true);
+    for (const type of ['.ttf', '.webp']) await expect.poll(() => [...files].some((url) => url.includes(type))).toBe(true);
+    await expect.poll(async () => { const urls = await kept(); return [...files].filter((url) => !urls.includes(url)); }, { timeout: 15_000 }).toEqual([]);
   });
-  await page.goto('./');
-  const kept = () => page.evaluate(async () => (await (await caches.open('shell')).keys()).map((r) => r.url));
-  await expect.poll(async () => (await kept()).some((url) => url.includes('/_expo/static/')), { timeout: 15_000 }).toBe(true);
-  expect(fonts.size).toBeGreaterThan(0);
-  await expect.poll(async () => { const urls = await kept(); return [...fonts].filter((url) => !urls.includes(url)); }).toEqual([]);
-});
 
 test('an error answer is not kept as a photo', async ({ page, context }) => {
   let down = true;

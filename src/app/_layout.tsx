@@ -25,6 +25,7 @@ import { IconButton } from '../ui/primitives';
 import { font, useTheme } from '../ui/theme';
 
 maybeCompleteAuthSession();
+start();
 void SplashScreen.preventAutoHideAsync();
 
 /** Opening any address directly still gives a way back to Home. */
@@ -79,8 +80,6 @@ export default function Layout() {
   useEffect(() => {
     if (!ready) return;
     void SplashScreen.hideAsync();
-    // What the page has loaded by now is kept for offline use, fonts included.
-    start();
   }, [ready]);
   if (!ready) return null;
 
@@ -106,7 +105,7 @@ export default function Layout() {
             // Safari keeps the browser version's own arrow in its first colour when the page changes.
             ...(Platform.OS === 'web' && {
               headerLeft: ({ canGoBack, ...button }) => canGoBack && (
-                <HeaderBackButton {...button} onPress={router.back} backImage={({ tintColor }) => <ArrowLeft color={tintColor} size={24} />} />
+                <HeaderBackButton {...button} onPress={router.back} backImage={({ tintColor }) => <ArrowLeft color={tintColor} size={24} style={styles.back} />} />
               ),
             }),
           }}
@@ -129,4 +128,5 @@ export default function Layout() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  back: { margin: 3 },
 });
