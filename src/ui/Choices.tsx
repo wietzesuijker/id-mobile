@@ -36,7 +36,7 @@ export function Choices({ choices, picture, onPick }: {
               style={many ? styles.thumb : styles.large}
             />
           ) : null}
-          <View style={styles.name}><T as="strong">{plainName(taxon)}</T></View>
+          <View style={styles.name}><T as="strong" android_hyphenationFrequency="full">{plainName(taxon)}</T></View>
         </Pressable>
       ))}
     </View>
