@@ -40,16 +40,23 @@ const join = (under: Map<string, Promise<number>>, packId: string, job: () => Pr
 const toppingUp = new Map<string, Promise<number>>();
 const filling = new Map<string, Promise<number>>();
 
-/** Gives a feed that runs low its next records. Returns how many it got. */
+/** Gives a feed that runs low its next records. Returns how many more it can show. */
 export const topUp = (store: Store, api: Api, packId: string, signedIn: boolean) => join(toppingUp, packId, async () => {
   const [pack] = await store.packs(packId);
   if (!pack || !runsLow(pack)) return 0;
-  const { found, ended } = await api.pack(pack.filter, Math.min(BATCH, tripLacks(pack) || BATCH), signedIn, pack.kind, await store.held(packId));
-  const added = await store.addRecords(packId, found);
-  // A random draw that brings nothing new has little left to bring.
   const random = pack.kind === 'practice' || pack.filter.order === 'random';
-  if (ended || (random && added === 0)) await store.exhaust(packId);
-  return added;
+  // All records of a batch can be by people hidden here. Then the next batch is asked for.
+  for (let batch = 0; batch < BATCHES; batch++) {
+    const { found, ended } = await api.pack(pack.filter, Math.min(BATCH, tripLacks(pack) || BATCH), signedIn, pack.kind, await store.held(packId));
+    const added = await store.addRecords(packId, found);
+    // A random draw that brings nothing new has little left to bring.
+    const last = ended || (random && added === 0);
+    if (last) await store.exhaust(packId);
+    const [now] = await store.packs(packId);
+    const more = now ? now.total - pack.total : 0;
+    if (more > 0 || last || added === 0 || !now) return more;
+  }
+  return 0;
 });
 
 // Two feeds can want the same photo and would write the same file. A size has its own files.

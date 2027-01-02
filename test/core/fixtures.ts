@@ -34,6 +34,7 @@ export const FIRST_VERSION = `
   ALTER TABLE pack DROP COLUMN kind;
   ALTER TABLE pack DROP COLUMN exhausted;
   DROP INDEX taxon_language;
+  DROP INDEX observation_observer;
   ALTER TABLE pack DROP COLUMN read_at;
   DROP TABLE cut_off;
   ALTER TABLE decision DROP COLUMN sender;

@@ -8,6 +8,7 @@ import { Choices } from '../ui/Choices';
 import { Search, X } from '../ui/icons';
 import { Button, IconButton, T, Empty } from '../ui/primitives';
 import { useGround, usePictures, useRound } from '../ui/questions';
+import { ToReport } from '../ui/ObservationView';
 import { Record } from '../ui/Record';
 import { Reveal } from '../ui/Reveal';
 import { RoundEnd } from '../ui/RoundEnd';
@@ -38,7 +39,12 @@ export default function RoundScreen() {
 
   const home = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const words = question ? (
-    answer ? <Reveal asked={answer} picture={picture} /> : (
+    answer ? (
+      <>
+        <Reveal asked={answer} picture={picture} />
+        {feed ? <ToReport uuid={question.observation.uuid} /> : null}
+      </>
+    ) : (
       <View style={styles.ask}>
         <View style={styles.words}>
           <T as="title">{askFor(question)}</T>

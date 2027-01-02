@@ -164,6 +164,8 @@ export const MIGRATIONS = [
   'ALTER TABLE pack ADD COLUMN read_at INTEGER',
   // Species names in another language are looked for after every change.
   "CREATE INDEX taxon_language ON taxon (coalesce(json ->> '$.language', 'en'))",
+  // Every reading of a feed leaves out the records of people hidden here.
+  "CREATE INDEX observation_observer ON observation (json ->> '$.observer')",
 ];
 
 /** One connection, one operation at a time, so no read ever lands inside another caller's transaction. */

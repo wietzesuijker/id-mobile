@@ -1,7 +1,9 @@
 import type { Api } from '../../src/api/client';
 import { masked, maskedSince, SOMEONE } from '../../src/core/hidden';
-import { fillPack } from '../../src/sync/download';
-import { germanica, identification, identify, memoryStore, observation, pack, vulgaris } from './helpers';
+import { openDb } from '../../src/db/db';
+import { createStore } from '../../src/db/store';
+import { fillPack, topUp } from '../../src/sync/download';
+import { connection, germanica, identification, identify, memoryStore, observation, pack, vulgaris } from './helpers';
 
 const by = (observer: string, id: number) => observation(id, { observer, location: { lat: 45, lng: -73 } });
 const comment = (login: string) => ({ id: 1, uuid: login, login, createdAt: '2027-01-01T00:00:00Z', body: `${login} wrote this` });
@@ -71,6 +73,33 @@ test('a feed goes past the records of someone hidden, and saves none of their ph
   expect(saved.sort((a, b) => a - b)).toEqual([10, 20, 30, 40, 50]);
 });
 
+test('the first records of a feed can all be by someone hidden', async () => {
+  const hiddenFirst = (count: number) => {
+    const all = Array.from({ length: count + 3 }, (_, i) => by(i < count ? 'ann' : 'bo', 1000 - i));
+    let asked = 0;
+    const api = {
+      pack: async (_: unknown, size: number, __: boolean, ___: string, held: { min: number } | null) => {
+        asked++;
+        const left = all.filter((o) => !held || o.id < held.min);
+        return { found: left.slice(0, size), ended: left.length <= size };
+      },
+    } as unknown as Api;
+    return { api, asked: () => asked };
+  };
+  const store = await memoryStore();
+  await store.addPack(pack);
+  await store.hide('ann');
+  expect(await topUp(store, hiddenFirst(45).api, 'q', false)).toBe(3);
+
+  const other = await memoryStore();
+  await other.addPack(pack);
+  await other.hide('ann');
+  const endless = hiddenFirst(300);
+  expect(await topUp(other, endless.api, 'q', false)).toBe(0);
+  expect(endless.asked()).toBe(5);
+  expect((await other.packs())[0]).toMatchObject({ total: 0, exhausted: false });
+});
+
 test('a record is shown without what someone hidden wrote, but with the name they gave', () => {
   const o = observation(1, {
     observer: 'ann', notes: 'A note', comments: [comment('ann'), comment('bo')],
@@ -95,4 +124,18 @@ test('what someone hidden said about a sent name keeps their name for it, withou
   expect(maskedSince(result, ['ann'])).toEqual(result);
   expect(maskedSince({ kind: 'waiting', mine }, ['bo'])).toEqual({ kind: 'waiting', mine });
   expect(maskedSince(null, ['bo'])).toBeNull();
+});
+
+test('leaving out the records of someone hidden does not read every record', async () => {
+  const phone = connection();
+  const asked: Parameters<typeof phone.all>[] = [];
+  const all: typeof phone.all = (...query) => {
+    asked.push(query);
+    return phone.all(...query);
+  };
+  const store = createStore(await openDb({ ...phone, all }));
+  asked.length = 0;
+  await store.packs();
+  const plans = await Promise.all(asked.map(([sql, values]) => phone.all(`EXPLAIN QUERY PLAN ${sql}`, values)));
+  expect(JSON.stringify(plans)).toMatch(/observation USING [A-Z ]*INDEX observation_observer/);
 });

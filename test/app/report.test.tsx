@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { ApiError } from '../../src/api/client';
 import ReportSheet from '../../src/app/report/[uuid]';
 import { germanica, identification, observation } from '../core/fixtures';
 
@@ -12,11 +13,12 @@ const mockRecord = observation(1, {
   identifications: [{ ...identification('first', germanica), login: 'anna', id: 8, userId: 11 }, { ...identification('gone', germanica), login: 'cy', id: 9, current: false }],
 });
 const mockApp = { online: true, login: 'me' as string | null, api: { report: jest.fn() }, store: { hide: jest.fn() } };
+let mockHidden: string[] = [];
 jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({ uuid: 'u' }) }));
 jest.mock('../../src/api/session', () => ({ CLIENT_ID: 'test' }));
 jest.mock('../../src/ui/app-state', () => ({
   useApp: () => mockApp,
-  useLive: () => ({ observation: mockRecord, hidden: [] }),
+  useLive: () => ({ observation: mockRecord, hidden: mockHidden }),
 }));
 
 const open = () => render(
@@ -29,6 +31,27 @@ test('only what others put there, and what iNaturalist can find again, can be re
   for (const name of ['Photo 1 by anna', 'Photo 2 by anna', 'The record by anna', "bo's comment 1", "bo's comment 2", "anna's name", "anna's account", "bo's account"])
     expect(screen.getByRole('radio', { name })).toBeTruthy();
   expect(screen.getAllByRole('radio')).toHaveLength(8);
+});
+
+test('someone just hidden can still be reported, without their words', async () => {
+  mockHidden = ['bo', 'anna'];
+  await open();
+  mockHidden = [];
+  for (const name of ['Photo 1 by anna', "bo's comment 1", "anna's name", "bo's account"]) expect(screen.getByRole('radio', { name })).toBeTruthy();
+  expect(screen.queryByText(/From bo/)).toBeNull();
+});
+
+test('a report that got no answer may have arrived, and a refused sign-in says what to do', async () => {
+  await open();
+  await fireEvent.press(screen.getByRole('radio', { name: 'The record by anna' }));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Spam' }));
+  mockApp.api.report.mockRejectedValueOnce(new ApiError('offline', 'timed out', 408));
+  await fireEvent.press(screen.getByRole('button', { name: 'Send the report' }));
+  expect(screen.getByText(/may have arrived/)).toBeTruthy();
+  mockApp.api.report.mockRejectedValueOnce(new ApiError('auth', 'no', 401));
+  await fireEvent.press(screen.getByRole('button', { name: 'Send the report' }));
+  expect(screen.getByText(/Sign out under Settings/)).toBeTruthy();
+  expect(screen.getByRole('radio', { name: 'The record by anna' })).toBeChecked();
 });
 
 test('the reasons fit what is reported', async () => {

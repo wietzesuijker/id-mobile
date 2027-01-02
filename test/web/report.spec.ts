@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
-import { decide, downloadPack, type INaturalist, openPack, signIn, test } from './inaturalist';
+import { decide, downloadPack, type INaturalist, openPack, save, saved, signIn, test } from './inaturalist';
 
 const RUDE = { id: 77, uuid: 'c', created_at: '2026-08-03T10:00:00Z', body: 'You are all fools', user: { login: 'bo' } };
 
@@ -87,7 +87,8 @@ test('hiding someone takes their photos and words out of sight until they are sh
 
   await page.goto('./settings');
   await page.getByRole('button', { name: 'Show bo again' }).click();
-  await expect(page.getByText('People you hid')).toHaveCount(0);
+  await expect(page.getByText('You see bo again.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Show bo again' })).toHaveCount(0);
   await page.goto('./');
   await page.getByTestId('pack-Anything').click();
   await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
@@ -107,6 +108,17 @@ test('a name given on the record of someone hidden stays, and theirs is no longe
   await expect(page.getByTestId('change')).toBeVisible();
 });
 
+test('a practice photo can be reported once it has an answer', async ({ page }) => {
+  await page.goto('./new?learn=1');
+  await page.getByTestId('group-any').click();
+  await page.getByTestId('learn').click();
+  await expect(page.getByTestId('show-me')).toBeVisible();
+  await expect(page.getByTestId('to-report')).toHaveCount(0);
+  await page.getByTestId('show-me').click();
+  await page.getByTestId('to-report').click();
+  await expect(page.getByRole('button', { name: /^Hide everything by observer/ })).toBeVisible();
+});
+
 test('a feed of only hidden people says why it is empty', async ({ page, inat }) => {
   for (const o of inat.observations) o.user.login = 'bo';
   await downloadPack(page);
@@ -114,6 +126,30 @@ test('a feed of only hidden people says why it is empty', async ({ page, inat })
   await page.getByRole('button', { name: 'Hide everything by bo' }).click();
   await page.goBack();
   await expect(page.getByText(/someone you hid/)).toBeVisible();
+});
+
+test('a feed emptied by hiding someone can get more', async ({ page, inat }) => {
+  for (const o of inat.observations) o.user.login = 'bo';
+  await downloadPack(page);
+  await openSheet(page);
+  await page.getByRole('button', { name: 'Hide everything by bo' }).click();
+  await expect(page.getByText(/^You hid bo/)).toBeVisible();
+  // Since then someone else has added a record.
+  await page.goto('./manifest.json');
+  const db = await saved(page);
+  db.exec('UPDATE pack SET exhausted = 0');
+  await save(page, db);
+  const [first] = inat.observations;
+  inat.observations.push({ ...first!, id: 90, uuid: first!.uuid.replace(/.$/, 'f'), user: { ...first!.user, login: 'cy' } });
+  // The app asks for more when it starts. This time the answer does not come.
+  await page.route('**/v2/observations?*', (route) => route.abort());
+  await page.goto('./');
+  await page.getByTestId('pack-Anything').click();
+  const more = page.getByRole('button', { name: 'More like these' });
+  await expect(more).toBeVisible();
+  await page.unroute('**/v2/observations?*');
+  await more.click();
+  await expect(page.getByText('1 of 1', { exact: true })).toBeVisible();
 });
 
 test('signing in comes with the rules for what is posted', async ({ page }) => {

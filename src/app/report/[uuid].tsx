@@ -4,7 +4,6 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiError, type Reportable } from '../../api/client';
 import { CLIENT_ID } from '../../api/session';
-import { masked, SOMEONE } from '../../core/hidden';
 import { plain } from '../../core/plain';
 import type { Observation } from '../../core/types';
 import type { Store } from '../../db/store';
@@ -28,11 +27,20 @@ const REASONS: { value: string; label: string; only?: Reportable[] }[] = [
   { value: OTHER, label: 'Something else' },
 ];
 
+const notSent: typeof couldNot = {
+  ...couldNot,
+  offline: 'iNaturalist did not answer. Your report may have arrived. If you send it again, iNaturalist does not take it twice.',
+  auth: 'iNaturalist no longer accepts your sign-in. Sign out under Settings, then sign in again.',
+  rejected: 'iNaturalist did not accept this report. You may have reported this before, or the reason does not fit it.',
+};
+
 const given = (o: Observation) => o.identifications.filter((i) => i.current);
 
 /** What others put on the record. Records saved by an earlier version lack the numbers that iNaturalist finds words by. */
-function itemsOn(o: Observation, me: string): Item[] {
-  const by = o.observer === SOMEONE ? '' : ` by ${o.observer}`;
+function itemsOn(o: Observation, me: string, hidden: string[]): Item[] {
+  const by = ` by ${o.observer}`;
+  /** Someone hidden can still be reported, but their words stay out of sight. */
+  const words = (login: string, body: string | null) => (body && !hidden.includes(login) ? plain(body) : undefined);
   const nth = (i: number, all: unknown[]) => (all.length > 1 ? ` ${i + 1}` : '');
   const item = (type: Reportable, id: number, label: string, text?: string): Item => ({ value: `${type} ${id}`, type, id, label, text });
   const accounts = new Map([
@@ -45,11 +53,11 @@ function itemsOn(o: Observation, me: string): Item[] {
     ]),
     ...(o.comments ?? []).flatMap((c) => {
       const same = o.comments!.filter((other) => other.login === c.login);
-      return c.id && c.login !== me ? [item('Comment', c.id, `${c.login}'s comment${nth(same.indexOf(c), same)}`, plain(c.body))] : [];
+      return c.id && c.login !== me ? [item('Comment', c.id, `${c.login}'s comment${nth(same.indexOf(c), same)}`, words(c.login, c.body))] : [];
     }),
-    ...given(o).flatMap((i) => (i.id && i.login !== me && i.login !== SOMEONE
-      ? [item('Identification', i.id, `${i.login}'s name`, [plainName(i.taxon), i.body && plain(i.body)].filter(Boolean).join(': '))] : [])),
-    ...[...accounts].flatMap(([login, id]) => (id && login !== me && login !== SOMEONE ? [item('User', id, `${login}'s account`)] : [])),
+    ...given(o).flatMap((i) => (i.id && i.login !== me
+      ? [item('Identification', i.id, `${i.login}'s name`, [plainName(i.taxon), words(i.login, i.body)].filter(Boolean).join(': '))] : [])),
+    ...[...accounts].flatMap(([login, id]) => (id && login !== me ? [item('User', id, `${login}'s account`)] : [])),
   ];
 }
 
@@ -78,7 +86,7 @@ export default function ReportSheet() {
       <Part testID="report">
         <T as="title">Report to iNaturalist</T>
         <T>iNaturalist&apos;s volunteer curators read each report. A wrong species name is no reason for one. Add your own name instead.</T>
-        {CLIENT_ID && login ? <Form items={itemsOn(masked(observation, hidden), login)} login={login} /> : <OnTheWebsite id={observation.id} />}
+        {CLIENT_ID && login ? <Form items={itemsOn(observation, login, hidden)} login={login} /> : <OnTheWebsite id={observation.id} />}
       </Part>
       <Part>
         <T as="title">Hide someone</T>
@@ -120,11 +128,7 @@ function Form({ items, login }: { items: Item[]; login: string }) {
       setTold({ text: 'Your report is sent.', failed: false });
     } catch (e) {
       const kind = e instanceof ApiError ? e.kind : 'unreadable';
-      setTold({
-        text: kind === 'rejected'
-          ? 'iNaturalist did not accept this report. You may have reported this before, or the reason does not fit it.' : couldNot[kind],
-        failed: true,
-      });
+      setTold({ text: notSent[kind], failed: true });
     } finally {
       setBusy(false);
     }
