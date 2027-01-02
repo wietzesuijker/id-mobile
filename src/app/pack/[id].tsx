@@ -28,6 +28,7 @@ const SHEET = /^\/(photos|name|compare|review)\//;
 
 /** A second tap meant for the last record must not decide the next one unseen. */
 const SETTLE_MS = 400;
+type Tap = { timeStamp: number };
 
 /** Waiting records one at a time. What others called each one stays hidden until the person has answered. */
 export default function PackScreen() {
@@ -95,12 +96,9 @@ export default function PackScreen() {
 
   /** All that is there to tap: a download can replace a photo, bring the choices or move them down while someone looks. */
   const sight = [uuid, told !== null, ...(shown?.photos ?? []).map((p) => p.id), ...choices.map((c) => c.taxon.id)].join();
-  const settling = useRef(true);
-  useLayoutEffect(() => {
-    settling.current = true;
-    const timer = setTimeout(() => { settling.current = false; }, SETTLE_MS);
-    return () => clearTimeout(timer);
-  }, [sight, focused]);
+  /** The time of the tap itself counts. A busy phone runs timers late, and hears of a tap late too. */
+  const tapsFrom = useRef(Infinity);
+  useLayoutEffect(() => { tapsFrom.current = performance.now() + SETTLE_MS; }, [sight, focused]);
   const onScreen = useRef('');
   useLayoutEffect(() => { onScreen.current = uuid; }, [uuid]);
   useFocusEffect(useCallback(() => {
@@ -112,17 +110,17 @@ export default function PackScreen() {
   const scroll = useRef<ScrollViewInstance>(null);
   useEffect(() => scroll.current?.scrollTo({ y: 0, animated: false }), [uuid]);
 
-  const act = async (run: (o: Observation) => Promise<boolean>) => {
-    if (!shown || settling.current) return;
-    settling.current = true;
+  const act = async (tap: Tap, run: (o: Observation) => Promise<boolean>) => {
+    if (!shown || tap.timeStamp < tapsFrom.current) return;
+    tapsFrom.current = Infinity;
     setUnsaved(null);
     if (Platform.OS !== 'web') void Haptics.selectionAsync();
-    if (!(await run(shown).catch(() => setUnsaved(shown.uuid)))) settling.current = false;
+    if (!(await run(shown).catch(() => setUnsaved(shown.uuid)))) tapsFrom.current = 0;
   };
   // iNaturalist keeps a name that was sent, so after that only another name can change it.
   const passable = mine?.decision.kind !== 'pass' && mine?.state !== 'sent';
-  const pass = () => void (passable && act((o) => decide(o, { kind: 'pass' })));
-  const choose = (taxon: Taxon) => void act(async (o) => {
+  const pass = (tap: Tap) => void (passable && act(tap, (o) => decide(o, { kind: 'pass' })));
+  const choose = (taxon: Taxon, tap: Tap) => void act(tap, async (o) => {
     await store.saveTaxa([taxon]);
     const differs = !answered && (await store.pickBlind(o, taxon)).agreement === 'different';
     if (!differs && !needsDisagreementAnswer(taxon, o.taxon))
@@ -136,14 +134,14 @@ export default function PackScreen() {
 
   useEffect(() => {
     if (Platform.OS !== 'web' || !focused || !uuid) return;
-    const keys: Record<string, () => unknown> = {
-      i: () => !held && name(), r: () => !held && pass(), ArrowLeft: () => go(-1), ArrowRight: () => go(1),
-      ...Object.fromEntries(choices.map((c, i) => [i + 1, () => choose(c.taxon)])),
+    const keys: Record<string, (e: KeyboardEvent) => unknown> = {
+      i: () => !held && name(), r: (e) => !held && pass(e), ArrowLeft: () => go(-1), ArrowRight: () => go(1),
+      ...Object.fromEntries(choices.map((c, i) => [i + 1, (e: KeyboardEvent) => choose(c.taxon, e)])),
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target instanceof HTMLInputElement) return;
       const run = keys[e.key];
-      if (run) { e.preventDefault(); run(); }
+      if (run) { e.preventDefault(); run(e); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
