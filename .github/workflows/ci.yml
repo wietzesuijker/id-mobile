@@ -51,6 +51,8 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    # The phone tests name records without an account, and check what the app says then.
+    env: { EXPO_PUBLIC_INAT_CLIENT_ID: '' }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -86,6 +88,7 @@ jobs:
   ios:
     runs-on: macos-26
     timeout-minutes: 75
+    env: { EXPO_PUBLIC_INAT_CLIENT_ID: '' }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

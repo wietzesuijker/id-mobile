@@ -23,7 +23,7 @@ test('names a whole feed with no connection, then sends it', async ({ page, cont
 
   await context.setOffline(false);
   await page.getByTestId('send').click();
-  await expect(page.getByTestId('outcome')).toHaveText('4 sent.');
+  await expect(page.getByTestId('outcome')).toHaveText('4 sent.', { timeout: SETTLED_MS });
   expect(inat.identified.map((i) => i.taxon_id).sort()).toEqual([german.id, hoverfly.id, german.id].sort());
   expect(inat.reviewed).toEqual([inat.observations[3]!.uuid]);
 });

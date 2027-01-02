@@ -131,9 +131,9 @@ export function NameSearch({ observation, packId, blind, unsaved, body, onBody, 
           <>
             {commenting ? (
               <View style={styles.field}>
-                <T as="small">Comment to send with the name</T>
+                <T as="small">Comment to go with the name</T>
                 <Input
-                  value={body} onChangeText={onBody} multiline accessibilityLabel="Comment to send with the name" testID="comment"
+                  value={body} onChangeText={onBody} multiline accessibilityLabel="Comment to go with the name" testID="comment"
                   // iNaturalist refuses a longer one, and only once it is sent.
                   maxLength={5000}
                   autoFocus={body === ''} style={styles.comment}

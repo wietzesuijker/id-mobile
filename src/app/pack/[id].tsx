@@ -3,6 +3,7 @@ import { Link, Redirect, Stack, useFocusEffect, useIsFocused, useLocalSearchPara
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppState, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CLIENT_ID } from '../../api/session';
 import { credit } from '../../core/photo';
 import { plain } from '../../core/plain';
 import { needsDisagreementAnswer } from '../../core/reconcile';
@@ -227,7 +228,7 @@ export default function PackScreen() {
                   <T>
                     {held ? HELD[held].title : mine.state === 'sent' ? 'Sent to iNaturalist'
                       : lostAnswer(mine, sending)?.title ?? (mine.state === 'sending' ? 'On its way to iNaturalist'
-                        : waits && whenItGoes({ waits: waits(mine), online, undoable: mine === lastOne }))}
+                        : waits && (CLIENT_ID ? whenItGoes({ waits: waits(mine), online, undoable: mine === lastOne }) : 'Not sent yet. It stays on this phone.'))}
                   </T>
                 ) : choices.length > 0 ? <T as="small" tone="quiet">Seen within {near!.radiusKm} km</T> : null}
               </View>

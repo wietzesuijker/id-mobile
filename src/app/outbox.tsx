@@ -78,7 +78,7 @@ export default function YourNames() {
         <T>{d.decision.kind === 'pass' ? 'You gave it no name.' : `You said ${describe(d.decision)}.`} It is not sent yet.</T>
       </Entry>
     )),
-    ...(asking.length ? [<Title key="ready">Ready to send</Title>] : []),
+    ...(asking.length ? [<Title key="ready">{CLIENT_ID ? 'Ready to send' : 'On this phone'}</Title>] : []),
     ...wall('ready', asking.map(unsent)),
     ...(going.length ? [<Title key="going">On the way</Title>] : []),
     ...wall('going', going.map(unsent)),
@@ -131,7 +131,7 @@ export default function YourNames() {
     going.length > 0 ? <T key="going" testID="going">{goesAlone(going.length, online)}.</T> : null,
     asking.length > 0 ? (
       !CLIENT_ID ? (
-        <T key="next" testID="waiting">{yours} on this phone. This version of the app cannot send yet. Update it when a new one comes out, then send.</T>
+        <T key="next" testID="waiting">{yours} on this phone. This version of the app cannot send yet.</T>
       ) : !online ? (
         <T key="next" testID="waiting">You are offline. {yours} on this phone. Come back here to send when you are connected.</T>
       ) : login ? (
@@ -157,7 +157,7 @@ export default function YourNames() {
         ListEmptyComponent={
           <View style={styles.title}>
             <Empty title="Nothing here yet" action={<Button label="Find photos to name" onPress={() => router.dismissTo('/')} />}>
-              Names you give show up here, with what others say about them once they are sent.
+              {CLIENT_ID ? 'Names you give show up here, with what others say about them once they are sent.' : 'Names you give show up here.'}
             </Empty>
           </View>
         }

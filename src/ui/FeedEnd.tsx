@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiError } from '../api/client';
+import { CLIENT_ID } from '../api/session';
 import { moved } from '../core/moved';
 import type { Pack } from '../db/packs';
 import type { DecisionRecord, SoFar, Store } from '../db/store';
@@ -84,7 +85,7 @@ export function FeedEnd({ pack, waiting, so, onContinue, onAgain }: {
         <T as="display">You looked at {answers.length}</T>
         <View>{movedLines(sum).map((line) => <T key={line} as="strong">{line}</T>)}</View>
         <SoFarLink so={so} />
-        {named > 0 ? (
+        {named === 0 ? null : !CLIENT_ID ? <T>Your names stay on this phone. This version of the app cannot send yet.</T> : (
           <T>
             {press ? 'Names go to iNaturalist when you send them. '
               : unsent.length === 0 ? ''
@@ -94,10 +95,10 @@ export function FeedEnd({ pack, waiting, so, onContinue, onAgain }: {
             Each record that two people name the same will probably become research grade
             {sum.gbif > 0 ? `, and ${sum.gbif} of yours can then go to GBIF, where researchers look` : ''}.
           </T>
-        ) : null}
+        )}
       </View>
       <View style={styles.actions}>
-        {press ? <Button label="Check and send" testID="to-outbox" onPress={() => router.replace('/outbox')} /> : null}
+        {press ? <Button label={CLIENT_ID ? 'Check and send' : 'See your names'} testID="to-outbox" onPress={() => router.replace('/outbox')} /> : null}
         {goOn}
         {tried && waiting === 0 && !pack.exhausted && !filling.has(pack.id) ? (
           <T accessibilityLiveRegion="polite">iNaturalist sent no more just now. The app tries again by itself.</T>

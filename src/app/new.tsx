@@ -213,7 +213,7 @@ function Form({ setup, change, learn }: {
             ))}
           </View>
           {order === 'newest' ? (
-            <T as="small" tone="quiet">Other people often get to new records within a week. Send soon, or choose “Waited a week”.</T>
+            <T as="small" tone="quiet">Other people often get to new records within a week. Name these soon, or choose “Waited a week”.</T>
           ) : null}
         </Part>
         <Part title="How many">
