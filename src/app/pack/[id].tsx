@@ -36,10 +36,12 @@ export default function PackScreen() {
   const focused = useIsFocused();
   const { beside, short, stack } = useLayout();
   const { store, last, refused, sending, filling, online, decide, freshen, naming, undo } = useApp();
-  // Undo is only here, so the last answer may go once they leave. A sheet over the records is not leaving.
+  // Undo is only here, so the last answer may go once they leave. A sheet opened from here is not leaving.
   const path = usePathname();
-  const left = path !== `/pack/${id}` && !SHEET.test(path);
-  useEffect(() => (left ? undefined : naming(id)), [id, left, naming]);
+  const [here, setHere] = useState(true);
+  const stays = focused || (here && SHEET.test(path));
+  if (here !== stays) setHere(stays);
+  useEffect(() => (stays ? naming(id) : undefined), [id, stays, naming]);
   const picture = usePictures();
   const load = useCallback(async (s: Store) => {
     const [[pack], observations, decisions, stored, picked, so] = await Promise.all([

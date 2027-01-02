@@ -88,6 +88,31 @@ test('a name given in one list cannot be undone from another, because it does no
   await expect.poll(() => sent(inat)).toEqual([1]);
 });
 
+test('a name changed from Your names does not move the list underneath', async ({ page, inat }) => {
+  await signIn(page, true);
+  await downloadPack(page);
+  await openPack(page);
+  inat.observations[0]!.identifications.push(named('expert', hoverfly, 50));
+  await decide(page, 'agree');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await decide(page, 'agree');
+  await expect(page.getByText('3 of 4', { exact: true })).toBeVisible();
+  await page.getByTestId('next').click();
+  await expect(page.getByText('4 of 4', { exact: true })).toBeVisible();
+  await page.getByTestId('so-far').click();
+  await page.getByTestId('decision-held').click();
+  await page.getByTestId('change').click();
+  await page.getByTestId('name-search').fill('vulgaris');
+  await page.getByTestId('result-0').click();
+  await expect(page).toHaveURL(/\/review\//);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/outbox/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/pack\//);
+  await page.waitForTimeout(500);
+  await expect(page.getByText('4 of 4', { exact: true })).toBeVisible();
+});
+
 test('nobody else can sign in while a name is on its way', async ({ page, inat }) => {
   let land = () => {};
   const landed = new Promise<void>((done) => { land = done; });
