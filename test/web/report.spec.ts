@@ -36,6 +36,18 @@ test('a comment is reported to iNaturalist, under the login of whoever is signed
   await expect(send).toBeDisabled();
 });
 
+test('a long login is readable on the button that hides it', async ({ page, inat }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const login = 'someone_with_the_longest_login_there_is_';
+  inat.observations[0]!.comments.push({ ...RUDE, user: { login } });
+  await downloadPack(page);
+  await openSheet(page);
+  const button = page.getByRole('button', { name: `Hide everything by ${login}` });
+  const [box, text] = [await button.boundingBox(), await button.getByText(login).boundingBox()];
+  expect(text!.x).toBeGreaterThanOrEqual(box!.x);
+  expect(text!.x + text!.width).toBeLessThanOrEqual(box!.x + box!.width);
+});
+
 test('an account can be reported', async ({ page, inat }) => {
   const [first] = inat.observations;
   for (const by of [first!.user, first!.identifications[0]!.user]) Object.assign(by, { id: 501 });
