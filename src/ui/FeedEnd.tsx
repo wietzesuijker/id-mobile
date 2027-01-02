@@ -85,9 +85,9 @@ export function FeedEnd({ pack, waiting, so, onContinue, onAgain }: {
         <T as="display">You looked at {answers.length}</T>
         <View>{movedLines(sum).map((line) => <T key={line} as="strong">{line}</T>)}</View>
         <SoFarLink so={so} />
-        {named > 0 ? (
+        {named === 0 ? null : !CLIENT_ID ? <T>Your names stay on this phone. This version of the app cannot send yet.</T> : (
           <T>
-            {press ? (CLIENT_ID ? 'Names go to iNaturalist when you send them. ' : 'Your names stay on this phone until a version of the app can send them. ')
+            {press ? 'Names go to iNaturalist when you send them. '
               : unsent.length === 0 ? ''
                 : !online ? 'Your names go to iNaturalist when you are back online. '
                   : last?.feed === pack.id && unsent.every((a) => a.observation.uuid === last.uuid) ? 'Your last answer goes to iNaturalist when you leave this page. '
@@ -95,7 +95,7 @@ export function FeedEnd({ pack, waiting, so, onContinue, onAgain }: {
             Each record that two people name the same will probably become research grade
             {sum.gbif > 0 ? `, and ${sum.gbif} of yours can then go to GBIF, where researchers look` : ''}.
           </T>
-        ) : null}
+        )}
       </View>
       <View style={styles.actions}>
         {press ? <Button label={CLIENT_ID ? 'Check and send' : 'See your names'} testID="to-outbox" onPress={() => router.replace('/outbox')} /> : null}
