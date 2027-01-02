@@ -27,13 +27,22 @@ finish() {
 trap finish EXIT
 xcrun simctl install "$device" build/Build/Products/Release-iphonesimulator/*.app
 # Maestro can hang for good when the simulator is slow to answer. macOS has no timeout command, and the alarm outlives exec.
+# Its output goes to a file and not a pipe, which a program it leaves behind could hold open.
 flow() {
-  perl -e 'alarm shift; exec @ARGV' 900 maestro --device "$device" test --no-ansi --test-output-dir "$out/$1" "test/phone/$1.yaml"
+  local status=0
+  perl -e 'alarm shift; exec @ARGV' 900 maestro --device "$device" test --no-ansi --test-output-dir "$out/$1" "test/phone/$1.yaml" > "$out/$1.txt" 2>&1 || status=$?
+  cat "$out/$1.txt"
+  return $status
 }
 for flow in 1-download 2-identify 3-restart; do
   status=0
   flow "$flow" || status=$?
-  # 142 is the alarm. Any other failure is a real one.
-  if [ $status = 142 ]; then echo "::warning::$flow hung, trying once more"; flow "$flow"; elif [ $status != 0 ]; then exit $status; fi
+  # 142 is the alarm, and without its driver the tool never reached the app. Any other failure is a real one.
+  if [ $status = 142 ] || { [ $status != 0 ] && grep -q 'iOS driver not ready in time' "$out/$flow.txt"; }; then
+    echo "::warning::The test tool hung or did not start for $flow, trying once more"
+    flow "$flow"
+  elif [ $status != 0 ]; then
+    exit $status
+  fi
   xcrun simctl terminate "$device" $app || true
 done
