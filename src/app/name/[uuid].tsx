@@ -26,7 +26,7 @@ const drafts = new Map<string, string>();
 export default function NameScreen() {
   const { uuid, pack, pick } = useLocalSearchParams<{ uuid: string; pack?: string; pick?: string }>();
   const router = useRouter();
-  const { store, decide, release } = useApp();
+  const { store, decide } = useApp();
   // Picked on the screen underneath, which leaves only the question about it.
   const [picked] = useState(() => (pick === 'feed' ? takenFor(uuid) : null));
   const load = useCallback(async (s: Store) => {
@@ -71,8 +71,6 @@ export default function NameScreen() {
       kind: 'identify', taxon, disagreement, body: body.trim() || null,
     });
     if (taken) drafts.delete(uuid);
-    // Undo is on the naming screen, and this answer was not given from there.
-    if (taken && !pack) release();
     router.back();
   };
   const choose = async (taxon: Taxon) => {

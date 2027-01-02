@@ -100,8 +100,12 @@ export function useSending({ store, api, login, online, leave, ended }: {
       setPressed(true);
       await follow(sync(store, api, login), login, true).finally(() => setPressed(false));
     },
-    /** Call it before a name is saved, so that a run under way leaves it alone. */
-    keep: useCallback((uuid: string) => void undoable.current.add(uuid), []),
+    /** Call it before a name is saved, so that a run under way leaves it alone. What it returns takes that back. */
+    keep: useCallback((uuid: string) => {
+      const before = undoable.current.has(uuid);
+      undoable.current.add(uuid);
+      return () => { if (!before) undoable.current.delete(uuid); };
+    }, []),
     /** Lets go of the name that could be undone until now. `uuid` is the one that now can. */
     release: useCallback((uuid: string | null = null) => {
       undoable.current = new Set(uuid === null ? [] : [uuid]);

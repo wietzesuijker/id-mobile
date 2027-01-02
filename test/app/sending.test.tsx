@@ -40,7 +40,7 @@ afterEach(() => { mockNetwork.isConnected = true; });
 const useNaming = () => {
   const app = useApp();
   const { naming } = app;
-  useEffect(() => naming(), [naming]);
+  useEffect(() => naming('pack'), [naming]);
   return app;
 };
 const open = async (login: string | null = 'me', screen = useNaming) => {
@@ -106,15 +106,38 @@ test('names given without a connection go when it is back', async () => {
 test('a name waits while they are back at its Undo, also when the connection returns', async () => {
   mockNetwork.isConnected = false;
   const { app, name, rerender } = await open('me', useApp);
-  const leave = app().naming();
+  const leave = app().naming('pack');
   await name(1);
   await act(async () => leave());
-  const leaveAgain = app().naming();
+  const leaveAgain = app().naming('pack');
   mockNetwork.isConnected = true;
   await rerender(undefined);
   await settle();
   expect(server.mine()).toBe(0);
   await act(async () => leaveAgain());
+  await expectStates({ 1: 'sent' });
+});
+
+test('a name from another feed does not wait for the feed that is open now', async () => {
+  mockNetwork.isConnected = false;
+  const { app, name, rerender } = await open('me', useApp);
+  const leave = app().naming('pack');
+  await name(1);
+  await act(async () => { leave(); app().naming('other'); });
+  mockNetwork.isConnected = true;
+  await rerender(undefined);
+  await expectStates({ 1: 'sent' });
+});
+
+test('a change that came too late does not keep the name back after a failed send', async () => {
+  const { app, name } = await open('me', useApp);
+  await store.decide(records[0]!, identify(germanica), 'me');
+  const claimed = (await store.decisionFor('obs-1'))!;
+  await store.claim(claimed, 'me');
+  await name(1, vulgaris);
+  expect(app().refused).toMatchObject({ uuid: 'obs-1' });
+  await store.markPending('obs-1', false);
+  await act(async () => jest.mocked(AppState.addEventListener).mock.calls.at(-1)![1]('active'));
   await expectStates({ 1: 'sent' });
 });
 

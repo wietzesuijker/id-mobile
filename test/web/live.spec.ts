@@ -1,6 +1,8 @@
 import { expect } from '@playwright/test';
 import { common, decide, downloaded, downloadPack, german, hoverfly, named, observation, openPack, save, saved, signIn, startPack, test } from './inaturalist';
 
+/** A name that goes too early arrives within three seconds. */
+const NOTHING_SENT_MS = 5_000;
 const sent = (inat: { identified: { observation_id: string }[] }) => inat.identified.map((i) => Number(i.observation_id.slice(-2)));
 
 test('a name goes once the next one is given, and one taken back before that never does', async ({ page, inat }) => {
@@ -32,7 +34,7 @@ test('looking at a photo is not leaving, so the last name can still be undone', 
   await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: /open it large$/ }).click();
   await expect(page).toHaveURL(/\/photos\//);
-  await page.waitForTimeout(1_500);
+  await page.waitForTimeout(NOTHING_SENT_MS);
   expect(inat.identified).toEqual([]);
   await page.goBack();
   await page.getByTestId('undo').click();
@@ -40,6 +42,32 @@ test('looking at a photo is not leaving, so the last name can still be undone', 
   await page.getByTestId('close-pack').click();
   await expect(page.getByTestId('start')).toBeVisible();
   expect(inat.identified).toEqual([]);
+});
+
+test('a held name changed from the records waits for its Undo like any other', async ({ page, inat }) => {
+  await signIn(page, true);
+  await downloadPack(page);
+  await openPack(page);
+  inat.observations[0]!.identifications.push(named('expert', hoverfly, 50));
+  await decide(page, 'agree');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await decide(page, 'agree');
+  await expect(page.getByText('3 of 4', { exact: true })).toBeVisible();
+  for (const at of ['2 of 4', '1 of 4']) {
+    await page.getByLabel('Previous record').click();
+    await expect(page.getByText(at, { exact: true })).toBeVisible();
+  }
+  await page.getByTestId('to-review').click();
+  await page.getByTestId('change').click();
+  await page.getByTestId('name-search').fill('vulgaris');
+  await page.getByTestId('result-0').click();
+  await expect(page).toHaveURL(/\/review\//);
+  await page.waitForTimeout(NOTHING_SENT_MS);
+  expect(sent(inat)).not.toContain(1);
+  await page.goBack();
+  await expect(page.getByTestId('undo')).toBeVisible();
+  await page.getByTestId('close-pack').click();
+  await expect.poll(() => sent(inat)).toContain(1);
 });
 
 test('nobody else can sign in while a name is on its way', async ({ page, inat }) => {

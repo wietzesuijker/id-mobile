@@ -38,7 +38,7 @@ export default function PackScreen() {
   // Undo is only here, so the last answer may go once they leave. A sheet over the records is not leaving.
   const path = usePathname();
   const left = path !== `/pack/${id}` && !SHEET.test(path);
-  useEffect(() => (left ? undefined : naming()), [left, naming]);
+  useEffect(() => (left ? undefined : naming(id)), [id, left, naming]);
   const picture = usePictures();
   const load = useCallback(async (s: Store) => {
     const [[pack], observations, decisions, stored, picked, so] = await Promise.all([

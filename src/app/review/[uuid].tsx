@@ -18,7 +18,7 @@ export default function Review() {
   const { uuid } = useLocalSearchParams<{ uuid: string }>();
   const router = useRouter();
   const night = useColorScheme() === 'dark';
-  const { decide, drop, refused, release, sending } = useApp();
+  const { decide, drop, refused, sending } = useApp();
   const load = useCallback(async (s: Store) => {
     const [record, observation, names, stored] = await Promise.all([
       s.decisionFor(uuid), s.observation(uuid), s.sentNames(), s.photoUris(),
@@ -51,8 +51,6 @@ export default function Review() {
     if (!decision) return;
     if (decision.kind === 'identify' && needsDisagreementAnswer(decision.taxon, observation.taxon)) return change('mine');
     if (!(await decide(observation, decision))) return;
-    // There is no Undo here to wait for.
-    release();
     router.back();
   };
   const title = reason ? HELD[reason].title
