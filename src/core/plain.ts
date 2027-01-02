@@ -9,7 +9,7 @@ const TAG = new RegExp(
   '<(/?)(a|img|br|p|b|i|u|em|strong|small|s|del|ins|sub|sup|ul|ol|li|h[1-6]|blockquote|div|span|pre|code|cite|abbr|hr|table|thead|tbody|tr|td|th|iframe)'
   + `((?:\\s+[\\w-]+${VALUE}(?:\\s+[\\w-]+(?:${VALUE})?)*)?\\s*/?|\\s+[\\w:-]+\\s*=\\s*["'][^<>]*)>`, 'gi');
 const BLOCK = /^(?:p|ul|ol|li|h[1-6]|blockquote|div|table|tr)$/;
-const HREF = /[\s"']href\s*=\s*(?:"([^"]*)"|'([^']*)'|(\S+))/i;
+const ATTRIBUTE = /([\w:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|(\S+)))?/g;
 
 const bare = (url: string) => url.replace(/\/$/, '');
 const link = (words: string, url: string) => (words.trim() === '' || bare(words) === bare(url) ? url : `${words} (${url})`);
@@ -39,8 +39,8 @@ export function plain(raw: string): string {
       out = out.slice(0, anchor.at) + link(out.slice(anchor.at), anchor.url);
       anchor = null;
     } else if (name === 'a' && !closes) {
-      const href = HREF.exec(tag[3]!);
-      const url = href?.[1] ?? href?.[2] ?? href?.[3];
+      const href = [...(tag[3] ?? '').matchAll(ATTRIBUTE)].find((a) => a[1]!.toLowerCase() === 'href');
+      const url = href?.[2] ?? href?.[3] ?? href?.[4];
       anchor = url ? { at: out.length, url } : null;
     } else if (name === 'sup') {
       if (closes && raised !== null && /^[-−+]?\d+(?:\.\d+)?$/.test(out.slice(raised))) out = `${out.slice(0, raised)}^${out.slice(raised)}`;

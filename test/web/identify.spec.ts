@@ -66,6 +66,31 @@ for (const [kind, worker] of [['font', 700], ['photo', 3_500]] as const)
     await expect.poll(async () => { const urls = await kept(); return [...files].filter((url) => !urls.includes(url)); }, { timeout: 15_000 }).toEqual([]);
   });
 
+test('a photo that cannot be had is not asked for over and over, and the others are still kept', { tag: '@offline' }, async ({ page, context }) => {
+  const asked = new Map<string, number>();
+  const later = (ms: number) => new Promise((done) => setTimeout(done, ms));
+  await context.route(/sw\.js$/, async (route) => { await later(1_500); await route.continue(); });
+  await context.route(/namely-wild\/.*\.webp/, async (route) => {
+    const url = route.request().url();
+    const first = !asked.has(url);
+    asked.set(url, (asked.get(url) ?? 0) + 1);
+    if (url === [...asked.keys()][0]) return route.fulfill({ status: 404 });
+    if (first) await later(2_500);
+    return route.continue();
+  });
+  await page.goto('./');
+  const missing = () => page.evaluate(async (urls) => {
+    const shell = await caches.open('shell');
+    const kept = (await shell.keys()).map((r) => r.url);
+    return urls.filter((url) => !kept.includes(url));
+  }, [...asked.keys()]);
+  await expect.poll(() => asked.size, { timeout: 15_000 }).toBeGreaterThan(1);
+  const gone = [...asked.keys()][0]!;
+  await expect.poll(missing, { timeout: 15_000 }).toEqual([gone]);
+  await page.waitForTimeout(2_000);
+  expect(asked.get(gone)).toBeLessThan(10);
+});
+
 test('an error answer is not kept as a photo', async ({ page, context }) => {
   let down = true;
   // Photos without an open licence may be shown but not read. Playwright allows all sites unless told otherwise.

@@ -22,6 +22,7 @@ test.each([
   ['bold words inside a link stay in it', '<a title="a key" href="https://x.org/k"><b>this</b> key</a>', 'this key (https://x.org/k)'],
   ['a slightly broken tag is still a tag', '<a href="https://x.org", target="_blank">key</a> <a href="https://y.org"">two</a> <img src="a.jpg"alt="b" width = "300">', 'key (https://x.org) two (https://y.org) (picture)'],
   ['a link keeps its address when its attributes touch', '<a rel="nofollow"href="https://x.org/k">key</a>', 'key (https://x.org/k)'],
+  ['a link keeps its address when a title speaks of one', '<a title="a href=x" href="https://x.org/k">key</a>', 'key (https://x.org/k)'],
   ['a block inside a link or raised text cuts nothing', 'see     <a href="https://u.org"><p>key</p></a> m    <sup><p>1234</sup>', 'see\nkey\n (https://u.org) m\n1234'],
   ['indents between blocks leave no blank lines of their own', '<ul>\n  <li>\n    a\n  </li>\n</ul>', '• \n    a'],
   ['plain text stays as it was', 'Two lines\n\nand * a star', 'Two lines\n\nand * a star'],
@@ -30,7 +31,11 @@ test.each([
 test('a long comment made to be slow still reads at once', () => {
   const start = performance.now();
   for (const part of ['<a href="x', '<a href=x>', '<b x=', '[', '<p', '<del>', '<p>x', '<sup>1</sup>', '[a](https:b', '<a b="', '<a b = "x']) plain(part.repeat(Math.ceil(16_000 / part.length)));
-  for (const part of ['href=', ' href=', ' x=y', ' x', ' ', "='"]) plain(`<a ${part.repeat(Math.ceil(16_000 / part.length))}`);
+  for (const part of ['href=', ' href=', ' x=y', ' x', ' ', "='", 'x', "x='", 'x ="']) {
+    const many = part.repeat(Math.ceil(16_000 / part.length));
+    plain(`<a ${many}`);
+    plain(`<a y="${many.replaceAll('"', "'")}">`);
+  }
   plain(`${' '.repeat(16_000)}x${'<p>'.repeat(5_000)}`);
   expect(performance.now() - start).toBeLessThan(3_000);
 });

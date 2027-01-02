@@ -6,17 +6,26 @@ const ours = (entries: PerformanceEntryList) => entries.map((entry) => entry.nam
 /** The first visit asks for its files before the service worker exists, so they are copied in afterwards. */
 async function keepShell() {
   const shell = await caches.open('shell');
+  // Once each: asking for a file is itself reported to the observer below, so a missing one would be asked for without end.
+  const tried = new Set<string>();
+  const copy = async (url: string) => {
+    if (tried.has(url)) return;
+    tried.add(url);
+    if (!(await shell.match(url))) await shell.add(url);
+  };
   const loaded = ours(performance.getEntriesByType('resource'));
-  await shell.add(base);
-  for (const url of loaded) if (!(await shell.match(url))) await shell.add(url);
-  for (const old of await shell.keys())
-    if (old.url.includes('/_expo/static/') && !loaded.includes(old.url)) await shell.delete(old);
-  // On a slow line, files asked for before the service worker was there are still on their way.
-  let last = Promise.resolve();
-  new PerformanceObserver((list) => {
-    for (const url of ours(list.getEntries()))
-      last = last.then(async () => { if (!(await shell.match(url))) await shell.add(url); }).catch(() => {});
-  }).observe({ type: 'resource', buffered: true });
+  try {
+    await shell.add(base);
+    for (const url of loaded) await copy(url);
+    for (const old of await shell.keys())
+      if (old.url.includes('/_expo/static/') && !loaded.includes(old.url)) await shell.delete(old);
+  } finally {
+    // On a slow line, files asked for before the service worker was there are still on their way.
+    let last = Promise.resolve();
+    new PerformanceObserver((list) => {
+      for (const url of ours(list.getEntries())) last = last.then(() => copy(url)).catch(() => {});
+    }).observe({ type: 'resource', buffered: true });
+  }
 }
 
 /** Lets the page open without a connection, and asks the browser not to clear its data. */
