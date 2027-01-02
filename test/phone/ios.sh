@@ -15,6 +15,7 @@ touch "$out/started"
 finish() {
   local status=$?
   xcrun simctl io "$device" screenshot "$out/last.png" || true
+  xcrun simctl spawn "$device" log show --last 60m --predicate 'subsystem == "com.facebook.react.log"' > "$out/app-log.txt" || true
   local crashes
   crashes=$(find ~/Library/Logs/DiagnosticReports -name '*.ips' -newer "$out/started" -exec grep -l "$app" {} + 2> /dev/null || true)
   if [ -n "$crashes" ]; then
