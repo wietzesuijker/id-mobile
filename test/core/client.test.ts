@@ -166,7 +166,7 @@ test.each([[null], [{}], [{ results: [] }]])('a name counts as sent only when th
   await expect(answering(200, body).api.send('obs-1', identify(germanica))).rejects.toMatchObject({ kind: 'unreadable' });
 });
 
-test('the names of a pack get a minute, and a search gives up after twenty seconds', async () => {
+test('the names of a pack get a minute, a search twenty seconds, and the count around a photo eight', async () => {
   jest.useFakeTimers();
   const api = createApi({
     gapMs: 0,
@@ -181,6 +181,9 @@ test('the names of a pack get a minute, and a search gives up after twenty secon
   const search = expect(api.searchTaxa('vespula')).rejects.toMatchObject({ kind: 'offline', status: 408 });
   await jest.advanceTimersByTimeAsync(20_000);
   await search;
+  const near = expect(api.confirmedNear({ lat: 45.5, lng: -73.6 }, 4, 200)).rejects.toMatchObject({ kind: 'offline', status: 408 });
+  await jest.advanceTimersByTimeAsync(8_000);
+  await near;
   jest.useRealTimers();
 });
 

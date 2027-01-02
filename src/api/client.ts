@@ -13,6 +13,8 @@ const BASE = 'https://api.inaturalist.org/v2';
 const TIMEOUT_MS = 20_000;
 /** Counting the species of all iNaturalist takes 5 to 20 seconds when the answer is not in its cache. */
 const COUNT_TIMEOUT_MS = 60_000;
+/** A name waits for this count, and the record read before it must still be fresh when the name goes. */
+const NEAR_TIMEOUT_MS = 8_000;
 /** iNaturalist asks clients to stay near 60 requests a minute. */
 const MIN_GAP_MS = 1_000;
 /** Observations are otherwise served from caches for five minutes, which hides names given since. */
@@ -148,7 +150,7 @@ export function createApi({ fetch: doFetch = fetch, token, locale = async () => 
       return (await get(countPage, '/observations', {
         taxon_id: String(taxonId), lat: String(at.lat), lng: String(at.lng), radius: String(radiusKm),
         quality_grade: 'research', per_page: '0',
-      })).total_results;
+      }, NEAR_TIMEOUT_MS)).total_results;
     },
     /** How many records need a name in a scope. Served from iNaturalist's caches, so it can be minutes old. */
     async waiting(filter: PackFilter): Promise<number> {
