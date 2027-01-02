@@ -392,7 +392,7 @@ export const fr: Text = {
     title: 'Signaler à iNaturalist',
     intro: 'Les curateurs bénévoles d’iNaturalist lisent chaque signalement. Un nom d’espèce faux n’est pas une raison d’en faire un. Ajoute plutôt ton propre nom.',
     hide: 'Masquer quelqu’un',
-    hideText: 'Tu ne reçois plus ses photos, et ses commentaires et ses notes n’apparaissent pas. Les noms déjà donnés comptent toujours. La personne n’est pas prévenue, et cela reste sur ton téléphone.',
+    hideText: 'Tu ne reçois plus ses photos, et ses commentaires et ses notes n’apparaissent pas. Les noms que cette personne a donnés comptent toujours. Elle n’est pas prévenue, et cela reste sur ton téléphone.',
     hideEverything: (person) => `Masquer tout ce que ${person} publie`,
     youHid: (person) => `Tu as masqué ${person}. Tu peux annuler cela dans Paramètres.`,
     photo: (person) => `Photo partagée par ${person}`,
