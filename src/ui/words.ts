@@ -143,7 +143,7 @@ export const REFUSED = {
 };
 
 export const STOPPED: Record<ApiErrorKind | 'unsaved', string> = {
-  offline: 'The connection dropped. Everything unsent is still here.',
+  offline: 'iNaturalist did not answer. Everything unsent is still here.',
   auth: 'iNaturalist asked you to sign in again. Everything unsent is still here.',
   busy: 'iNaturalist is busy. Everything unsent is still here. Try again in a few minutes.',
   rejected: 'iNaturalist refused the request. Everything unsent is still here.',
@@ -152,7 +152,7 @@ export const STOPPED: Record<ApiErrorKind | 'unsaved', string> = {
 };
 
 export const couldNot: Record<ApiErrorKind | 'unsaved', string> = {
-  offline: 'You are offline. Connect to get new photos.',
+  offline: 'iNaturalist did not answer. Check your connection and try again.',
   auth: 'Your sign-in has expired. Sign in again under Settings.',
   busy: 'iNaturalist is busy. Try again in a few minutes.',
   rejected: 'iNaturalist did not accept this search. Try a different group or place.',

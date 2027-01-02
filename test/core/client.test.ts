@@ -1,4 +1,4 @@
-import { createApi } from '../../src/api/client';
+import { createApi, type ApiError } from '../../src/api/client';
 import type { Observation } from '../../src/core/types';
 import { germanica, identify, pack, vulgaris } from './helpers';
 
@@ -181,6 +181,31 @@ test('the names of a pack get a minute, and a search gives up after twenty secon
   const search = expect(api.searchTaxa('vespula')).rejects.toMatchObject({ kind: 'offline', status: 408 });
   await jest.advanceTimersByTimeAsync(20_000);
   await search;
+  jest.useRealTimers();
+});
+
+test.each([
+  ['arrives', 15_000, 30_000], ['gives up when the rest stays away', 15_000, 40_000],
+])('on a slow connection an answer that has begun %s', async (_, begins, ends) => {
+  jest.useFakeTimers();
+  const api = createApi({
+    gapMs: 0,
+    fetch: (_, init) => new Promise((answer) => {
+      setTimeout(() => answer(new Response(new ReadableStream({
+        start(rest) {
+          init?.signal?.addEventListener('abort', () => rest.error(new Error('aborted')));
+          setTimeout(() => {
+            if (init?.signal?.aborted) return;
+            rest.enqueue(new TextEncoder().encode('{"total_results":0,"results":[]}'));
+            rest.close();
+          }, ends - begins);
+        },
+      }))), begins);
+    }),
+  });
+  const search = api.searchTaxa('vespula').then(() => 'arrived', (e: ApiError) => e.status);
+  await jest.advanceTimersByTimeAsync(ends);
+  expect(await search).toBe(ends - begins < 20_000 ? 'arrived' : 408);
   jest.useRealTimers();
 });
 

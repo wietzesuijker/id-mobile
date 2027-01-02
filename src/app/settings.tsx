@@ -46,7 +46,7 @@ export default function SettingsScreen() {
       await signIn();
     } catch (e) {
       setProblem(e instanceof ApiError && e.kind === 'offline'
-        ? 'You are offline. Connect to sign in.' : 'Sign-in did not finish. Try again.');
+        ? 'iNaturalist did not answer. Check your connection and try again.' : 'Sign-in did not finish. Try again.');
     } finally {
       setBusy(false);
     }

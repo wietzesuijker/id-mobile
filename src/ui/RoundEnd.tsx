@@ -15,6 +15,8 @@ import { plainName } from './TaxonName';
 import { space } from './theme';
 import { couldNot, plural } from './words';
 
+const NONE_WAIT = 'No record of these waits there right now. Choose a wider group or place instead.';
+
 /** What a round leads to, then its photos, the missed ones first because those are worth another look. */
 export function RoundEnd({ asked, picture, feed, again }: {
   asked: Asked[]; picture: (photo: Photo, size: 'medium') => Picture;
@@ -44,7 +46,7 @@ export function RoundEnd({ asked, picture, feed, again }: {
     try {
       const id = await begin(label, { ...from.filter, group: null, taxon: { id: family.id, label }, order: 'random', focus: 'finish' }, 'identify');
       if (id) router.replace({ pathname: '/pack/[id]', params: { id } });
-      else setProblem('No record of these waits there right now. Choose a wider group or place instead.');
+      else setProblem(NONE_WAIT);
     } catch (e) {
       setProblem(couldNot[e instanceof ApiError ? e.kind : 'unsaved']);
     } finally {
@@ -66,9 +68,9 @@ export function RoundEnd({ asked, picture, feed, again }: {
         {problem ? <T tone="warn" accessibilityRole="alert">{problem}</T> : null}
       </View>
       <View style={styles.actions}>
-        {family && !problem ? <Button label="Name real ones" onPress={nameFamily} busy={busy} testID="name-family" /> : null}
+        {family && problem !== NONE_WAIT ? <Button label="Name real ones" onPress={nameFamily} busy={busy} testID="name-family" /> : null}
         {feed ? <Button label="Eight more photos" kind={family ? 'tonal' : 'filled'} onPress={again} testID="eight-more" /> : null}
-        {family && !problem ? null : <Button label={feed ? 'Choose real records to name' : 'Choose a group to learn'} kind={feed ? 'tonal' : 'filled'} onPress={choose} testID="choose-group" />}
+        {family && problem !== NONE_WAIT ? null : <Button label={feed ? 'Choose real records to name' : 'Choose a group to learn'} kind={feed ? 'tonal' : 'filled'} onPress={choose} testID="choose-group" />}
       </View>
       <View style={styles.wall}>
         {shown.map((a) => (
