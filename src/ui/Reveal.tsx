@@ -5,11 +5,11 @@ import Animated, { cubicBezier, useReducedMotion } from 'react-native-reanimated
 import type { Asked } from '../core/round';
 import { credit } from '../core/photo';
 import type { ChecklistEntry, Photo } from '../core/types';
+import { text } from '../text';
 import { focus, type Picture } from './questions';
 import { T } from './primitives';
 import { plainName, TaxonName } from './TaxonName';
 import { space, useLayout } from './theme';
-import { plural } from './words';
 
 /** A keyframe given as `entering` would keep the size it had on the web, also after the phone is turned. */
 const rise = {
@@ -26,8 +26,7 @@ const namedBy = ({ question: { observation, species } }: Asked) =>
     .map((i) => i.login)).size;
 
 export const verdict = ({ question, matched }: Asked) =>
-  matched ? `Yes, ${plainName(question.species)}`
-    : `This is ${plainName(question.species)}`;
+  (matched ? text.round.yes : text.round.thisIs)(plainName(question.species));
 
 /** What the answer was, with the species it is next to the one that was picked or could have been, both at the same size. */
 export function Reveal({ asked, picture }: { asked: Asked; picture: Pictures }) {
@@ -44,7 +43,7 @@ export function Reveal({ asked, picture }: { asked: Asked; picture: Pictures }) 
   // In the order of the question, so that neither species changes sides.
   const pair = choices.filter(({ taxon }) => taxon.id === species.id || taxon.id === other?.id);
   const people = namedBy(asked);
-  const community = people > 0 ? `${plural(people, 'person', 'people')} gave it this name on iNaturalist.` : 'The name it has on iNaturalist.';
+  const community = people > 0 ? text.round.people(people) : text.round.itsName;
   return (
     <View accessibilityLiveRegion="polite" testID="reveal" style={styles.reveal}>
       <View style={styles.words}>
@@ -72,7 +71,7 @@ function Look({ entry: { taxon, photo }, picture }: { entry: ChecklistEntry; pic
   return photo ? (
     <Image
       source={picture(photo, beside ? 'large' : 'medium')} style={size}
-      contentFit="cover" contentPosition={focus(photo)} cachePolicy="memory" accessibilityLabel={`Another photo of ${plainName(taxon)}`}
+      contentFit="cover" contentPosition={focus(photo)} cachePolicy="memory" accessibilityLabel={text.round.anotherPhoto(plainName(taxon))}
     />
   ) : stack ? null : <View style={size} />;
 }

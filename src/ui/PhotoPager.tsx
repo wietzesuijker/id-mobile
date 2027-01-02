@@ -12,6 +12,7 @@ import { credit, photoUrl } from '../core/photo';
 import type { Photo } from '../core/types';
 import { openPhoto } from '../platform/photos';
 import { starterPhotos } from '../starter';
+import { text } from '../text';
 import { useApp } from './app-state';
 import { ChevronLeft, ChevronRight } from './icons';
 import { IconButton, T } from './primitives';
@@ -101,11 +102,11 @@ function ZoomablePhoto({ photo, stored, size, label, ink, onZoomed, zoomed }: {
     <GestureDetector gesture={gesture}>
       <View style={[size, styles.clip]}>
         {!local && loaded !== uri && failed !== attempt ? (
-          <View style={[StyleSheet.absoluteFill, styles.missing]}><Text style={[styles.missingText, ink]}>Loading photo</Text></View>
+          <View style={[StyleSheet.absoluteFill, styles.missing]}><Text style={[styles.missingText, ink]}>{text.record.loadingPhoto}</Text></View>
         ) : null}
         {failed === attempt ? (
           <View style={styles.missing}>
-            <Text style={[styles.missingText, ink]}>This photo is not on your phone. It will load when you are online.</Text>
+            <Text style={[styles.missingText, ink]}>{text.record.photoNotHere}</Text>
           </View>
         ) : (
           <Animated.View style={[StyleSheet.absoluteFill, moved]}>
@@ -148,7 +149,7 @@ export function PhotoPager({ photos, first = 0, stored, subject, words }: {
   if (photos.length === 0)
     return (
       <View style={styles.missing}>
-        <Text style={[styles.missingText, ink]}>The photos of this record are no longer on iNaturalist.</Text>
+        <Text style={[styles.missingText, ink]}>{text.record.photosGone}</Text>
       </View>
     );
   return (
@@ -171,7 +172,7 @@ export function PhotoPager({ photos, first = 0, stored, subject, words }: {
           ? photos.map((photo, i) => (
               <ZoomablePhoto
                 key={photo.id} photo={photo} stored={stored.get(photo.id)} size={size} ink={ink}
-                label={`Photo ${i + 1} of ${photos.length}, ${subject}`}
+                label={text.record.photoLabel(i + 1, photos.length, subject)}
                 zoomed={zoomed} onZoomed={setZoomed}
               />
             ))
@@ -184,9 +185,9 @@ export function PhotoPager({ photos, first = 0, stored, subject, words }: {
         </View>
         {photos.length > 1 ? (
           <View style={styles.turn}>
-            <IconButton icon={ChevronLeft} label="Previous photo" disabled={zoomed || page === 0} onPress={() => turn(page - 1)} />
-            <Text style={[styles.count, ink]}>{`${page + 1} of ${photos.length}`}</Text>
-            <IconButton icon={ChevronRight} label="Next photo" disabled={zoomed || page === photos.length - 1} onPress={() => turn(page + 1)} />
+            <IconButton icon={ChevronLeft} label={text.previousPhoto} disabled={zoomed || page === 0} onPress={() => turn(page - 1)} />
+            <Text style={[styles.count, ink]}>{text.of(page + 1, photos.length)}</Text>
+            <IconButton icon={ChevronRight} label={text.nextPhoto} disabled={zoomed || page === photos.length - 1} onPress={() => turn(page + 1)} />
           </View>
         ) : null}
       </View>

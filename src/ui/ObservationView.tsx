@@ -1,8 +1,8 @@
 import { Link, useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
-import { plain } from '../core/plain';
 import type { Identification, Observation } from '../core/types';
+import { text } from '../text';
 import { useApp } from './app-state';
 import { ChevronDown, ChevronUp, ExternalLink } from './icons';
 import { PhotoPanel } from './PhotoPanel';
@@ -10,10 +10,10 @@ import { Button, Row, T } from './primitives';
 import { Slip } from './Slip';
 import { plainName, TaxonName } from './TaxonName';
 import { space, TOUCH, useTheme } from './theme';
-import { day, namedBy } from './words';
+import { day, namedBy, written } from './words';
 
 export const placeAndDate = (o: Observation) =>
-  [o.place, o.observedOn && day(o.observedOn)].filter(Boolean).join(', ') || 'No place or date';
+  [o.place, o.observedOn && day(o.observedOn)].filter(Boolean).join(', ') || text.record.noPlaceOrDate;
 
 /** The same as a sentence. In some languages a date already ends in a full stop. */
 export const placeAndDateSentence = (o: Observation) => placeAndDate(o).replace(/\.?$/, '.');
@@ -32,29 +32,28 @@ export function ObservationView({ observation: o, stored, above, children }: {
   return (
     <PhotoPanel
       observation={o} stored={stored} actions={children} tall={!!above}
-      subject={!o.taxon ? 'organism to name' : plainName(o.taxon)}
+      subject={!o.taxon ? text.record.toName : plainName(o.taxon)}
     >
       {above}
       <Record key={o.uuid} observation={o} />
       <Row>
         <T as="small" tone="quiet" style={styles.fill}>
-          {placeAndDate(o)}
-          {o.obscured ? '. Exact place hidden' : ''}
+          {o.obscured ? text.record.hiddenPlace(placeAndDate(o)) : placeAndDate(o)}
         </T>
         {online ? (
           <Link href={`https://www.inaturalist.org/observations/${o.id}`} asChild>
             {/* Link hands on neither its own target nor a style that is a function or a list. */}
-            <Pressable accessibilityLabel="Open on iNaturalist" style={styles.link} {...NEW_TAB}>
+            <Pressable accessibilityLabel={text.openOnINaturalist} style={styles.link} {...NEW_TAB}>
               <ExternalLink size={20} color={theme.accent} />
             </Pressable>
           </Link>
         ) : null}
       </Row>
-      {o.notes ? <T as="small" dir="auto">{plain(o.notes)}</T> : null}
+      {o.notes ? <T as="small" dir="auto">{written(o.notes)}</T> : null}
       {o.comments?.map((c) => (
         <View key={c.uuid}>
           <T as="small" tone="quiet">{c.login}, {day(c.createdAt)}</T>
-          <T as="small" dir="auto">{plain(c.body)}</T>
+          <T as="small" dir="auto">{written(c.body)}</T>
         </View>
       ))}
       <ToReport uuid={o.uuid} />
@@ -66,7 +65,7 @@ export function ToReport({ uuid }: { uuid: string }) {
   const router = useRouter();
   return (
     <View style={styles.report}>
-      <Button kind="plain" label="Report or hide someone" testID="to-report" onPress={() => router.push({ pathname: '/report/[uuid]', params: { uuid } })} />
+      <Button kind="plain" label={text.record.report} testID="to-report" onPress={() => router.push({ pathname: '/report/[uuid]', params: { uuid } })} />
     </View>
   );
 }
@@ -84,13 +83,13 @@ function Record({ observation: o }: { observation: Observation }) {
       <Pressable
         accessible accessibilityRole={expandable ? 'button' : 'text'}
         aria-expanded={expandable ? open : undefined}
-        accessibilityLabel={`On record: ${o.taxon ? plainName(o.taxon) : 'no name yet'}. ${by}`}
-        accessibilityHint={expandable ? (open ? 'Hides who named it' : 'Shows who named it') : undefined}
+        accessibilityLabel={text.record.onRecord(o.taxon ? plainName(o.taxon) : text.record.onRecordUnnamed, by)}
+        accessibilityHint={expandable ? (open ? text.record.hideNames : text.record.showNames) : undefined}
         disabled={!expandable} onPress={() => setOpen(!open)} testID="record"
         style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
       >
         <Slip>
-          {o.taxon ? <TaxonName taxon={o.taxon} large /> : <T as="heading" accessibilityRole="text">No name yet</T>}
+          {o.taxon ? <TaxonName taxon={o.taxon} large /> : <T as="heading" accessibilityRole="text">{text.record.noNameYet}</T>}
           <Row style={styles.by}>
             <T as="small" style={styles.fill}>{by}</T>
             {expandable ? <Chevron size={20} color={theme.quiet} /> : null}
@@ -110,8 +109,8 @@ export function Given({ identification: i, style }: {
     <Slip style={style}>
       <TaxonName taxon={i.taxon} />
       <T as="small">{i.login}, {day(i.createdAt)}</T>
-      {i.disagreement ? <T as="small">Disagrees with the name before</T> : null}
-      {i.body ? <T as="small" tone="quiet" dir="auto">{plain(i.body)}</T> : null}
+      {i.disagreement ? <T as="small">{text.record.disagrees}</T> : null}
+      {i.body ? <T as="small" tone="quiet" dir="auto">{written(i.body)}</T> : null}
     </Slip>
   );
 }

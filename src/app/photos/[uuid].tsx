@@ -2,8 +2,9 @@ import { useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Store } from '../../db/store';
-import { useLive } from '../../ui/app-state';
 import { starterRecord } from '../../starter';
+import { text } from '../../text';
+import { useLive } from '../../ui/app-state';
 import { placeAndDate } from '../../ui/ObservationView';
 import { PhotoPager } from '../../ui/PhotoPager';
 import { T } from '../../ui/primitives';
@@ -27,9 +28,9 @@ export default function Photos() {
   if (!data?.observation) return null;
   return (
     <Stand colour={ground} screen style={{ flex: 1, paddingBottom: insets.bottom }}>
-      <SheetHeader title="Photos" />
+      <SheetHeader title={text.titles.photos} />
       <PhotoPager
-        photos={data.observation.photos} first={first} stored={data.stored} subject="organism to name"
+        photos={data.observation.photos} first={first} stored={data.stored} subject={text.record.toName}
         words={<T as="small">{placeAndDate(data.observation)}</T>}
       />
     </Stand>

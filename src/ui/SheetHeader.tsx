@@ -1,6 +1,7 @@
 import { Stack, useRouter } from 'expo-router';
 import { useContext, type ReactNode } from 'react';
 import { Platform } from 'react-native';
+import { text } from '../text';
 import { X } from './icons';
 import { IconButton } from './primitives';
 import { Ground, useTheme } from './theme';
@@ -19,7 +20,7 @@ export function SheetHeader({ title, right }: { title: string; right?: ReactNode
         contentStyle: { backgroundColor: theme.page },
         headerRight: right ? () => <Ground.Provider value={ground}>{right}</Ground.Provider> : undefined,
         ...(Platform.OS === 'ios' && {
-          headerLeft: () => <IconButton icon={X} label="Close" testID="close" color={theme.ink} onPress={() => router.back()} />,
+          headerLeft: () => <IconButton icon={X} label={text.close} testID="close" color={theme.ink} onPress={() => router.back()} />,
         }),
       }}
     />

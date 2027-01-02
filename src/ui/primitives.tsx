@@ -20,7 +20,7 @@ const TYPE = {
 
 export function T({ as = 'body', tone = 'ink', dir = 'ltr', style, children, ...rest }: TextProps & {
   as?: keyof typeof TYPE; tone?: 'ink' | 'quiet' | 'warn' | 'onAccent';
-  /** The app is in English, and a browser would turn a line around that starts with a Hebrew name. 'auto' is for what people wrote. */
+  /** The app's own text runs left to right, and a browser would turn a line around that starts with a Hebrew name. 'auto' is for what people wrote. */
   dir?: 'ltr' | 'auto';
 }) {
   const theme = useTheme();

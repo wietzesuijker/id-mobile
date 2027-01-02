@@ -9,6 +9,7 @@ import { needsDisagreementAnswer } from '../../core/reconcile';
 import type { Observation, Taxon } from '../../core/types';
 import type { Store } from '../../db/store';
 import { openPhoto } from '../../platform/photos';
+import { text } from '../../text';
 import { useApp, useLive } from '../../ui/app-state';
 import { NameSearch } from '../../ui/NameSearch';
 import { Actions, Button, T } from '../../ui/primitives';
@@ -58,9 +59,9 @@ export default function NameScreen() {
   const { blind, few, preset, hidden } = data;
   // Coming from a held decision, only the comment shown with it is sent, never a draft from somewhere else.
   const body = step === null && preset ? (preset.body ?? '') : (typed ?? data.comment);
-  const setBody = (text: string) => {
-    drafts.set(uuid, text);
-    setTyped(text);
+  const setBody = (words: string) => {
+    drafts.set(uuid, words);
+    setTyped(words);
   };
   const ask = (taxon: Taxon): Step => ({ at: needsDisagreementAnswer(taxon, observation.taxon) ? 'coarser' : 'reveal', taxon });
   const now: Step = step ?? (preset ? { at: 'coarser', taxon: preset.taxon } : picked ? ask(picked) : { at: 'search' });
@@ -99,25 +100,25 @@ export default function NameScreen() {
     );
 
   const existing = observation.taxon!;
-  const by = namedBy(masked(observation, hidden).identifications.filter((i) => i.current).reverse());
+  const by = namedBy(masked(observation, hidden, text.record.someoneHidden).identifications.filter((i) => i.current).reverse());
   const another = (kind: 'plain' | 'tonal') => (
-    <Button kind={kind} grow={kind === 'tonal'} label="Choose another name" testID="another" onPress={() => setStep({ at: 'search' })} />
+    <Button kind={kind} grow={kind === 'tonal'} label={text.name.chooseAnother} testID="another" onPress={() => setStep({ at: 'search' })} />
   );
 
   if (now.at === 'reveal')
     return (
       <Asked
-        observation={observation} title="Two names" question="You see it differently"
+        observation={observation} title={text.titles.twoNames} question={text.name.differently}
         actions={
           <Actions>
-            <Button kind="tonal" grow label={`Keep ${plainName(now.taxon)}`} testID="keep" onPress={() => void save(now.taxon, null)} />
+            <Button kind="tonal" grow label={text.name.keep(plainName(now.taxon))} testID="keep" onPress={() => void save(now.taxon, null)} />
             {another('tonal')}
           </Actions>
         }
       >
-        <T style={styles.words}>Look again. Keep yours only if the photo shows it.</T>
+        <T style={styles.words}>{text.name.keepIfShown}</T>
         <Two>
-          <Half taxon={now.taxon} by="Your name" />
+          <Half taxon={now.taxon} by={text.yourName} />
           <Half taxon={existing} by={by} from={suggestedTo(observation, existing)} />
         </Two>
       </Asked>
@@ -125,19 +126,19 @@ export default function NameScreen() {
 
   const theirs = plainName(existing);
   return (
-    <Asked observation={observation} title="One question" question={`Could it still be ${theirs}?`} actions={another('plain')}>
+    <Asked observation={observation} title={text.titles.oneQuestion} question={text.name.couldItBe(theirs)} actions={another('plain')}>
       <View style={styles.words}>
         <TaxonName taxon={existing} />
         <T as="small" tone="quiet">{by}</T>
       </View>
       <Two>
         <Answer testID="unsure" onPress={() => void save(now.taxon, false)}>
-          <T as="strong">Maybe. I am only sure it is <Among taxon={now.taxon} /></T>
-          <T as="small">Does not count against {theirs}</T>
+          <T as="strong"><Among taxon={now.taxon} say={text.name.maybe} /></T>
+          <T as="small">{text.name.notAgainst(theirs)}</T>
         </Answer>
         <Answer testID="disagree" onPress={() => void save(now.taxon, true)}>
-          <T as="strong">No. It is <Among taxon={now.taxon} />, but not {theirs}</T>
-          <T as="small">Counts against {theirs}</T>
+          <T as="strong"><Among taxon={now.taxon} say={(level) => text.name.no(level, theirs)} /></T>
+          <T as="small">{text.name.against(theirs)}</T>
         </Answer>
       </Two>
     </Asked>
@@ -175,7 +176,7 @@ function Half({ taxon, by, from }: { taxon: Taxon; by: string; from?: string | n
       {reference ? (
         <Image
           source={openPhoto(reference.uri)} style={styles.photo} contentFit="cover" cachePolicy="memory"
-          accessibilityLabel={`Another photo of ${plainName(taxon)}`}
+          accessibilityLabel={text.round.anotherPhoto(plainName(taxon))}
         />
       ) : null}
       <View style={styles.cell}>

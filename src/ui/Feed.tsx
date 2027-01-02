@@ -3,13 +3,13 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { KeptSize } from '../db/packs';
 import { tripLacks } from '../sync/download';
+import { text } from '../text';
 import { useApp } from './app-state';
 import type { HomeState } from './home';
 import { Trash2 } from './icons';
 import { Actions, Button, IconButton, T } from './primitives';
 import { Thumb } from './Slip';
 import { space } from './theme';
-import { plural } from './words';
 
 const SIDE = 132;
 
@@ -29,12 +29,12 @@ export function Feed({ pack, photos, lacks }: HomeState['feeds'][number]) {
   const referencesMissing = passing ? lacking('medium') : pack.referencesMissing;
   const incomplete = photosMissing > 0 || !pack.namesReady || tripLacks(pack) > 0 || (!!trip && referencesMissing + pack.nearbyMissing > 0);
   const toCome = photosMissing + referencesMissing;
-  const waiting = left === 0 ? (busy && !pack.exhausted ? 'Looking for photos' : 'All done') : `${left} ${practice ? 'to learn from' : 'to name'}`;
-  const status = busy && tripLacks(pack) > 0 ? `saving ${pack.total} of ${trip}`
-    : busy && toCome > 0 ? `saving ${plural(toCome, 'photo')}`
-    : busy && incomplete ? 'saving names'
-      : incomplete ? 'not all saved on this phone yet' : trip ? 'all saved, works without signal' : 'saved on this phone';
-  const line = passing && (busy || !incomplete) ? waiting : `${waiting}, ${status}`;
+  const waiting = left === 0 ? (busy && !pack.exhausted ? text.feed.looking : text.feed.done) : (practice ? text.feed.toLearn : text.feed.toName)(left);
+  const status = busy && tripLacks(pack) > 0 ? text.feed.savingTrip(pack.total, trip!)
+    : busy && toCome > 0 ? text.feed.savingPhotos(toCome)
+    : busy && incomplete ? text.feed.savingNames
+      : incomplete ? text.feed.notAllSaved : trip ? text.feed.tripSaved : text.feed.saved;
+  const line = passing && (busy || !incomplete) ? waiting : text.feed.line(waiting, status);
   const open = () => (practice
     ? router.push({ pathname: '/round', params: { feed: pack.id } })
     : router.push({ pathname: '/pack/[id]', params: { id: pack.id } }));
@@ -48,14 +48,14 @@ export function Feed({ pack, photos, lacks }: HomeState['feeds'][number]) {
           <T as="heading" accessibilityRole="text">{pack.label}</T>
           <T as="small" tone="quiet">{line}</T>
         </Pressable>
-        <IconButton icon={Trash2} label={`Delete ${pack.label}`} onPress={() => setAsking(true)} disabled={busy || asking} />
+        <IconButton icon={Trash2} label={text.feed.remove(pack.label)} onPress={() => setAsking(true)} disabled={busy || asking} />
       </View>
       {asking ? (
         <View style={styles.ask}>
-          <T>Delete these photos from this phone? {practice ? 'The species you matched stay.' : 'Names you have not sent stay in Your names.'}</T>
+          <T>{practice ? text.feed.removePractice : text.feed.removeNames}</T>
           <Actions>
-            <Button kind="tonal" label="Keep" grow onPress={() => setAsking(false)} />
-            <Button kind="plain" label="Delete" grow disabled={busy} onPress={() => void remove(pack.id)} />
+            <Button kind="tonal" label={text.feed.keep} grow onPress={() => setAsking(false)} />
+            <Button kind="plain" label={text.feed.delete} grow disabled={busy} onPress={() => void remove(pack.id)} />
           </Actions>
         </View>
       ) : photos.length > 0 ? (
@@ -67,8 +67,8 @@ export function Feed({ pack, photos, lacks }: HomeState['feeds'][number]) {
       ) : null}
       {asking || busy || (!incomplete && referencesMissing === 0) ? null : (
         <View style={styles.ask}>
-          {online ? <Button kind="tonal" label={incomplete ? 'Finish the download' : 'Get the missing species photos'} onPress={() => void fill(pack.id)} />
-            : incomplete ? <T as="small">Connect to finish the download.</T> : null}
+          {online ? <Button kind="tonal" label={incomplete ? text.feed.finish : text.feed.missingPhotos} onPress={() => void fill(pack.id)} />
+            : incomplete ? <T as="small">{text.feed.connectToFinish}</T> : null}
         </View>
       )}
     </View>

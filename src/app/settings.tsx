@@ -6,13 +6,14 @@ import { ApiError } from '../api/client';
 import { CLIENT_ID } from '../api/session';
 import { LANGUAGES, type Language } from '../core/language';
 import type { Store } from '../db/store';
+import { text } from '../text';
 import { useApp, useLive } from '../ui/app-state';
 import { REPO, report } from '../ui/Failed';
 import { namesIn, phoneLanguages } from '../ui/language';
 import { Page } from '../ui/Page';
 import { Choice, Part } from '../ui/Part';
 import { Actions, Button, T } from '../ui/primitives';
-import { megabytes, REFUSED } from '../ui/words';
+import { megabytes } from '../ui/words';
 
 const facts = async (store: Store) => ({
   bytes: await store.photoBytes(), groups: (await store.packs()).length,
@@ -20,15 +21,10 @@ const facts = async (store: Store) => ({
   names: await namesIn(store), hidden: await store.hidden(),
 });
 
-const SENDING = [
-  { value: 'auto', label: 'As I go', text: 'Each name goes to iNaturalist when you move on to the next photo. Without signal it goes later.' },
-  { value: 'asked', label: 'Only when I press send', text: 'Names wait in Your names until you press send there.' },
-];
-const AHEAD = [
-  { value: 'auto', label: 'Automatic', text: 'Everything on a good connection, a few on mobile data or a slow one.' },
-  { value: 'all', label: 'Everything', text: 'On mobile data too.' },
-  { value: 'few', label: 'Only a few', text: 'The next five records. A trip still saves everything.' },
-];
+const choicesOf = (options: Record<string, { label: string; says: string }>) =>
+  Object.entries(options).map(([value, { label, says }]) => ({ value, label, text: says }));
+const SENDING = choicesOf(text.setup.sending);
+const AHEAD = choicesOf(text.setup.ahead);
 
 const byName = (Object.keys(LANGUAGES) as Language[]).sort((a, b) => LANGUAGES[a].localeCompare(LANGUAGES[b]));
 
@@ -47,7 +43,7 @@ export default function SettingsScreen() {
       await signIn();
     } catch (e) {
       setProblem(e instanceof ApiError && e.kind === 'offline'
-        ? 'iNaturalist did not answer. Check your connection and try again.' : 'Sign-in did not finish. Try again.');
+        ? text.couldNot.offline : text.setup.notFinished);
     } finally {
       setBusy(false);
     }
@@ -62,81 +58,79 @@ export default function SettingsScreen() {
   return (
     <Page>
       <Part>
-        <T as="title">iNaturalist account</T>
+        <T as="title">{text.setup.account}</T>
         {login ? (
           <>
-            <T>Signed in as {login}</T>
-            <T as="small" tone="quiet">Signing out removes the sign-in from this phone. Your names stay, and so does everything you have sent.</T>
-            <Button kind="tonal" label="Sign out" onPress={() => void signOut()} />
+            <T>{text.setup.signedInAs(login)}</T>
+            <T as="small" tone="quiet">{text.setup.signOutNote}</T>
+            <Button kind="tonal" label={text.setup.signOut} onPress={() => void signOut()} />
           </>
         ) : CLIENT_ID ? (
           <>
-            <T>You need an account to send names and reports. Everything else works without one.</T>
+            <T>{text.setup.whyAccount}</T>
             {data.sending === 'asked' ? null
-              : <T>Once you sign in, each new name is sent as you go. You can change that under Connection.</T>}
-            <T>By signing in you agree to iNaturalist&apos;s Terms and Community Guidelines, and to give only names and comments you would stand behind, with no abuse.</T>
-            <Button kind="tonal" label="Read the Terms" onPress={() => void openBrowserAsync('https://www.inaturalist.org/pages/terms')} />
-            <Button kind="tonal" label="Read the Community Guidelines" onPress={() => void openBrowserAsync('https://www.inaturalist.org/pages/community+guidelines')} />
-            <Button label="Agree and sign in with iNaturalist" busy={busy || sending} testID="sign-in" onPress={() => void start()} />
+              : <T>{text.setup.sentAsYouGo}</T>}
+            <T>{text.setup.agree}</T>
+            <Button kind="tonal" label={text.setup.terms} onPress={() => void openBrowserAsync('https://www.inaturalist.org/pages/terms')} />
+            <Button kind="tonal" label={text.setup.guidelines} onPress={() => void openBrowserAsync('https://www.inaturalist.org/pages/community+guidelines')} />
+            <Button label={text.setup.agreeAndSignIn} busy={busy || sending} testID="sign-in" onPress={() => void start()} />
           </>
         ) : (
-          <T>This version of the app cannot sign in yet, so your names stay on this phone. Everything else works.</T>
+          <T>{text.setup.cannotSignIn}</T>
         )}
         {problem ? <T tone="warn" accessibilityLiveRegion="polite">{problem}</T> : null}
       </Part>
       <Part>
-        <T as="title">Connection</T>
-        {CLIENT_ID ? <Choice title="Send my names" options={SENDING} chosen={data.sending} onChoose={(v) => save('sending', v)} /> : null}
-        <Choice title="Save photos ahead" options={AHEAD} chosen={data.ahead} onChoose={(v) => save('ahead', v)} />
+        <T as="title">{text.setup.connection}</T>
+        {CLIENT_ID ? <Choice title={text.setup.sendNames} options={SENDING} chosen={data.sending} onChoose={(v) => save('sending', v)} /> : null}
+        <Choice title={text.setup.saveAhead} options={AHEAD} chosen={data.ahead} onChoose={(v) => save('ahead', v)} />
       </Part>
       <Part>
-        <T as="title">Species names</T>
+        <T as="title">{text.setup.speciesNames}</T>
         <Choice
-          title="Language" chosen={data.names} onChoose={(v) => save('names', v)}
+          title={text.setup.language} chosen={data.names} onChoose={(v) => save('names', v)}
           options={languages.map((value) => ({ value, label: LANGUAGES[value] }))}
         />
-        <T as="small" tone="quiet">Where a species has no name in this language, you see its scientific name.</T>
-        {everyLanguage ? null : <Button kind="tonal" label="Other languages" testID="other-languages" onPress={() => setEveryLanguage(true)} />}
+        <T as="small" tone="quiet">{text.setup.noNameInLanguage}</T>
+        {everyLanguage ? null : <Button kind="tonal" label={text.setup.otherLanguages} testID="other-languages" onPress={() => setEveryLanguage(true)} />}
       </Part>
       {data.hidden.length > 0 || back ? (
         <Part>
-          <T as="title">People you hid</T>
-          <T>Their records, comments and notes do not show in your groups. Names you gave on them stay. Only this phone knows.</T>
-          {data.hidden.map((p) => <Button key={p} kind="tonal" label={`Show ${p} again`} onPress={() => show(p)} />)}
+          <T as="title">{text.setup.hidden}</T>
+          <T>{text.setup.hiddenText}</T>
+          {data.hidden.map((p) => <Button key={p} kind="tonal" label={text.setup.showAgain(p)} onPress={() => show(p)} />)}
           <View accessibilityLiveRegion="polite">
-            {back ? <T tone={back.failed ? 'warn' : 'ink'}>{back.failed ? REFUSED.unsaved : `You see ${back.person} again.`}</T> : null}
+            {back ? <T tone={back.failed ? 'warn' : 'ink'}>{back.failed ? text.refused.unsaved : text.setup.shownAgain(back.person)}</T> : null}
           </View>
         </Part>
       ) : null}
       <Part>
-        <T as="title">Storage</T>
-        <T>Photos take {megabytes(data.bytes)} on this phone.</T>
+        <T as="title">{text.setup.storage}</T>
+        <T>{text.setup.photosTake(megabytes(data.bytes))}</T>
         {!data.groups ? null : asking ? (
           <>
             <T accessibilityLiveRegion="polite">
-              Remove every group and its photos from this phone? Names you have not sent stay, with their photos. So do your answers in practice and what others said about the names you sent.
+              {text.setup.askRemove}
             </T>
             <Actions>
-              <Button kind="tonal" grow label="Keep them" onPress={() => setAsking(false)} />
+              <Button kind="tonal" grow label={text.setup.keepThem} onPress={() => setAsking(false)} />
               <Button
-                kind="tonal" grow label="Remove them" testID="clear-now" disabled={downloading}
+                kind="tonal" grow label={text.setup.removeThem} testID="clear-now" disabled={downloading}
                 onPress={() => { setAsking(false); void clear(); }}
               />
             </Actions>
           </>
         ) : (
-          <Button kind="tonal" label="Remove every group and its photos" testID="clear" disabled={downloading} onPress={() => setAsking(true)} />
+          <Button kind="tonal" label={text.setup.removeAll} testID="clear" disabled={downloading} onPress={() => setAsking(true)} />
         )}
-        {downloading && data.groups ? <T as="small" tone="quiet">You can do this once the download is finished.</T> : null}
+        {downloading && data.groups ? <T as="small" tone="quiet">{text.setup.afterDownload}</T> : null}
       </Part>
       <Part>
-        <T as="title">About</T>
-        <T>
-          Namely Wild {Constants.expoConfig?.version} is an independent app. It is not made or endorsed by iNaturalist. Names and photos belong to the people credited on them.
-        </T>
-        <Button kind="tonal" label="Privacy" onPress={() => void openBrowserAsync(`${REPO}/blob/main/PRIVACY.md`)} />
-        <Button kind="tonal" label="Source code and licences" onPress={() => void openBrowserAsync(REPO)} />
-        <Button kind="tonal" label="Report a problem" onPress={() => report()} />
+        <T as="title">{text.setup.about}</T>
+        <T>{text.setup.aboutText(Constants.expoConfig?.version ?? '')}</T>
+        <Button kind="tonal" label={text.setup.privacy} onPress={() => void openBrowserAsync(`${REPO}/blob/main/PRIVACY.md`)} />
+        <Button kind="tonal" label={text.setup.source} onPress={() => void openBrowserAsync(REPO)} />
+        <Button kind="tonal" label={text.setup.reportProblem} onPress={() => report()} />
       </Part>
     </Page>
   );

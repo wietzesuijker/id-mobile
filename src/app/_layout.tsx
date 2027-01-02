@@ -15,9 +15,11 @@ import { useEffect, useState } from 'react';
 import { Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { signedInAs } from '../api/session';
+import { NewerData } from '../db/db';
 import { openAppDb } from '../db/open';
 import { createStore, type Store } from '../db/store';
 import { start } from '../platform/start';
+import { text } from '../text';
 import { AppProvider } from '../ui/app-state';
 import { Failed, ScreenFailed } from '../ui/Failed';
 import { ArrowLeft, X } from '../ui/icons';
@@ -53,15 +55,15 @@ const sheet = (title: string) => ({
   title,
   presentation: 'modal' as const,
   ...(Platform.OS === 'ios' && {
-    headerLeft: () => <IconButton icon={X} label="Close" testID="close" onPress={() => router.back()} />,
+    headerLeft: () => <IconButton icon={X} label={text.close} testID="close" onPress={() => router.back()} />,
   }),
 });
 
 /** Stands in for the whole app, when what surrounds the screens threw. */
 export function ErrorBoundary({ error }: ErrorBoundaryProps) {
   return (
-    <Failed title="The app stopped working" error={error} retry={() => void reloadAppAsync()}>
-      Nothing was deleted. If this keeps happening, please report it.
+    <Failed title={text.start.stopped} error={error} retry={() => void reloadAppAsync()}>
+      {text.start.nothingDeleted}
     </Failed>
   );
 }
@@ -99,15 +101,15 @@ export default function Layout() {
   }, [ready, late]);
   if (!ready)
     return late && (
-      <Failed title="Namely Wild is slow to open" error={late} retry={() => void reloadAppAsync()}>
-        Nothing was deleted. If it does not open, close the app and start it again.
+      <Failed title={text.start.slow} error={late} retry={() => void reloadAppAsync()}>
+        {text.start.slowText}
       </Failed>
     );
 
   if ('error' in boot)
     return (
-      <Failed title="Your data could not be opened" error={boot.error} retry={() => void reloadAppAsync()}>
-        {boot.error.message}
+      <Failed title={text.start.dataNotOpened} error={boot.error} retry={() => void reloadAppAsync()}>
+        {boot.error instanceof NewerData ? text.start.newerData : boot.error.message}
       </Failed>
     );
 
@@ -126,22 +128,22 @@ export default function Layout() {
             // Safari keeps the browser version's own arrow in its first colour when the page changes.
             ...(Platform.OS === 'web' && {
               headerLeft: ({ canGoBack, ...button }) => canGoBack && (
-                <HeaderBackButton {...button} style={styles.back} onPress={router.back} backImage={({ tintColor }) => <ArrowLeft color={tintColor} size={24} />} />
+                <HeaderBackButton {...button} accessibilityLabel={text.back(button.label)} style={styles.back} onPress={router.back} backImage={({ tintColor }) => <ArrowLeft color={tintColor} size={24} />} />
               ),
             }),
           }}
         >
           <Stack.Screen name="index" options={{ title: 'Namely Wild', headerShown: false }} />
-          <Stack.Screen name="round" options={{ title: 'Look-alikes', headerShown: false }} />
+          <Stack.Screen name="round" options={{ title: text.titles.round, headerShown: false }} />
           <Stack.Screen name="new" options={{ title: '' }} />
           <Stack.Screen name="pack/[id]" options={{ title: '' }} />
-          <Stack.Screen name="name/[uuid]" options={sheet('Name it')} />
-          <Stack.Screen name="photos/[uuid]" options={sheet('Photos')} />
-          <Stack.Screen name="compare/[uuid]" options={sheet('Compare')} />
-          <Stack.Screen name="report/[uuid]" options={sheet('Report or hide')} />
-          <Stack.Screen name="review/[uuid]" options={{ title: 'Your name' }} />
-          <Stack.Screen name="outbox" options={{ title: 'Your names' }} />
-          <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+          <Stack.Screen name="name/[uuid]" options={sheet(text.titles.name)} />
+          <Stack.Screen name="photos/[uuid]" options={sheet(text.titles.photos)} />
+          <Stack.Screen name="compare/[uuid]" options={sheet(text.titles.compare)} />
+          <Stack.Screen name="report/[uuid]" options={sheet(text.titles.report)} />
+          <Stack.Screen name="review/[uuid]" options={{ title: text.yourName }} />
+          <Stack.Screen name="outbox" options={{ title: text.yourNames }} />
+          <Stack.Screen name="settings" options={{ title: text.settings }} />
         </Stack>
       </AppProvider>
     </GestureHandlerRootView>

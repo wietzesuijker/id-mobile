@@ -1,3 +1,5 @@
+import { textLanguage } from '../text';
+
 const base = `${process.env.EXPO_BASE_URL ?? ''}/`;
 
 const ours = (entries: PerformanceEntryList) => entries.map((entry) => entry.name)
@@ -28,8 +30,9 @@ async function keepShell() {
   }
 }
 
-/** Lets the page open without a connection, and asks the browser not to clear its data. */
+/** Says which language the page is in, lets it open without a connection, and asks the browser not to clear its data. */
 export function start() {
+  document.documentElement.lang = textLanguage;
   if (__DEV__ || !('serviceWorker' in navigator)) return;
   void navigator.serviceWorker.register(`${base}sw.js`, { scope: base });
   void navigator.storage?.persist?.();

@@ -7,6 +7,7 @@ import { rich } from '../core/colour';
 import type { Focus, PackFilter, PackKind } from '../core/filter';
 import type { Position } from '../core/types';
 import { here } from '../platform/here';
+import { text } from '../text';
 import { useApp } from '../ui/app-state';
 import { useBegin } from '../ui/begin';
 import { type Choice, Finder, useFinder } from '../ui/Finder';
@@ -17,29 +18,11 @@ import { Actions, Button, Chip, T } from '../ui/primitives';
 import { Stand } from '../ui/Stand';
 import { plainName } from '../ui/TaxonName';
 import { BRAND, radius, space, useTheme } from '../ui/theme';
-import { couldNot } from '../ui/words';
 
 const TRIPS = [null, 50, 100, 200];
 /** Twenty insect records took 10 MB with the photos of the species to compare. */
 const MB_EACH = 0.5;
-const ORDERS = { random: 'A mix', newest: 'Newest', waited: 'Waited a week', oldest: 'Oldest' } as const;
-const RECORDS: Record<Focus | 'all', { label: string; says: string }> = {
-  finish: {
-    label: 'One more name needed',
-    says: 'Someone has named the species. If you reach the same one on your own, the record will probably become research grade.',
-  },
-  stuck: { label: 'Stuck above species', says: 'Named only as far as a genus, a family or wider. One step closer already helps.' },
-  threatened: {
-    label: 'Listed as threatened',
-    says: 'Species with a threatened status somewhere. iNaturalist hides the exact place of some of these.',
-  },
-  introduced: { label: 'Introduced there', says: 'Species that people brought to the place where the photo was taken.' },
-  unexpected: {
-    label: 'Not expected there',
-    says: 'iNaturalist does not expect the species at that place. The name may be wrong, the species may be new there, or the map it uses may have a gap.',
-  },
-  all: { label: 'All that wait', says: 'Every record with a photo that still needs a name.' },
-};
+const { orders: ORDERS, records: RECORDS } = text.begin;
 
 type What = { group: GroupKey } | { taxon: Choice } | null;
 type Where = { kind: 'near' } | { kind: 'place'; place: Choice | null } | { kind: 'anywhere' };
@@ -62,7 +45,7 @@ function filterOf({ what, where, records, order, trip }: Setup, near: Position |
   };
 }
 
-const nameOf = (what: NonNullable<What>) => ('taxon' in what ? what.taxon.label : GROUP[what.group].name);
+const nameOf = (what: NonNullable<What>) => ('taxon' in what ? what.taxon.label : text.groups[what.group]);
 
 /** Someone says what they know, and gets photos of exactly that to put a name to. */
 export default function KnowAGroup() {
@@ -101,7 +84,7 @@ function Form({ setup, change, learn }: {
   const [busy, setBusy] = useState<PackKind | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const taxa = useFinder(async (q) =>
-    (await api.searchTaxa(q)).map((t) => ({ id: t.id, label: plainName(t), detail: `${t.rank} ${t.name}` })));
+    (await api.searchTaxa(q)).map((t) => ({ id: t.id, label: plainName(t), detail: text.ranked(t.rank).join(t.name) })));
   const places = useFinder((q) => api.searchPlaces(q));
   const { what, where, records, order, trip = null } = setup;
   const set = (part: Partial<Setup>) => { change(part); setProblem(null); };
@@ -114,7 +97,7 @@ function Form({ setup, change, learn }: {
     if (!what) return;
     if (where.kind === 'place' && !where.place) {
       await places.run();
-      setProblem(places.query.trim() ? `Choose what you mean by “${places.query.trim()}” above.` : 'Choose a place above, or “Anywhere”.');
+      setProblem(places.query.trim() ? text.begin.chooseMeant(places.query.trim()) : text.begin.choosePlace);
       return;
     }
     setBusy(kind);
@@ -122,21 +105,21 @@ function Form({ setup, change, learn }: {
     try {
       const near = where.kind === 'near' ? await here() : null;
       if (where.kind === 'near' && !near) {
-        setProblem('This phone did not say where it is. Choose a place by name instead.');
+        setProblem(text.begin.noPosition);
         return;
       }
       const id = await beginFeed(nameOf(what), filterOf(setup, near, kind), kind);
       if (!id) {
-        setProblem(kind === 'practice' ? 'Nobody has settled enough records of these there yet. Try a wider group or place.'
-          : order === 'waited' ? 'Nothing there has waited a week for a name. Try “A mix”, or a wider group or place.'
-            : 'Nothing there waits for this right now. Try other records, or a wider group or place.');
+        setProblem(kind === 'practice' ? text.begin.noneToLearn
+          : order === 'waited' ? text.begin.noneWaited
+            : text.begin.noneWait);
         return;
       }
       // Losing what this screen remembers is no reason to call it a failure.
       await store.saveSetting(SETTING, JSON.stringify(setup)).catch(() => {});
       router.replace(kind === 'practice' ? { pathname: '/round', params: { feed: id } } : { pathname: '/pack/[id]', params: { id } });
     } catch (e) {
-      setProblem(couldNot[e instanceof ApiError ? e.kind : 'unsaved']);
+      setProblem(text.couldNot[e instanceof ApiError ? e.kind : 'unsaved']);
     } finally {
       setBusy(null);
     }
@@ -153,8 +136,8 @@ function Form({ setup, change, learn }: {
       <>
         {header}
         <Page>
-          <T as="title">{learn ? 'What do you want to learn?' : 'What do you know?'}</T>
-          <Finder label="Search for a family, a genus or a species" chosen={null} finder={taxa} onChoose={(taxon) => { if (taxon) set({ what: { taxon } }); }} />
+          <T as="title">{learn ? text.begin.learnTitle : text.begin.title}</T>
+          <Finder label={text.begin.searchGroup} chosen={null} finder={taxa} onChoose={(taxon) => { if (taxon) set({ what: { taxon } }); }} />
           <View style={[styles.wrap, { gap: space.m }]}>
             {GROUP_KEYS.map((g) => <GroupTile key={g} group={g} width={tile} onPress={() => set({ what: { group: g } })} />)}
           </View>
@@ -169,12 +152,12 @@ function Form({ setup, change, learn }: {
         bar={
           <>
             {problem ? <T tone="warn" accessibilityLiveRegion="polite">{problem}</T> : null}
-            {online ? null : <T as="small">Connect to get new photos.</T>}
+            {online ? null : <T as="small">{text.begin.connect}</T>}
             <Actions>
               {unnamed(what) ? null : (
-                <Button label="Learn them first" kind={learn ? 'filled' : 'tonal'} grow busy={busy === 'practice'} disabled={busy !== null} onPress={() => void begin('practice')} testID="learn" />
+                <Button label={text.begin.learnFirst} kind={learn ? 'filled' : 'tonal'} grow busy={busy === 'practice'} disabled={busy !== null} onPress={() => void begin('practice')} testID="learn" />
               )}
-              <Button label="Name photos" icon={ArrowRight} kind={learn && !unnamed(what) ? 'tonal' : 'filled'} grow busy={busy === 'identify'} disabled={busy !== null} onPress={() => void begin('identify')} testID="download" />
+              <Button label={text.begin.namePhotos} icon={ArrowRight} kind={learn && !unnamed(what) ? 'tonal' : 'filled'} grow busy={busy === 'identify'} disabled={busy !== null} onPress={() => void begin('identify')} testID="download" />
             </Actions>
           </>
         }
@@ -183,21 +166,21 @@ function Form({ setup, change, learn }: {
           {'group' in what ? <Image source={GROUP[what.group].photo} contentFit="cover" accessibilityLabel="" style={[styles.photo, { backgroundColor: theme.card }]} /> : null}
           <View style={styles.names}>
             <T as="title">{nameOf(what)}</T>
-            <View style={styles.wrap}><Button label="Choose another" kind="tonal" onPress={() => set({ what: null })} /></View>
+            <View style={styles.wrap}><Button label={text.begin.chooseAnother} kind="tonal" onPress={() => set({ what: null })} /></View>
           </View>
         </View>
-        <Part title="Where">
+        <Part title={text.begin.where}>
           <View style={styles.wrap} accessibilityRole="radiogroup">
-            <Chip label="Near me" selected={where.kind === 'near'} onPress={() => set({ where: { kind: 'near' } })} />
-            <Chip label="Anywhere" selected={where.kind === 'anywhere'} onPress={() => set({ where: { kind: 'anywhere' } })} />
-            <Chip label="A place" selected={where.kind === 'place'} onPress={() => set({ where: { kind: 'place', place: null } })} />
+            <Chip label={text.begin.near} selected={where.kind === 'near'} onPress={() => set({ where: { kind: 'near' } })} />
+            <Chip label={text.begin.anywhere} selected={where.kind === 'anywhere'} onPress={() => set({ where: { kind: 'anywhere' } })} />
+            <Chip label={text.begin.aPlace} selected={where.kind === 'place'} onPress={() => set({ where: { kind: 'place', place: null } })} />
           </View>
           {where.kind === 'place' ? (
-            <Finder label="Country, region or park" chosen={where.place} finder={places} onChoose={(place) => set({ where: { kind: 'place', place } })} />
+            <Finder label={text.begin.searchPlace} chosen={where.place} finder={places} onChoose={(place) => set({ where: { kind: 'place', place } })} />
           ) : null}
         </Part>
         {unnamed(what) ? null : (
-          <Part title="Which records">
+          <Part title={text.begin.which}>
             <View style={styles.wrap} accessibilityRole="radiogroup">
               {(Object.keys(RECORDS) as (keyof typeof RECORDS)[]).map((r) => (
                 <Chip key={r} label={RECORDS[r].label} selected={records === r} onPress={() => set({ records: r })} />
@@ -206,25 +189,24 @@ function Form({ setup, change, learn }: {
             <T>{RECORDS[records].says}</T>
           </Part>
         )}
-        <Part title="Which first">
+        <Part title={text.begin.first}>
           <View style={styles.wrap} accessibilityRole="radiogroup">
             {(Object.keys(ORDERS) as (keyof typeof ORDERS)[]).map((o) => (
               <Chip key={o} label={ORDERS[o]} selected={order === o} onPress={() => set({ order: o })} />
             ))}
           </View>
           {order === 'newest' ? (
-            <T as="small" tone="quiet">Other people often get to new records within a week. Name these soon, or choose “Waited a week”.</T>
+            <T as="small" tone="quiet">{text.begin.newestNote}</T>
           ) : null}
         </Part>
-        <Part title="How many">
+        <Part title={text.begin.howMany}>
           <View style={styles.wrap} accessibilityRole="radiogroup">
             {TRIPS.map((t) => (
-              <Chip key={t} label={t ? `${t} for a trip` : 'A few at a time'} selected={trip === t} onPress={() => set({ trip: t })} />
+              <Chip key={t} label={t ? text.begin.forATrip(t) : text.begin.aFew} selected={trip === t} onPress={() => set({ trip: t })} />
             ))}
           </View>
           <T>
-            {trip ? `About ${trip * MB_EACH} MB, also on mobile data. Keep the app open until Home says they are all saved. Then you can name them without signal.`
-              : 'More come as you go, whenever you are connected.'}
+            {trip ? text.begin.tripText(trip * MB_EACH) : text.begin.aFewText}
           </T>
         </Part>
       </Page>

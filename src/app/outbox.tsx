@@ -5,8 +5,8 @@ import { FlatList, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CLIENT_ID } from '../api/session';
 import { masked } from '../core/hidden';
-import { plain } from '../core/plain';
 import { SENT_SHOWN, type DecisionRecord, type SentName, type Store } from '../db/store';
+import { text } from '../text';
 import { useApp, useLive, useSentNames, useWaits } from '../ui/app-state';
 import { Send } from '../ui/icons';
 import { Entry, Tile, useWall } from '../ui/Journal';
@@ -15,13 +15,13 @@ import { Button, Empty, T } from '../ui/primitives';
 import { usePictures } from '../ui/questions';
 import { plainName } from '../ui/TaxonName';
 import { space } from '../ui/theme';
-import { day, describe, goesAlone, HELD, heard, lostAnswer, plural, STOPPED } from '../ui/words';
+import { day, describe, goesAlone, heard, lostAnswer, written } from '../ui/words';
 
-const tooSaid = ({ result }: SentName) => (result?.kind === 'agreed' ? `${result.other.login} says so too` : '');
+const tooSaid = ({ result }: SentName) => (result?.kind === 'agreed' ? text.names.tooSaid(result.other.login) : '');
 
 const decisions = async (store: Store) => {
   const [all, hidden] = await Promise.all([store.decisions(), store.hidden()]);
-  return all.map((d) => ({ ...d, observation: masked(d.observation, hidden) }));
+  return all.map((d) => ({ ...d, observation: masked(d.observation, hidden, text.record.someoneHidden) }));
 };
 
 /** What became of the names someone gave: to look at again, still to send, and what others said since. */
@@ -71,20 +71,20 @@ export default function YourNames() {
   );
 
   const unsent = (d: DecisionRecord) => decided(d, lostAnswer(d, sending)?.title
-    ?? (d.state === 'sending' ? 'Sending' : d.observation.place || d.observation.observer));
+    ?? (d.state === 'sending' ? text.names.sending : d.observation.place || d.observation.observer));
 
   const rows: ReactElement[] = [
     ...held.map((d) => (
       <Entry
         key={d.observation.uuid} testID="decision-held" photo={d.observation.photos[0]} picture={picture} taxon={d.observation.taxon} where={placeAndDate(d.observation)}
-        title={HELD[d.reason!].title} label="Photo to look at again" action="Look again" onPress={review(d.observation.uuid)}
+        title={text.held[d.reason!].title} label={text.names.photoAgain} action={text.lookAgain} onPress={review(d.observation.uuid)}
       >
-        <T>{d.decision.kind === 'pass' ? 'You gave it no name.' : `You said ${describe(d.decision)}.`} It is not sent yet.</T>
+        <T>{text.names.notSentYet(d.decision.kind === 'pass' ? text.noNameGiven : text.names.youSaid(describe(d.decision)))}</T>
       </Entry>
     )),
-    ...(asking.length ? [<Title key="ready">{CLIENT_ID ? 'Ready to send' : 'On this phone'}</Title>] : []),
+    ...(asking.length ? [<Title key="ready">{CLIENT_ID ? text.readyToSend : text.onThisPhone}</Title>] : []),
     ...wall('ready', asking.map(unsent)),
-    ...(going.length ? [<Title key="going">On the way</Title>] : []),
+    ...(going.length ? [<Title key="going">{text.names.onTheWay}</Title>] : []),
     ...wall('going', going.map(unsent)),
     ...sent.flatMap((n) => {
       const since = n.result;
@@ -93,61 +93,59 @@ export default function YourNames() {
       return (
         <Entry
           key={n.uuid} testID={`sent-${since.kind}`} photo={n.photo ?? undefined} picture={picture} taxon={n.taxon}
-          where={n.record ? placeAndDate(n.record) : undefined} title={heard(n.taxon, since)} label={`Photo you named ${plainName(n.taxon)}`}
-          action={n.record ? 'See the record' : 'See it on iNaturalist'} onPress={open(n)}
+          where={n.record ? placeAndDate(n.record) : undefined} title={heard(n.taxon, since)} label={text.names.photoNamed(plainName(n.taxon))}
+          action={n.record ? text.names.seeRecord : text.names.seeOnINaturalist} onPress={open(n)}
         >
-          {other.body ? <T>{other.login} wrote: <T dir="auto">{plain(other.body)}</T></T> : null}
+          {other.body ? <T>{text.names.wrote(other.login)} <T dir="auto">{written(other.body)}</T></T> : null}
           <T>
-            {since.kind === 'disagreed' ? 'Look at the photo again with both names in mind. Which one fits?'
-              : `You said ${plainName(n.taxon)}. Their name is one step closer, so both can fit.`}
+            {since.kind === 'disagreed' ? text.names.whichFits
+              : text.names.oneStepCloser(plainName(n.taxon))}
           </T>
-          <T as="small" tone="quiet">{other.login} said so, {day(other.createdAt)}</T>
-          {open(n) ? null : <T as="small">Connect to the internet to see it on iNaturalist.</T>}
+          <T as="small" tone="quiet">{text.names.saidSo(other.login, day(other.createdAt))}</T>
+          {open(n) ? null : <T as="small">{text.names.connectToSee}</T>}
         </Entry>
       );
     }),
-    ...(finished.length ? [<Title key="finished">Became research grade after your name</Title>] : []),
+    ...(finished.length ? [<Title key="finished">{text.names.finished}</Title>] : []),
     ...wall('finished', finished.map((n) => tile(n, tooSaid(n))), 'large'),
-    ...(agreed.length ? [<Title key="agreed">Others agreed</Title>] : []),
+    ...(agreed.length ? [<Title key="agreed">{text.names.othersAgreed}</Title>] : []),
     ...wall('agreed', agreed.map((n) => tile(n, tooSaid(n)))),
-    ...(quiet.length + passed.length ? [<Title key="quiet">{sent.length > quiet.length ? 'Also sent' : 'Sent'}</Title>] : []),
+    ...(quiet.length + passed.length ? [<Title key="quiet">{sent.length > quiet.length ? text.names.alsoSent : text.sent}</Title>] : []),
     ...wall('quiet', [
-      ...quiet.map((n) => tile(n, n.result ? (n.result.kind === 'waiting' ? 'No news yet' : 'No longer on the record')
-        : `Sent ${day(new Date(n.sentAt).toISOString())}`, true)),
-      ...passed.map((d) => decided(d, 'Sent', true)),
+      ...quiet.map((n) => tile(n, n.result ? (n.result.kind === 'waiting' ? text.names.noNews : text.names.withdrawn)
+        : text.names.sentOn(day(new Date(n.sentAt).toISOString())), true)),
+      ...passed.map((d) => decided(d, text.sent, true)),
     ], 'small'),
     ...(names.length >= SENT_SHOWN
-      ? [<T key="older" as="small" tone="quiet" style={styles.title}>Only your latest {SENT_SHOWN} sent names are kept here.</T>] : []),
+      ? [<T key="older" as="small" tone="quiet" style={styles.title}>{text.names.onlyLatest(SENT_SHOWN)}</T>] : []),
   ];
 
   const outcome = lastSend && !pressed
     ? [
-        lastSend.sent > 0 ? `${lastSend.sent} sent.` : null,
-        lastSend.held > 0 ? `${plural(lastSend.held, 'name')} held back for you to check.` : null,
-        lastSend.unsure > 0
-          ? `${plural(lastSend.unsure, 'name')} not sent yet, because an earlier one may still arrive. ${asking.length ? 'Send again in a few minutes.' : 'The app tries again by itself.'}` : null,
-        lastSend.stopped ? STOPPED[lastSend.stopped] : null,
+        lastSend.sent > 0 ? text.names.wereSent(lastSend.sent) : null,
+        lastSend.held > 0 ? text.names.wereHeld(lastSend.held) : null,
+        lastSend.unsure > 0 ? (asking.length ? text.names.unsurePress : text.names.unsure)(lastSend.unsure) : null,
+        lastSend.stopped ? text.sendStopped[lastSend.stopped] : null,
       ].filter(Boolean).join(' ')
     : '';
-  const yours = asking.length === 1 ? 'Your name stays' : `Your ${asking.length} names stay`;
   const bar = [
     outcome ? <T key="outcome" accessibilityLiveRegion="polite" testID="outcome">{outcome}</T> : null,
-    going.length > 0 ? <T key="going" testID="going">{goesAlone(going.length, online)}.</T> : null,
+    going.length > 0 ? <T key="going" testID="going">{text.sentence(goesAlone(going.length, online))}</T> : null,
     asking.length > 0 ? (
       !CLIENT_ID ? (
-        <T key="next" testID="waiting">{yours} on this phone. This version of the app cannot send yet.</T>
+        <T key="next" testID="waiting">{text.names.cannotSend(asking.length)}</T>
       ) : !online ? (
-        <T key="next" testID="waiting">You are offline. {yours} on this phone. Come back here to send when you are connected.</T>
+        <T key="next" testID="waiting">{text.names.offline(asking.length)}</T>
       ) : login ? (
-        <Button key="next" icon={Send} testID="send" busy={pressed} onPress={() => void send()} label={`Send ${ready.length} as ${login}`} />
+        <Button key="next" icon={Send} testID="send" busy={pressed} onPress={() => void send()} label={text.names.sendAs(ready.length, login)} />
       ) : (
         <View key="next" style={styles.next}>
-          <T testID="waiting">{yours} on this phone until you send. That takes an iNaturalist account.</T>
-          <Button label={`Sign in to send ${asking.length}`} testID="sign-in-to-send" onPress={() => router.push('/settings')} />
+          <T testID="waiting">{text.names.needsAccount(asking.length)}</T>
+          <Button label={text.names.signInToSend(asking.length)} testID="sign-in-to-send" onPress={() => router.push('/settings')} />
         </View>
       )
     ) : sent.length > 0 && CLIENT_ID && !login ? (
-      <Button key="next" kind="tonal" label="Sign in to see what others say" onPress={() => router.push('/settings')} />
+      <Button key="next" kind="tonal" label={text.names.signInToSee} onPress={() => router.push('/settings')} />
     ) : null,
   ].filter(Boolean);
   const bottom = Math.max(insets.bottom, space.l);
@@ -160,8 +158,8 @@ export default function YourNames() {
         contentContainerStyle={bar.length ? null : { paddingBottom: bottom }}
         ListEmptyComponent={
           <View style={styles.title}>
-            <Empty title="Nothing here yet" action={<Button label="Find photos to name" onPress={() => router.dismissTo('/')} />}>
-              {CLIENT_ID ? 'Names you give show up here, with what others say about them once they are sent.' : 'Names you give show up here.'}
+            <Empty title={text.names.nothing} action={<Button label={text.names.find} onPress={() => router.dismissTo('/')} />}>
+              {CLIENT_ID ? text.names.showUpSent : text.names.showUp}
             </Empty>
           </View>
         }

@@ -6,6 +6,7 @@ import { ApiError } from '../api/client';
 import type { Asked } from '../core/round';
 import type { Photo } from '../core/types';
 import type { Store } from '../db/store';
+import { text } from '../text';
 import { useLive } from './app-state';
 import { useBegin } from './begin';
 import type { Picture } from './questions';
@@ -13,9 +14,6 @@ import { Button, T } from './primitives';
 import { readyFamily } from './ready';
 import { plainName, spoken } from './TaxonName';
 import { space } from './theme';
-import { couldNot, plural } from './words';
-
-const NONE_WAIT = 'No record of these waits there right now. Choose a wider group or place instead.';
 
 /** What a round leads to, then its photos, the missed ones first because those are worth another look. */
 export function RoundEnd({ asked, picture, feed, again }: {
@@ -35,6 +33,7 @@ export function RoundEnd({ asked, picture, feed, again }: {
   if (!live) return null;
 
   const { from, family } = live;
+  const [ready, whatNow] = family ? text.round.family(plainName(family)) : [];
   const matched = asked.filter((a) => a.matched).length;
   const shown = [...asked].sort((a, b) => Number(a.matched) - Number(b.matched));
   const choose = () => router.replace(feed ? '/new' : { pathname: '/new', params: { learn: '1' } });
@@ -46,9 +45,9 @@ export function RoundEnd({ asked, picture, feed, again }: {
     try {
       const id = await begin(label, { ...from.filter, group: null, taxon: { id: family.id, label }, order: 'random', focus: 'finish' }, 'identify');
       if (id) router.replace({ pathname: '/pack/[id]', params: { id } });
-      else setProblem(NONE_WAIT);
+      else setProblem(text.round.noneWait);
     } catch (e) {
-      setProblem(couldNot[e instanceof ApiError ? e.kind : 'unsaved']);
+      setProblem(text.couldNot[e instanceof ApiError ? e.kind : 'unsaved']);
     } finally {
       setBusy(false);
     }
@@ -57,31 +56,31 @@ export function RoundEnd({ asked, picture, feed, again }: {
   return (
     <View style={styles.end} testID="round-end">
       <View style={styles.words}>
-        <T as="display">{matched ? `You matched ${matched} of ${asked.length}` : `You saw ${plural(asked.length, 'photo')}`}</T>
+        <T as="display">{matched ? text.round.matched(matched, asked.length) : text.round.saw(asked.length)}</T>
         {family ? (
-          <T><T as="strong">{plainName(family)}.</T> You matched at least 5 of your last 6. Real records of them wait for one more name.</T>
+          <T><T as="strong">{ready}</T>{whatNow}</T>
         ) : feed ? (
-          <T>{matched < asked.length ? 'Look again at the ones you missed below, then take eight more.' : 'Take eight more, or name real records.'}</T>
+          <T>{matched < asked.length ? text.round.missed : text.round.noneMissed}</T>
         ) : (
-          <T>Next, pick a group you like and learn it eight photos at a time. Once you know it, name photos that still wait for a name.</T>
+          <T>{text.round.next}</T>
         )}
         {problem ? <T tone="warn" accessibilityRole="alert">{problem}</T> : null}
       </View>
       <View style={styles.actions}>
-        {family && problem !== NONE_WAIT ? <Button label="Name real ones" onPress={nameFamily} busy={busy} testID="name-family" /> : null}
-        {feed ? <Button label="Eight more photos" kind={family ? 'tonal' : 'filled'} onPress={again} testID="eight-more" /> : null}
-        {family && problem !== NONE_WAIT ? null : <Button label={feed ? 'Choose real records to name' : 'Choose a group to learn'} kind={feed ? 'tonal' : 'filled'} onPress={choose} testID="choose-group" />}
+        {family && problem !== text.round.noneWait ? <Button label={text.round.nameReal} onPress={nameFamily} busy={busy} testID="name-family" /> : null}
+        {feed ? <Button label={text.round.eightMore} kind={family ? 'tonal' : 'filled'} onPress={again} testID="eight-more" /> : null}
+        {family && problem !== text.round.noneWait ? null : <Button label={feed ? text.round.chooseReal : text.round.chooseGroup} kind={feed ? 'tonal' : 'filled'} onPress={choose} testID="choose-group" />}
       </View>
       <View style={styles.wall}>
         {shown.map((a) => (
           <View key={a.question.observation.uuid} style={styles.tile}>
             <Image
               source={picture(a.question.observation.photos[0]!, 'medium')} style={styles.photo} contentFit="cover" cachePolicy="memory"
-              accessibilityLabel={`Photo of ${plainName(a.question.species)}`}
+              accessibilityLabel={text.round.photoOf(plainName(a.question.species))}
             />
             <View style={styles.label}>
               <T as="strong" {...spoken(a.question.species)}>{plainName(a.question.species)}</T>
-              <T as="small" tone="quiet">{a.matched ? 'Matched' : a.pick ? `You said ${plainName(a.pick)}` : 'You asked'}</T>
+              <T as="small" tone="quiet">{a.matched ? text.round.wasMatched : a.pick ? text.names.youSaid(plainName(a.pick)) : text.round.youAsked}</T>
             </View>
           </View>
         ))}

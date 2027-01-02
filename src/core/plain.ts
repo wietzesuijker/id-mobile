@@ -15,7 +15,7 @@ const bare = (url: string) => url.replace(/\/$/, '');
 const link = (words: string, url: string) => (words.trim() === '' || bare(words) === bare(url) ? url : `${words} (${url})`);
 
 /** iNaturalist's notes and comments hold HTML and Markdown links. This is how they read without either. */
-export function plain(raw: string): string {
+export function plain(raw: string, picture = '(picture)'): string {
   const text = raw.replace(/\[([^[\]]+)\]\((https?:[^\s)[]+)\)/g, (_, words: string, url: string) => link(words, url));
   let out = '';
   let read = 0;
@@ -46,7 +46,7 @@ export function plain(raw: string): string {
       if (closes && raised !== null && /^[-−+]?\d+(?:\.\d+)?$/.test(out.slice(raised))) out = `${out.slice(0, raised)}^${out.slice(raised)}`;
       raised = closes ? null : out.length;
     } else if (name === 'del' || name === 's') out += '~~';
-    else if (name === 'img') out += '(picture)';
+    else if (name === 'img') out += picture;
     else if (name === 'br') out += '\n';
     else if (closes && (name === 'td' || name === 'th')) out += ' ';
     else if (BLOCK.test(name)) {

@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { credit } from '../core/photo';
 import type { Observation } from '../core/types';
+import { text } from '../text';
 import { ChevronRight } from './icons';
 import { placeAndDateSentence } from './ObservationView';
 import { IconButton, T } from './primitives';
@@ -40,7 +41,7 @@ export function RecordStand({ observation: o, title, right, small, children }: {
         {source ? (
           <View testID="look">
             <WholePhoto
-              picture={source} share={share} label="Photo of the record, open it large"
+              picture={source} share={share} label={text.record.openPhoto}
               onPress={() => router.push({ pathname: '/photos/[uuid]', params: { uuid: o.uuid, at: photo.id } })}
             />
           </View>
@@ -48,12 +49,12 @@ export function RecordStand({ observation: o, title, right, small, children }: {
         {tight ? null : (
           <View style={[styles.under, stack && styles.stacked]}>
             <T as="small" tone="quiet" style={[styles.credit, !stack && styles.fill]}>
-              {placeAndDateSentence(o)} {photo ? credit(photo) : 'The photos of this record are no longer on iNaturalist.'}
+              {placeAndDateSentence(o)} {photo ? credit(photo) : text.record.photosGone}
             </T>
             {o.photos.length > 1 ? (
               <View style={styles.turn}>
-                <T as="small">{at + 1} of {o.photos.length}</T>
-                <IconButton icon={ChevronRight} label="Next photo" onPress={() => setAt((at + 1) % o.photos.length)} />
+                <T as="small">{text.of(at + 1, o.photos.length)}</T>
+                <IconButton icon={ChevronRight} label={text.nextPhoto} onPress={() => setAt((at + 1) % o.photos.length)} />
               </View>
             ) : null}
           </View>

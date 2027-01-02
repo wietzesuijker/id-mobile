@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { credit } from '../core/photo';
 import type { Observation } from '../core/types';
+import { text } from '../text';
 import { placeAndDateSentence } from './ObservationView';
 import { T } from './primitives';
 import type { Picture } from './questions';
@@ -16,7 +17,7 @@ export function Record({ observation, source, share }: { observation: Observatio
     <View>
       <WholePhoto
         picture={source} share={share}
-        label={more > 0 ? `Photo 1 of ${more + 1} of the record, open them large` : 'Photo of the record, open it large'}
+        label={more > 0 ? text.record.openPhotos(more + 1) : text.record.openPhoto}
         onPress={() => router.push({ pathname: '/photos/[uuid]', params: { uuid: observation.uuid } })}
       />
       <View style={styles.credit}>

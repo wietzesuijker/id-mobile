@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
+import { text } from '../text';
 import { speciesPicture, type Species } from './home';
 import { T } from './primitives';
 import { plainName } from './TaxonName';
@@ -17,7 +18,7 @@ export function Wall({ species, matched }: { species: Species[]; matched: Readon
         return (
           <View
             key={s.taxon.id} style={[styles.cell, { width }]} accessible
-            accessibilityLabel={`${plainName(s.taxon)}, ${met ? 'matched' : 'not matched yet'}`}
+            accessibilityLabel={(met ? text.home.matchedLabel : text.home.unmatchedLabel)(plainName(s.taxon))}
           >
             <View style={[styles.photo, { backgroundColor: theme.tint }]}>
               <Image
