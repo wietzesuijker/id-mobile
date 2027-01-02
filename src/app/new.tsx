@@ -36,7 +36,7 @@ const RECORDS: Record<Focus | 'all', { label: string; says: string }> = {
   introduced: { label: 'Introduced there', says: 'Species that people brought to the place where the photo was taken.' },
   unexpected: {
     label: 'Not expected there',
-    says: 'iNaturalist does not expect the species at that place. The name may be wrong, or the species may be new there.',
+    says: 'iNaturalist does not expect the species at that place. The name may be wrong, the species may be new there, or the map it uses may have a gap.',
   },
   all: { label: 'All that wait', says: 'Every record with a photo that still needs a name.' },
 };
