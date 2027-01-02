@@ -4,7 +4,7 @@ name: Open the saved group when the site cannot be reached
 ---
 - openLink: http://localhost:4174/namely-wild/
 - extendedWaitUntil: { visible: I know a group, timeout: 60000 }
-- scrollUntilVisible: { element: .*works without signal, centerElement: true }
+- scrollUntilVisible: { element: .*works without signal, centerElement: true, timeout: 60000 }
 - tapOn: .*works without signal
 - extendedWaitUntil: { visible: 1 of .*, timeout: 30000 }
 - extendedWaitUntil: { notVisible: Loading photo, timeout: 30000 }

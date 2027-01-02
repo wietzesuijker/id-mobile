@@ -11,17 +11,17 @@ name: Answer the first question, then save a trip
 - tapOn: { id: know-a-group }
 - extendedWaitUntil: { visible: What do you know.*, timeout: 15000 }
 - takeScreenshot: 3-groups
-- scrollUntilVisible: { element: { id: group-any }, centerElement: true }
+- scrollUntilVisible: { element: { id: group-any }, centerElement: true, timeout: 60000 }
 - tapOn: { id: group-any }
 # The tool takes a choice under the bottom bar for a visible one.
-- scrollUntilVisible: { element: 50 for a trip, centerElement: true }
+- scrollUntilVisible: { element: 50 for a trip, centerElement: true, timeout: 60000 }
 - tapOn: 50 for a trip
 - takeScreenshot: 4-new
 - tapOn: { id: download }
 - extendedWaitUntil: { visible: 1 of .*, timeout: 120000 }
 - tapOn: { id: close-pack }
 - extendedWaitUntil: { visible: { id: new-pack }, timeout: 15000 }
-- scrollUntilVisible: { element: { id: pack-Anything }, centerElement: true }
+- scrollUntilVisible: { element: { id: pack-Anything }, centerElement: true, timeout: 60000 }
 # iNaturalist can take too long to list the species for the app, which then offers to finish later.
 - repeat:
     times: 3

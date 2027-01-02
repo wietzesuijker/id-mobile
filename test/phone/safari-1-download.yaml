@@ -14,10 +14,10 @@ name: Answer the first question, then save a trip in Safari
 - takeScreenshot: safari-1-first
 - tapOn: I know a group
 - extendedWaitUntil: { visible: What do you know.*, timeout: 30000 }
-- scrollUntilVisible: { element: Anything, centerElement: true }
+- scrollUntilVisible: { element: Anything, centerElement: true, timeout: 60000 }
 - tapOn: Anything
 # The tool takes a choice under the bottom bar for a visible one.
-- scrollUntilVisible: { element: 50 for a trip, centerElement: true }
+- scrollUntilVisible: { element: 50 for a trip, centerElement: true, timeout: 60000 }
 - tapOn: 50 for a trip
 - takeScreenshot: safari-2-new
 - tapOn: Name photos

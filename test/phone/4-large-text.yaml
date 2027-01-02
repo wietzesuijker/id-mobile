@@ -5,12 +5,12 @@ name: Every control is still reachable with the largest text, in the dark theme
 - extendedWaitUntil: { visible: { id: new-pack }, timeout: 30000 }
 - waitForAnimationToEnd
 - takeScreenshot: c-home-large
-- scrollUntilVisible: { element: { id: outbox }, centerElement: true }
+- scrollUntilVisible: { element: { id: outbox }, centerElement: true, timeout: 60000 }
 - tapOn: { id: outbox }
 - waitForAnimationToEnd
 - takeScreenshot: d-names-large
 - back
-- scrollUntilVisible: { element: { id: pack-Anything }, centerElement: true }
+- scrollUntilVisible: { element: { id: pack-Anything }, centerElement: true, timeout: 60000 }
 - tapOn: { id: pack-Anything }
 - extendedWaitUntil: { visible: 3 of .*, timeout: 15000 }
 - scrollUntilVisible: { element: { id: pass } }

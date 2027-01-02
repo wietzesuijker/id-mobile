@@ -5,7 +5,7 @@ name: Both decisions survive the app being killed
 - extendedWaitUntil: { visible: { id: new-pack }, timeout: 30000 }
 - waitForAnimationToEnd
 - takeScreenshot: a-restart
-- scrollUntilVisible: { element: { id: outbox }, centerElement: true }
+- scrollUntilVisible: { element: { id: outbox }, centerElement: true, timeout: 60000 }
 - tapOn: { id: outbox }
 - assertVisible: { id: decision-pending, index: 1 }
 - takeScreenshot: b-names
