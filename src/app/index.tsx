@@ -41,7 +41,8 @@ export default function Home() {
     differ > 0 && `Someone disagrees on ${plural(differ, 'record')}. Look again`,
     home.held > 0 && `${plural(home.held, 'name needs', 'names need')} another look`,
     asking > 0 && `${plural(asking, 'name')} ready to send`,
-    going > 0 && goesAlone(going, online),
+    // With a connection they are gone in a moment, and the line would take everything under it along.
+    going > 0 && !online && goesAlone(going, online),
     settled > 0 && `${plural(settled, 'record')} became research grade after your name`,
   ].filter((line) => line !== false);
   const met = home.species.filter((s) => home.matched.has(s.taxon.id)).length;
@@ -64,7 +65,7 @@ export default function Home() {
           </View>
           {hero && source ? <Hero hero={hero} source={source} /> : null}
         </View>
-        {news.length > 0 || home.sent > 0 ? (
+        {news.length > 0 || going > 0 || home.sent > 0 ? (
           <View style={styles.section}>
             <T as="heading">Your names</T>
             {news.map((line) => <T key={line}>{line}</T>)}

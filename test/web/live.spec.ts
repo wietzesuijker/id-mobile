@@ -44,6 +44,26 @@ test('looking at a photo is not leaving, so the last name can still be undone', 
   expect(inat.identified).toEqual([]);
 });
 
+test('nothing on Home moves under a finger when a name goes', async ({ page, inat }) => {
+  await signIn(page, true);
+  await downloadPack(page);
+  let letGo = () => {};
+  const held = new Promise<void>((resolve) => { letGo = resolve; });
+  await page.route('**/users/api_token', async (route) => { await held; await route.fallback(); });
+  await openPack(page);
+  await decide(page, 'agree');
+  await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+  await page.getByTestId('close-pack').click();
+  await expect(page.getByTestId('outbox')).toBeVisible();
+  await page.waitForTimeout(1_000);
+  const group = page.getByTestId('pack-Anything');
+  const before = await group.boundingBox();
+  letGo();
+  await expect.poll(() => sent(inat)).toEqual([1]);
+  await expect(page.getByTestId('outbox')).toHaveText('See what happened');
+  expect(await group.boundingBox()).toEqual(before);
+});
+
 test('a held name changed from the records waits for its Undo like any other', async ({ page, inat }) => {
   await signIn(page, true);
   await downloadPack(page);
