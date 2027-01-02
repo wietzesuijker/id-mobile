@@ -294,9 +294,9 @@ function Said({ observation: o, online }: { observation: Observation; online: bo
   return (
     <View style={styles.said}>
       {o.identifications.filter((i) => i.current).reverse().map((i) => <Given key={i.uuid} identification={i} />)}
-      {o.notes ? <T>{plain(o.notes)}</T> : null}
+      {o.notes ? <T dir="auto">{plain(o.notes)}</T> : null}
       {o.comments?.map((c) => (
-        <View key={c.uuid}><T as="small" tone="quiet">{c.login}, {day(c.createdAt)}</T><T>{plain(c.body)}</T></View>
+        <View key={c.uuid}><T as="small" tone="quiet">{c.login}, {day(c.createdAt)}</T><T dir="auto">{plain(c.body)}</T></View>
       ))}
       {online ? (
         <Link href={`https://www.inaturalist.org/observations/${o.id}`} asChild>

@@ -11,7 +11,7 @@ import { useBegin } from './begin';
 import type { Picture } from './questions';
 import { Button, T } from './primitives';
 import { readyFamily } from './ready';
-import { plainName } from './TaxonName';
+import { plainName, spoken } from './TaxonName';
 import { space } from './theme';
 import { couldNot, plural } from './words';
 
@@ -80,7 +80,7 @@ export function RoundEnd({ asked, picture, feed, again }: {
               accessibilityLabel={`Photo of ${plainName(a.question.species)}`}
             />
             <View style={styles.label}>
-              <T as="strong">{plainName(a.question.species)}</T>
+              <T as="strong" {...spoken(a.question.species)}>{plainName(a.question.species)}</T>
               <T as="small" tone="quiet">{a.matched ? 'Matched' : a.pick ? `You said ${plainName(a.pick)}` : 'You asked'}</T>
             </View>
           </View>

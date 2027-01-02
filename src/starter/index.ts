@@ -27,9 +27,11 @@ export function starterIn(language: Language): Starter {
   const translated: Record<string, string> | null = language === 'en' ? null : names[language];
   const common = (t: Taxon) => (translated ? translated[t.id] ?? (chosen.has(t.id) ? t.common : null) : t.common);
   const taxa = new Map(data.taxa.map((t): [number, Taxon] => [t.id, { ...t, common: common(t), ...(translated && { language }) }]));
+  // Only here does a name left in English say so: in `taxa` that would have the app ask iNaturalist for it again.
+  const shown = (id: number): Taxon => ({ ...taxa.get(id)!, ...(translated && !translated[id] && { language: 'en' }) });
   const ask = (set: Set, observation: Observation): Question => {
-    const choices = set.choices.map(({ id, photo }): ChecklistEntry => ({ taxon: taxa.get(id)!, count: 0, photo }));
-    return { observation, species: taxa.get(set.species)!, choices };
+    const choices = set.choices.map(({ id, photo }): ChecklistEntry => ({ taxon: shown(id), count: 0, photo }));
+    return { observation, species: shown(set.species), choices };
   };
   return {
     taxa: [...taxa.values()],
