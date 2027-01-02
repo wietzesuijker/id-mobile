@@ -7,6 +7,7 @@ import { useFonts } from '@expo-google-fonts/familjen-grotesk/useFonts';
 import { Truculenta_800ExtraBold } from '@expo-google-fonts/truculenta/800ExtraBold';
 import { reloadAppAsync } from 'expo';
 import { type ErrorBoundaryProps, router, Stack } from 'expo-router';
+import { HeaderBackButton } from 'expo-router/react-navigation';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { maybeCompleteAuthSession } from 'expo-web-browser';
@@ -19,12 +20,11 @@ import { createStore, type Store } from '../db/store';
 import { start } from '../platform/start';
 import { AppProvider } from '../ui/app-state';
 import { Failed, ScreenFailed } from '../ui/Failed';
-import { X } from '../ui/icons';
+import { ArrowLeft, X } from '../ui/icons';
 import { IconButton } from '../ui/primitives';
 import { font, useTheme } from '../ui/theme';
 
 maybeCompleteAuthSession();
-start();
 void SplashScreen.preventAutoHideAsync();
 
 /** Opening any address directly still gives a way back to Home. */
@@ -77,7 +77,10 @@ export default function Layout() {
 
   const ready = boot !== null && (fontsLoaded || fontError !== null);
   useEffect(() => {
-    if (ready) void SplashScreen.hideAsync();
+    if (!ready) return;
+    void SplashScreen.hideAsync();
+    // What the page has loaded by now is kept for offline use, fonts included.
+    start();
   }, [ready]);
   if (!ready) return null;
 
@@ -100,6 +103,12 @@ export default function Layout() {
             headerShadowVisible: false,
             statusBarStyle: theme.dark ? 'light' : 'dark',
             contentStyle: { backgroundColor: theme.page },
+            // Safari keeps the browser version's own arrow in its first colour when the page changes.
+            ...(Platform.OS === 'web' && {
+              headerLeft: ({ canGoBack, ...button }) => canGoBack && (
+                <HeaderBackButton {...button} onPress={router.back} backImage={({ tintColor }) => <ArrowLeft color={tintColor} size={24} />} />
+              ),
+            }),
           }}
         >
           <Stack.Screen name="index" options={{ title: 'Namely Wild', headerShown: false }} />

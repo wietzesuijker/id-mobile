@@ -111,3 +111,18 @@ test('the page takes its colour from the photo as soon as the photo has been rea
     return grass! > red! && grass! > blue!;
   })).toBe(true);
 });
+
+test('the browser bars and the back arrow follow the colour of the screen', async ({ page }) => {
+  const ground = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const tag = () => page.locator('meta[name=theme-color]').first().getAttribute('content');
+  await page.goto('./settings');
+  const brand = await ground();
+  await page.goto('./new');
+  await expect.poll(ground).toBe(brand);
+  const back = page.getByRole('link', { name: 'Namely Wild, back' }).locator('svg').last();
+  const before = await back.getAttribute('stroke');
+  await page.getByTestId('group-Aves').last().click();
+  await expect.poll(ground).not.toBe(brand);
+  expect(await tag()).toMatch(/^(#|rgb|hsl)/);
+  await expect(back).not.toHaveAttribute('stroke', before!);
+});
