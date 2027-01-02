@@ -28,7 +28,7 @@ const labels = (name: RegExp) => screen.queryAllByRole('button', { name }).map((
 
 test('only what others put there, and what iNaturalist can find again, can be reported', async () => {
   await open();
-  for (const name of ['Photo 1 by anna', 'Photo 2 by anna', 'The record by anna', "bo's comment 1", "bo's comment 2", "anna's name", "anna's account", "bo's account"])
+  for (const name of ['Photo 1 by anna', 'Photo 2 by anna', 'The record by anna', "bo's comment 1", "bo's comment 2", 'Name given by anna', "anna's account", "bo's account"])
     expect(screen.getByRole('radio', { name })).toBeTruthy();
   expect(screen.getAllByRole('radio')).toHaveLength(8);
 });
@@ -37,8 +37,8 @@ test('someone just hidden can still be reported, without their words', async () 
   mockHidden = ['bo', 'anna'];
   await open();
   mockHidden = [];
-  for (const name of ['Photo 1 by anna', "bo's comment 1", "anna's name", "bo's account"]) expect(screen.getByRole('radio', { name })).toBeTruthy();
-  for (const name of ["bo's comment 1", "anna's name"]) {
+  for (const name of ['Photo 1 by anna', "bo's comment 1", 'Name given by anna', "bo's account"]) expect(screen.getByRole('radio', { name })).toBeTruthy();
+  for (const name of ["bo's comment 1", 'Name given by anna']) {
     await fireEvent.press(screen.getByRole('radio', { name }));
     expect(screen.queryByText(/From (bo|anna)/)).toBeNull();
   }

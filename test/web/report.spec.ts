@@ -36,6 +36,19 @@ test('a comment is reported to iNaturalist, under the login of whoever is signed
   await expect(send).toBeDisabled();
 });
 
+test('an account can be reported', async ({ page, inat }) => {
+  const [first] = inat.observations;
+  for (const by of [first!.user, first!.identifications[0]!.user]) Object.assign(by, { id: 501 });
+  await downloadPack(page);
+  await signIn(page);
+  await openSheet(page);
+  await page.getByRole('radio', { name: "observer1's account" }).click();
+  await page.getByRole('radio', { name: 'Spam' }).click();
+  await page.getByRole('button', { name: 'Send the report' }).click();
+  await expect(page.getByText('Your report is sent.')).toBeVisible();
+  expect(inat.reported).toEqual([{ flag: { flaggable_type: 'User', flaggable_id: 501, flag: 'spam' } }]);
+});
+
 test('a refused report says so and keeps what was typed', async ({ page, context, inat }) => {
   await downloadPack(page);
   await signIn(page);

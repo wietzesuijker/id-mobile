@@ -56,7 +56,7 @@ function itemsOn(o: Observation, me: string, hidden: string[]): Item[] {
       return c.id && c.login !== me ? [item('Comment', c.id, `${c.login}'s comment${nth(same.indexOf(c), same)}`, words(c.login, c.body))] : [];
     }),
     ...given(o).flatMap((i) => (i.id && i.login !== me
-      ? [item('Identification', i.id, `${i.login}'s name`, [plainName(i.taxon), words(i.login, i.body)].filter(Boolean).join(': '))] : [])),
+      ? [item('Identification', i.id, `Name given by ${i.login}`, [plainName(i.taxon), words(i.login, i.body)].filter(Boolean).join(': '))] : [])),
     ...[...accounts].flatMap(([login, id]) => (id && login !== me ? [item('User', id, `${login}'s account`)] : [])),
   ];
 }
