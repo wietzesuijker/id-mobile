@@ -22,6 +22,7 @@
     "experiments": { "baseUrl": "/namely-wild", "typedRoutes": true, "reactCompiler": true },
     "plugins": [
       ["expo-router", { "asyncRoutes": false }], "expo-sqlite", "expo-image", "expo-secure-store", "expo-web-browser", "expo-font", "expo-status-bar", "./plugins/post-once",
+      ["expo-localization", { "supportsRTL": false }],
       ["expo-location", { "locationWhenInUsePermission": "To find records that need a name near you. Only a position rounded to about 10 km leaves this phone.", "locationAlwaysPermission": false, "locationAlwaysAndWhenInUsePermission": false }],
       ["expo-splash-screen", { "image": "./assets/icon-foreground.png", "imageWidth": 220, "backgroundColor": "#ff9bb8" }]
     ]
