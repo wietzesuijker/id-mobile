@@ -19,7 +19,7 @@ Learning and naming need no account. Sending needs an iNaturalist account and a 
 - **Brings the records where one name counts.** Most waiting records have a species name from one person. If a second person reaches the same species, the record usually becomes research grade. You can also choose records that are stuck above species, threatened, introduced, or named as a species that iNaturalist does not expect at that place.
 - **Hides earlier names until you have given yours.** A second opinion is worth more when it is independent. If the two differ, you see both and choose again.
 - **Offers the species recorded nearby, with photos.** They come from the area of the record, never from a model that looks at the picture. You can search for any other name, or name only the genus or family.
-- **Names species in your language.** The names come from iNaturalist, in 32 languages. The app picks the one your phone uses, and you can choose another. The rest of the app is in English or Spanish.
+- **Names species in your language.** The names come from iNaturalist, in 32 languages. The app picks the one your phone uses, and you can choose another. The rest of the app is in English, Spanish or French.
 - **Sends as you go.** With a connection, a name goes out when you move on to the next record, and you see what it changed. You can also keep names until you press Send.
 - **Works the same without signal.** Save 50, 100 or 200 records for a trip. On mobile data or a slow connection, the app saves only the next few photos ahead, unless you choose otherwise. Every decision is stored the moment you make it, and goes out later.
 - **Never sends over a record that changed.** See the next section.

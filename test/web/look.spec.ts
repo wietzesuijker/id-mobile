@@ -145,30 +145,42 @@ test('the browser bars and the back arrow follow the colour of the screen', asyn
   expect(await tag()).toBe(plainTag);
 });
 
-test.describe('in Spanish', () => {
-  test.use({ locale: 'es-MX', viewport: { width: 360, height: 740 } });
+const SPOKEN = [
+  {
+    language: 'Spanish', locale: 'es-MX', code: 'es', notSure: 'No sé, muéstrame', first: '1 de 4', second: '2 de 4',
+    unsure: 'Quizás. Solo sé que es del grupo Ground Yellowjackets', setting: 'Idioma', itself: 'Español',
+  },
+  {
+    language: 'French', locale: 'fr-CA', code: 'fr', notSure: 'Je ne sais pas, montre-moi', first: '1 sur 4', second: '2 sur 4',
+    unsure: 'Peut-être. Ma seule certitude : le groupe Ground Yellowjackets', setting: 'Langue', itself: 'Français',
+  },
+];
+for (const { language, locale, code, notSure, first, second, unsure, setting, itself } of SPOKEN)
+  test.describe(`in ${language}`, () => {
+    test.use({ locale, viewport: { width: 360, height: 740 } });
 
-  test('the app speaks Spanish on a first round, when a record is named and in its settings', async ({ page }) => {
-    await page.goto('./');
-    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
-    await expect(page.getByTestId('show-me')).toHaveText('No sé, muéstrame');
-    await check(page, '1-first', 'spanish');
-    await page.getByTestId('show-me').click();
-    await expect(page.getByTestId('next')).toBeVisible();
-    await check(page, '2-answer', 'spanish');
+    test(`the app speaks ${language} on a first round, when a record is named and in its settings`, async ({ page }) => {
+      const look = language.toLowerCase();
+      await page.goto('./');
+      await expect(page.locator('html')).toHaveAttribute('lang', code);
+      await expect(page.getByTestId('show-me')).toHaveText(notSure);
+      await check(page, '1-first', look);
+      await page.getByTestId('show-me').click();
+      await expect(page.getByTestId('next')).toBeVisible();
+      await check(page, '2-answer', look);
 
-    await page.goto('./new?group=any');
-    await page.getByTestId('download').click();
-    await expect(page.getByText('1 de 4', { exact: true })).toBeVisible({ timeout: SETTLED_MS });
-    await check(page, '3-record', 'spanish');
-    await nameIt(page, 'vespula');
-    await expect(page.getByTestId('unsure')).toContainText('Quizás. Solo sé que es del grupo Ground Yellowjackets');
-    await check(page, '4-broader', 'spanish');
-    await page.getByTestId('unsure').click();
-    await expect(page.getByText('2 de 4', { exact: true })).toBeVisible();
+      await page.goto('./new?group=any');
+      await page.getByTestId('download').click();
+      await expect(page.getByText(first, { exact: true })).toBeVisible({ timeout: SETTLED_MS });
+      await check(page, '3-record', look);
+      await nameIt(page, 'vespula');
+      await expect(page.getByTestId('unsure')).toContainText(unsure);
+      await check(page, '4-broader', look);
+      await page.getByTestId('unsure').click();
+      await expect(page.getByText(second, { exact: true })).toBeVisible();
 
-    await page.goto('./settings');
-    await expect(page.getByRole('radiogroup', { name: 'Idioma' }).getByRole('radio', { name: 'Español' })).toBeChecked();
-    await check(page, '5-settings', 'spanish');
+      await page.goto('./settings');
+      await expect(page.getByRole('radiogroup', { name: setting }).getByRole('radio', { name: itself })).toBeChecked();
+      await check(page, '5-settings', look);
+    });
   });
-});

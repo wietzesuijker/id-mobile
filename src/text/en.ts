@@ -33,6 +33,7 @@ export const en = {
   previousPhoto: 'Previous photo',
   sentence: (words: string) => `${words}.`,
   of: (at: number, all: number) => `${at} of ${all}`,
+  megabytes: (n: number) => `${n} MB`,
 
   groups: {
     Aves: 'Birds', Plantae: 'Plants', Insecta: 'Insects', Mammalia: 'Mammals', Fungi: 'Fungi', Reptilia: 'Reptiles',

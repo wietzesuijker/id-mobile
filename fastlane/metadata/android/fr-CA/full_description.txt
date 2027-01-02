@@ -1,0 +1,24 @@
+Une vraie photo et une question. Est-ce cette espèce, ou celle qui lui ressemble tant ?
+
+Apprends un groupe en distinguant des espèces qui se ressemblent, d’abord deux à la fois, puis quatre, puis davantage. Quand tu les reconnais bien, nomme de vraies fiches que des gens ont créées sur iNaturalist et qui attendent encore un deuxième nom. Si tu connais déjà les oiseaux, les papillons de nuit ou les plantes, va droit à eux.
+
+Un seul nom donné avec soin peut suffire. Quand une deuxième personne arrive par elle-même à la même espèce, une fiche d’un organisme sauvage avec une photo, une date et un lieu passe généralement en qualité recherche. Beaucoup de ces fiches servent ensuite à des scientifiques.
+
+• Nomme ce que tu connais : choisis un groupe, une famille ou une espèce, près de toi, dans un lieu de ton choix ou partout.
+• Tes choix sont les espèces observées près du lieu de la photo, chacune avec une image. Tu peux toujours chercher un autre nom, ou ne dire que ce dont tu as la certitude.
+• Les noms donnés par d’autres personnes restent masqués jusqu’à ce que tu donnes le tien.
+• Avec une bonne connexion, tes noms partent vers iNaturalist au fur et à mesure, et tu vois ce qu’ils ont changé. Jusque-là, tu peux annuler. Tu peux aussi les garder sur ton téléphone jusqu’à ce que tu appuies sur Envoyer.
+• Tu vas dans un endroit sans réseau ? Enregistre d’abord 50, 100 ou 200 fiches. Nommer fonctionne aussi hors ligne, et les noms attendent sur ton téléphone.
+• Avant l’envoi d’un nom, l’appli relit la fiche. Si quelqu’un a donné un nom qui ne va pas avec le tien, ou si les photos ont changé, le tien attend que tu aies regardé.
+• Vois plus tard qui a dit la même chose, qui est allé plus loin et qui a vu autre chose.
+• Noms d’espèces en 32 langues. Le reste de l’appli est en français, en anglais ou en espagnol.
+• Signale une photo ou un commentaire à iNaturalist, ou masque tout ce que publie une personne.
+• Compatible avec le thème sombre, le texte agrandi et les lecteurs d’écran.
+
+Chaque nom vient de toi. L’appli ne suggère jamais un nom à partir d’une photo. Il n’y a ni points, ni classement, ni série à ne pas interrompre.
+
+Pour apprendre et nommer, aucun compte n’est nécessaire. Pour envoyer des noms, il faut un compte iNaturalist.
+
+Ni publicité ni suivi d’utilisation. Le code est ouvert, sous licence MIT.
+
+Namely Wild est une appli indépendante. Elle n’est ni créée ni soutenue par iNaturalist.

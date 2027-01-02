@@ -34,6 +34,7 @@ export const es: Text = {
   previousPhoto: 'Foto anterior',
   sentence: (words) => `${words}.`,
   of: (at, all) => `${at} de ${all}`,
+  megabytes: (n) => `${n} MB`,
 
   groups: {
     Aves: 'Aves', Plantae: 'Plantas', Insecta: 'Insectos', Mammalia: 'Mamíferos', Fungi: 'Hongos', Reptilia: 'Reptiles',

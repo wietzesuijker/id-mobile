@@ -47,5 +47,6 @@ export function GroupTile({ group, width, onPress }: { group: GroupKey; width: n
 const styles = StyleSheet.create({
   tile: { gap: space.s },
   photo: { borderRadius: radius },
-  name: { minHeight: 24 },
+  // Reaches into the gap between tiles, so that "Champignons" stays whole on a narrow phone.
+  name: { minHeight: 24, marginRight: -space.s },
 });

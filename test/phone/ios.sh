@@ -38,12 +38,14 @@ flow() {
 for flow in 1-download 2-identify 3-restart; do
   status=0
   flow "$flow" || status=$?
-  # 142 is the alarm, and without its driver the tool never reached the app. Any other failure is a real one.
-  if [ $status = 142 ] || { [ $status != 0 ] && grep -q 'iOS driver not ready in time' "$out/$flow.txt"; }; then
-    echo "::warning::The test tool hung or did not start for $flow, trying once more"
+  # The tool can hang, or lose its driver before or during a flow. Then no step has failed, and the app was not at fault.
+  # If the app crashed, `finish` still finds the report.
+  if [ $status != 0 ]; then
+    ! grep -rqsE '"status" ?: ?"FAILED"' "$out/$flow" || exit $status
+    echo "::warning::The test tool died in $flow, and runs again"
+    # A name given before the tool died would count twice, and the first flow starts from an empty app.
+    [ "$flow" != 2-identify ] || flow 1-download
     flow "$flow"
-  elif [ $status != 0 ]; then
-    exit $status
   fi
   xcrun simctl terminate "$device" $app || true
 done
