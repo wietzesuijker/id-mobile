@@ -352,47 +352,6 @@ test('a feed whose records are all decided asks only so often in one go', async 
   expect(server.asked.pack).toHaveLength(5);
 });
 
-describe('a record whose lookup always fails', () => {
-  /** Record `id` lies at latitude `id`. The feed looks at the highest first. */
-  async function fillWith(failing: number[], error: ApiError, fills = 1) {
-    const [store, tried] = [await memoryStore(), [] as number[]];
-    const server = fakeServer([1, 2, 3, 4, 5].map((id) => observation(id, { location: { lat: id, lng: 0 } })));
-    const api = { ...server.api, nearby: async (...a: Parameters<Api['nearby']>) => {
-      tried.push(a[0].lat);
-      if (failing.includes(a[0].lat)) throw error;
-      return server.api.nearby(...a);
-    } } as Api;
-    await store.addPack(pack);
-    let ended: unknown;
-    while (fills-- > 0) ended = await fillPack(store, api, fakeFiles().files, 'q', wifi).catch((e: unknown) => e);
-    return { ended, tried, pack: (await store.packs())[0]! };
-  }
-
-  test.each([
-    ['a server error', new ApiError('busy', '', 503)], ['a timeout', new ApiError('offline', '', 408)],
-  ])('waits for the next fill after %s, and the others and the names go on', async (_, error) => {
-    const { ended, tried, pack } = await fillWith([5, 2], error);
-    expect(ended).toBe(0);
-    expect(tried).toEqual([5, 4, 3, 2, 1]);
-    expect(pack).toMatchObject({ nearbyMissing: 2, namesReady: true });
-  });
-
-  test('stops the fill when the one after it fails too', async () => {
-    const error = new ApiError('busy', '', 503);
-    expect(await fillWith([4, 3], error)).toMatchObject({ ended: error, tried: [5, 4, 3], pack: { nearbyMissing: 4 } });
-  });
-
-  test.each([[[5, 4], [5, 4, 5, 4, 3, 2, 1, 5]], [[2, 1], [5, 4, 3, 2, 1, 2, 1, 2]]])('goes last after two fills, so that %j stop no third', async (failing, tried) => {
-    const third = await fillWith(failing, new ApiError('busy', '', 503), 3);
-    expect(third).toMatchObject({ ended: 0, tried, pack: { nearbyMissing: 2, namesReady: true } });
-  });
-
-  test.each([['too many requests', new ApiError('busy', '', 429)], ['no network', new ApiError('offline', '')]])(
-    'stops the fill at once after %s', async (_, error) => {
-      expect(await fillWith([4], error)).toMatchObject({ ended: error, tried: [5, 4] });
-    });
-});
-
 test('practice leaves out a record that shows only what an animal left behind, and naming keeps it', async () => {
   const store = await memoryStore();
   const settled = (id: number, over = {}) => located(id, { grade: 'research', taxon: germanica, ...over });

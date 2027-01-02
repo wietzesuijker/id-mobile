@@ -156,6 +156,7 @@ async function complete(store: Store, api: Api, files: PhotoFiles, packId: strin
   // The connection can turn slow or quick on the way, and then other photos are due.
   const photos = async (size: KeptSize) => { while (!(await savePhotos(size))); };
 
+  /** Returns the error that says iNaturalist is down for these lookups. The names can still come. */
   const nearby = async () => {
     const todo = await store.withoutNearby(packId);
     // The family of a record is among its ancestors, and only a known taxon tells which one it is.
@@ -166,24 +167,25 @@ async function complete(store: Store, api: Api, files: PhotoFiles, packId: strin
     // Those that failed often go last, the most failed at the very end, so that they do not keep the others waiting.
     todo.sort((a, b) => often(a) - often(b));
     // Each record gets its species photos before the next is looked up, so the first is complete early.
-    let skipped = false;
+    let [answered, skipped] = [false, false];
     for (const o of todo) {
       try {
         await lookUp(store, api, pack, o);
         failedLookups.delete(o.uuid);
-        skipped = false;
+        [answered, skipped] = [true, false];
       } catch (e) {
         if (!(e instanceof ApiError && (e.status === 408 || e.status >= 500))) throw e;
         const expected = often(o) > 0;
         failedLookups.set(o.uuid, (failedLookups.get(o.uuid) ?? 0) + 1);
-        // One record can be too much for iNaturalist every time. Two in a row means that it is down.
-        if (skipped) throw e;
-        if (expected) break;
+        // One record can be too much for iNaturalist every time. Two in a row mean that it is down, unless it answered
+        // for others and these failed often before.
+        if (skipped && !(answered && expected)) return e;
         skipped = true;
       }
       await photos('medium');
     }
     await photos('medium');
+    return null;
   };
 
   // Both run to the end even if one fails, so nothing is still writing once the feed is released.
@@ -199,6 +201,7 @@ async function complete(store: Store, api: Api, files: PhotoFiles, packId: strin
   if (!pack.namesReady) await store.saveChecklist(packId, await api.checklist(pack.filter));
   await learn(store, api, await store.unknownAncestors());
   if (!pack.namesReady) await store.namesReady(packId);
+  if (looked.value) throw looked.value;
   return failed.size;
 }
 
