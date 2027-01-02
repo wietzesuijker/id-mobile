@@ -98,6 +98,7 @@ export default function Layout() {
             headerTintColor: theme.ink,
             headerTitleStyle: { fontFamily: font.display, fontSize: 24 },
             headerShadowVisible: false,
+            statusBarStyle: theme.dark ? 'light' : 'dark',
             contentStyle: { backgroundColor: theme.page },
           }}
         >
