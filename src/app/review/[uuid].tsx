@@ -69,7 +69,7 @@ export default function Review() {
           <View style={styles.above}>
             <T as="title" testID={reason ? 'held-reason' : undefined}>{title}</T>
             {heardFrom?.kind === 'disagreed' && !reason ? null : <T as="strong">{said}</T>}
-            {decision?.kind === 'identify' && decision.body ? <T>{decision.body}</T> : null}
+            {decision?.kind === 'identify' && decision.body ? <T dir="auto">{decision.body}</T> : null}
             {reason ? <T>{HELD[reason].text}</T> : null}
             {[...(heardFrom ? [heardFrom.other] : []), ...unseen].map((i) => <Given key={i.uuid} identification={i} />)}
             {lost ? (

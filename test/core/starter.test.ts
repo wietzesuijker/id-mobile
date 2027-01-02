@@ -66,4 +66,8 @@ test('the round has its names in every language, and English ones where a langua
   expect(groups('de')).not.toContain('Birds');
   expect(starterIn('de').taxa.every((t) => t.language === 'de')).toBe(true);
   expect(starterIn('en').taxa.every((t) => t.language === undefined)).toBe(true);
+  // A screen reader needs the language that a name is really in.
+  const choices = starterIn('af').questions.flatMap((q) => q.choices.map((c) => c.taxon));
+  expect(choices.find((t) => t.common === 'Razorbill')!.language).toBe('en');
+  expect(choices.filter((t) => t.language === 'af').length).toBeGreaterThan(0);
 });

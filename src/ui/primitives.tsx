@@ -18,13 +18,16 @@ const TYPE = {
   small: { fontFamily: font.regular, fontSize: 14, lineHeight: 19 },
 } as const;
 
-export function T({ as = 'body', tone = 'ink', style, children, ...rest }: TextProps & {
+export function T({ as = 'body', tone = 'ink', dir = 'ltr', style, children, ...rest }: TextProps & {
   as?: keyof typeof TYPE; tone?: 'ink' | 'quiet' | 'warn' | 'onAccent';
+  /** The app is in English, and a browser would turn a line around that starts with a Hebrew name. 'auto' is for what people wrote. */
+  dir?: 'ltr' | 'auto';
 }) {
   const theme = useTheme();
   return (
     <Text
       accessibilityRole={as === 'display' || as === 'title' || as === 'heading' ? 'header' : undefined}
+      {...{ dir }}
       style={[TYPE[as], { color: theme[tone] }, style]}
       {...rest}
     >
@@ -70,7 +73,7 @@ export function Button({
       ]}
     >
       {busy ? <ActivityIndicator color={ink} /> : Icon ? <Icon size={20} color={ink} /> : null}
-      <Text style={[TYPE.strong, styles.label, { color: ink }]}>{label}</Text>
+      <T as="strong" style={[styles.label, { color: ink }]}>{label}</T>
     </Pressable>
   );
 }
@@ -102,9 +105,7 @@ export function Chip({ label, selected, onPress, role = 'radio' }: {
         backgroundColor: selected ? theme.accent : pressed ? theme.press : theme.tint,
       }]}
     >
-      <Text style={[selected ? TYPE.strong : TYPE.body, { color: selected ? theme.onAccent : theme.ink }]}>
-        {label}
-      </Text>
+      <T as={selected ? 'strong' : 'body'} tone={selected ? 'onAccent' : 'ink'}>{label}</T>
     </Pressable>
   );
 }

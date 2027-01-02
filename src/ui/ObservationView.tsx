@@ -50,11 +50,11 @@ export function ObservationView({ observation: o, stored, above, children }: {
           </Link>
         ) : null}
       </Row>
-      {o.notes ? <T as="small">{plain(o.notes)}</T> : null}
+      {o.notes ? <T as="small" dir="auto">{plain(o.notes)}</T> : null}
       {o.comments?.map((c) => (
         <View key={c.uuid}>
           <T as="small" tone="quiet">{c.login}, {day(c.createdAt)}</T>
-          <T as="small">{plain(c.body)}</T>
+          <T as="small" dir="auto">{plain(c.body)}</T>
         </View>
       ))}
     </PhotoPanel>
@@ -101,7 +101,7 @@ export function Given({ identification: i, style }: {
       <TaxonName taxon={i.taxon} />
       <T as="small">{i.login}, {day(i.createdAt)}</T>
       {i.disagreement ? <T as="small">Disagrees with the name before</T> : null}
-      {i.body ? <T as="small" tone="quiet">{plain(i.body)}</T> : null}
+      {i.body ? <T as="small" tone="quiet" dir="auto">{plain(i.body)}</T> : null}
     </Slip>
   );
 }

@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { Taxon } from '../core/types';
 import { openPhoto } from '../platform/photos';
 import { T } from './primitives';
-import { Among, plainName, TaxonName } from './TaxonName';
+import { Among, plainName, spoken, TaxonName } from './TaxonName';
 import { space, useLayout, useTheme } from './theme';
 
 /**
@@ -35,6 +35,7 @@ export function Offer({ offer: { taxon, only, own, photos }, index, cell, onChoo
   const name = (
     <Pressable
       accessibilityRole="button" testID={`result-${index}`} onPress={onChoose}
+      {...(!only && spoken(taxon))}
       style={({ pressed }) => [own ? styles.name : box, { backgroundColor: pressed ? theme.press : theme.tint }]}
     >
       {own ? null : shown}

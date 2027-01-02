@@ -9,6 +9,12 @@ const italic = (t: Taxon) => t.rankLevel > 0 && t.rankLevel <= GENUS;
 
 export const plainName = (t: Taxon) => t.common ?? t.name;
 
+/** Has a screen reader say a common name as its own language does: `lang` on the web, `accessibilityLanguage` on iOS. */
+export function spoken({ common, language = 'en' }: Taxon) {
+  // On the web, `lang` alone would turn the layout around for a Hebrew name.
+  return common ? { lang: language, dir: 'ltr' as const, accessibilityLanguage: language } : {};
+}
+
 /** Ends a sentence with a group: "one of the Bumble Bees", or "in the genus Bombus" when it has no common name. */
 export function Among({ taxon }: { taxon: Taxon }) {
   if (taxon.rankLevel <= SPECIES) return plainName(taxon);
@@ -23,7 +29,7 @@ export function TaxonName({ taxon, large }: { taxon: Taxon; large?: boolean }) {
   const rank = taxon.rankLevel === SPECIES ? null : taxon.rank;
   return (
     <>
-      <T as={large ? 'heading' : 'strong'} accessibilityRole="text">{taxon.common ?? scientific}</T>
+      <T as={large ? 'heading' : 'strong'} accessibilityRole="text" {...spoken(taxon)}>{taxon.common ?? scientific}</T>
       {rank || taxon.common ? (
         <T as="small" tone="quiet">
           {rank}
