@@ -13,6 +13,10 @@
       html, body { height: 100%; margin: 0; background: #ff9bb8; }
       body { overflow: hidden; }
       #root { display: flex; height: 100%; flex: 1; }
+      /* Stands here until the app takes over. It waits a second, so that a fast start shows no flash of text. */
+      #opening { margin: auto; padding: 24px; font: 600 17px/1.5 system-ui, sans-serif; text-align: center; color: var(--ink); animation: show 0s 1s backwards; }
+      #opening a { display: block; padding: 12px; color: inherit; }
+      @keyframes show { from { opacity: 0; } }
       :root { color-scheme: light dark; --ink: #20151a; --page: #ff9bb8; accent-color: var(--ink); caret-color: currentColor; }
       ::selection { background: var(--ink); color: var(--page); }
       /* On an iPhone a slow tap would select the words instead of pressing. */
@@ -24,9 +28,18 @@
         html, body { background: #4d2a34; }
       }
     </style>
+    <script>
+      // Without the app's code nothing else can say what went wrong. The app takes this line away when it starts.
+      addEventListener('error', () => {
+        const opening = document.getElementById('opening');
+        if (!opening) return;
+        opening.style.animation = 'none';
+        opening.innerHTML = 'Namely Wild could not start. Check your connection, or update your browser. <a href="">Try again</a>';
+      }, true);
+    </script>
   </head>
   <body>
     <noscript>Namely Wild needs JavaScript to run.</noscript>
-    <div id="root"></div>
+    <div id="root"><p id="opening" role="status">Opening Namely Wild…</p></div>
   </body>
 </html>
