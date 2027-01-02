@@ -12,7 +12,7 @@ const MANY = 6;
 
 /** The species to pick from, each with a photo of it, in cells that fill what the record leaves free. */
 export function Choices({ choices, picture, onPick }: {
-  choices: Question['choices']; picture: (photo: Photo, size: 'medium' | 'large') => Picture; onPick: (taxon: Taxon) => void;
+  choices: Question['choices']; picture: (photo: Photo, size: 'medium' | 'large') => Picture; onPick: (taxon: Taxon, tap: { timeStamp: number }) => void;
 }) {
   const theme = useTheme();
   const { stack, beside, short } = useLayout();
@@ -25,7 +25,7 @@ export function Choices({ choices, picture, onPick }: {
         <Pressable
           key={taxon.id} accessibilityRole="button" testID={`choice-${taxon.id}`}
           accessibilityLabel={`${plainName(taxon)}${taxon.common ? `, ${taxon.name}` : ''}`}
-          onPress={() => onPick(taxon)}
+          onPress={(tap) => onPick(taxon, tap)}
           style={({ pressed }) => [
             styles.choice, many && styles.row, { flexBasis: basis, backgroundColor: pressed ? theme.press : theme.tint },
           ]}
