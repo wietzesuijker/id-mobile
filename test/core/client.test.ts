@@ -42,8 +42,13 @@ test('one observation that cannot be read does not hide the others', async () =>
 test('a record marked only with what an animal left behind is told from one that shows the animal', async () => {
   const [EVIDENCE, ORGANISM, TRACK, GALL] = [22, 24, 26, 29];
   const mark = (controlled_value_id: number, vote_score = 0, controlled_attribute_id = EVIDENCE) => ({ controlled_attribute_id, controlled_value_id, vote_score });
-  const signOnly = async (annotations?: unknown) =>
-    (await answering(200, { total_results: 1, results: [raw(1, { annotations })] }).api.pack(pack.filter, 1, false)).found[0]?.signOnly;
+  const signOnly = async (annotations?: unknown) => {
+    const { api, fetch } = answering(200, { total_results: 1, results: [raw(1, { annotations })] });
+    const { found } = await api.pack(pack.filter, 1, false);
+    const fields = new URL(String((fetch.mock.calls as unknown[][])[0]![0])).searchParams.get('fields');
+    expect(fields).toContain('annotations:(controlled_attribute_id:!t,controlled_value_id:!t,vote_score:!t)');
+    return found[0]?.signOnly;
+  };
   expect(await signOnly([mark(TRACK)])).toBe(true);
   expect(await signOnly([mark(ORGANISM), mark(TRACK)])).toBe(false);
   expect(await signOnly([mark(ORGANISM, -1), mark(TRACK)])).toBe(true);

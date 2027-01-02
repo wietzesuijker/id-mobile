@@ -170,6 +170,30 @@ test('offers no way to take over the first name before a pick, in old feeds too'
   await expect(page.getByText('Nothing here yet')).toBeVisible();
 });
 
+// iPhone Safari sends no click for a tap during which a new button appears, and Playwright has no such rule.
+test('species that arrive during a tap wait until it is over', async ({ page }) => {
+  let answer = () => {};
+  const held = new Promise<void>((done) => { answer = done; });
+  // The last thing that the species wait for, a photo of the one without any.
+  await page.route('**/v2/taxa/*', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  const asked = page.waitForRequest('**/v2/taxa/*', { timeout: SETTLED_MS });
+  await startPack(page);
+  await openPack(page);
+  await asked;
+  const touch = (type: string) => page.evaluate((t) => window.dispatchEvent(new Event(t)), type);
+  const choices = page.getByTestId(/^choice-/);
+
+  await touch('touchstart');
+  answer();
+  await page.waitForTimeout(600);
+  expect(await choices.count()).toBe(0);
+  await touch('click');
+  await expect(choices).toHaveCount(5);
+});
+
 test('offers the species near a record by photo, and none when they are too few to hide the first name', async ({ page }) => {
   await downloadPack(page);
   await openPack(page);

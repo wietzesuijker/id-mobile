@@ -6,6 +6,7 @@ import { nextOfSet, ROUND, type Asked } from '../core/round';
 import type { Observation, Photo, Taxon } from '../core/types';
 import type { Store } from '../db/store';
 import { openPhoto } from '../platform/photos';
+import { untouched } from '../platform/touch';
 import { photoUrl } from '../core/photo';
 import { starterColours, starterFocus, starterPhotos } from '../starter';
 import { useApp, useLive } from './app-state';
@@ -119,6 +120,7 @@ export function useRound(packId: string | undefined): Round {
     if (!waiting) return;
     const look = async () => {
       const found = await source.next(store, asked);
+      await untouched();
       if (found) setState((s) => (s.question === null && s.asked === asked ? { ...s, question: found, answer: null } : s));
     };
     void look();
