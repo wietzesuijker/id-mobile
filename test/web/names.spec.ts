@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { common, downloadPack, german, hoverfly, named, decide, openPack, save, saved, signIn, test } from './inaturalist';
+import { common, downloadPack, german, hoverfly, named, decide, openPack, save, saved, SETTLED_MS, signIn, test } from './inaturalist';
 
 /** Sends the four names, then lets iNaturalist's answer be an hour old. */
 async function sendAll(page: Page) {
@@ -13,7 +13,7 @@ async function sendAll(page: Page) {
   await decide(page, 'agree');
   await page.getByTestId('to-outbox').click();
   await page.getByTestId('send').click();
-  await expect(page.getByTestId('outcome')).toHaveText('4 sent.');
+  await expect(page.getByTestId('outcome')).toHaveText('4 sent.', { timeout: SETTLED_MS });
   await page.goto('./manifest.json');
   const db = await saved(page);
   db.exec('UPDATE sent_name SET read_at = NULL');
