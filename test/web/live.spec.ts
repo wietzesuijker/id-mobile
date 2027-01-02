@@ -20,6 +20,7 @@ test('a name goes once the next one is given, and one taken back before that nev
   await decide(page, 'agree');
   await expect.poll(() => sent(inat)).toEqual([1]);
   await expect(page.getByTestId('so-far')).toContainText('1 sent');
+  await expect(page.getByTestId('so-far').locator('div').last()).toHaveCSS('-webkit-user-select', 'none');
   await page.getByTestId('close-pack').click();
   await expect.poll(() => sent(inat)).toEqual([1, 2]);
   await expect(page.getByTestId('outbox')).toHaveText('See what happened');
@@ -54,7 +55,7 @@ test('nothing on Home moves under a finger when a name goes', async ({ page, ina
   await decide(page, 'agree');
   await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
   await page.getByTestId('close-pack').click();
-  await expect(page.getByTestId('outbox')).toBeVisible();
+  await expect(page.getByTestId('outbox')).toHaveText('1 name on the way');
   await page.waitForTimeout(1_000);
   const group = page.getByTestId('pack-Anything');
   const before = await group.boundingBox();

@@ -16,7 +16,7 @@
       :root { color-scheme: light dark; --ink: #20151a; --page: #ff9bb8; accent-color: var(--ink); caret-color: currentColor; }
       ::selection { background: var(--ink); color: var(--page); }
       /* On an iPhone a slow tap would select the words instead of pressing. */
-      :is(button, a, [role=radio]), :is(button, a, [role=radio]) * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+      :is(button, a, [role=link], [role=radio]), :is(button, a, [role=link], [role=radio]) * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
       /* The ground takes its colour from each photo, so the ring is dark and light at once. */
       :focus-visible { outline: 2px solid #fff !important; outline-offset: 0; box-shadow: 0 0 0 4px #20151a !important; }
       @media (prefers-color-scheme: dark) {

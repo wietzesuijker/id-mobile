@@ -41,10 +41,14 @@ export default function Home() {
     differ > 0 && `Someone disagrees on ${plural(differ, 'record')}. Look again`,
     home.held > 0 && `${plural(home.held, 'name needs', 'names need')} another look`,
     asking > 0 && `${plural(asking, 'name')} ready to send`,
-    // With a connection they are gone in a moment, and the line would take everything under it along.
+    // With a connection they are gone in a moment, and a line would take everything under it along. The button says it.
     going > 0 && !online && goesAlone(going, online),
     settled > 0 && `${plural(settled, 'record')} became research grade after your name`,
   ].filter((line) => line !== false);
+  const next = home.held > 0 ? 'Look again'
+    : asking > 0 ? 'Check and send'
+      : going > 0 && online ? `${plural(going, 'name')} on the way`
+        : home.sent > 0 ? 'See what happened' : 'See your names';
   const met = home.species.filter((s) => home.matched.has(s.taxon.id)).length;
 
   return (
@@ -69,7 +73,7 @@ export default function Home() {
           <View style={styles.section}>
             <T as="heading">Your names</T>
             {news.map((line) => <T key={line}>{line}</T>)}
-            <Button label={home.held > 0 ? 'Look again' : asking > 0 ? 'Check and send' : home.sent > 0 ? 'See what happened' : 'See your names'} icon={ArrowRight} kind="tonal" onPress={() => router.push('/outbox')} testID="outbox" />
+            <Button label={next} icon={ArrowRight} kind="tonal" onPress={() => router.push('/outbox')} testID="outbox" />
           </View>
         ) : null}
         {home.feeds.map((feed) => <Feed key={feed.pack.id} {...feed} />)}

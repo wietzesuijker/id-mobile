@@ -99,14 +99,11 @@ for (const [setting, use] of Object.entries(SETTINGS))
 
 test('a slow tap on a control does not select its words', async ({ page }) => {
   await page.goto('./settings');
-  const selects = (words: string) => page.getByText(words, { exact: true }).last().evaluate((text) => {
-    const style = getComputedStyle(text);
-    return style.userSelect || style.getPropertyValue('-webkit-user-select');
-  });
-  expect(await selects('Everything')).toBe('none');
+  const words = (text: string) => page.getByText(text, { exact: true }).last();
+  await expect(words('Everything')).toHaveCSS('-webkit-user-select', 'none');
   await page.goto('./new');
-  expect(await selects('Birds')).toBe('none');
-  expect(await selects('What do you know?')).not.toBe('none');
+  await expect(words('Birds')).toHaveCSS('-webkit-user-select', 'none');
+  await expect(words('What do you know?')).not.toHaveCSS('-webkit-user-select', 'none');
 });
 
 test('the page takes its colour from the photo as soon as the photo has been read', async ({ page, context }) => {
