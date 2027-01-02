@@ -9,7 +9,7 @@ test('when its code cannot load, the page says so and can try again', async ({ p
   await expect(page.getByText('Namely Wild could not start.')).toHaveCSS('opacity', '1', { timeout: 500 });
   await page.screenshot({ path: `test-results/opening-${test.info().project.name}.png` });
   await page.unroute(CODE);
-  await page.getByRole('link', { name: 'Try again' }).click();
+  await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByTestId('show-me')).toBeVisible();
   await expect(page.locator('#opening')).toHaveCount(0);
 });
