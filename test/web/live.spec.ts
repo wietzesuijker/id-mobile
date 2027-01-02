@@ -264,3 +264,27 @@ test('a species with no confirmed record near the photo comes back once, and goe
   await page.getByTestId('confirm').click();
   await expect.poll(() => sent(inat)).toEqual([1]);
 });
+
+test('a photo opens large where you were looking, and turns from there', async ({ page, inat }) => {
+  const [first] = inat.observations;
+  first!.photos = [1, 2, 3].map((n) => ({ ...first!.photos[0]!, id: 500 + n, attribution: `(c) photographer${n}` }));
+  await downloadPack(page);
+  await openPack(page);
+  await page.getByTestId('next-photo').click();
+  await page.getByRole('button', { name: 'Photo 2 of 3 of the record, open it large' }).click();
+  await expect(page).toHaveURL(/\/photos\//);
+  const strip = page.getByTestId('photos');
+  await expect(page.getByText('2 of 3', { exact: true })).toBeVisible();
+  await expect(strip.getByAltText('Photo 2 of 3, organism to name')).toBeInViewport({ ratio: 0.9 });
+  await page.getByRole('button', { name: 'Next photo' }).last().click();
+  await expect(strip.getByAltText('Photo 3 of 3, organism to name')).toBeInViewport({ ratio: 0.9 });
+  await expect(page.getByText('3 of 3', { exact: true })).toBeVisible();
+  const portrait = page.viewportSize()!;
+  await page.setViewportSize({ width: portrait.height, height: portrait.width });
+  await expect(strip.getByAltText('Photo 3 of 3, organism to name')).toBeInViewport({ ratio: 0.9 });
+  await page.waitForTimeout(500);
+  await expect(page.getByText('3 of 3', { exact: true })).toBeVisible();
+  await page.setViewportSize(portrait);
+  await page.goBack();
+  await expect(page.getByText('Photo 2 of 3', { exact: true })).toBeVisible();
+});

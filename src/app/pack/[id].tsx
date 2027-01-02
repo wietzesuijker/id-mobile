@@ -266,7 +266,7 @@ function Look({ observation: o, at, onTurn, picture, share, placed }: {
         <WholePhoto
           key={photo.id} picture={picture} share={share}
           label={count > 1 ? `Photo ${at + 1} of ${count} of the record, open it large` : 'Photo of the record, open it large'}
-          onPress={() => router.push({ pathname: '/photos/[uuid]', params: { uuid: o.uuid } })}
+          onPress={() => router.push({ pathname: '/photos/[uuid]', params: { uuid: o.uuid, at: photo.id } })}
         />
       ) : (
         <T style={styles.missing}>
