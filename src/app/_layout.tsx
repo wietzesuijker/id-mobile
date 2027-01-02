@@ -22,7 +22,7 @@ import { AppProvider } from '../ui/app-state';
 import { Failed, ScreenFailed } from '../ui/Failed';
 import { ArrowLeft, X } from '../ui/icons';
 import { IconButton } from '../ui/primitives';
-import { font, useTheme } from '../ui/theme';
+import { font, TOUCH, useTheme } from '../ui/theme';
 
 maybeCompleteAuthSession();
 start();
@@ -105,7 +105,7 @@ export default function Layout() {
             // Safari keeps the browser version's own arrow in its first colour when the page changes.
             ...(Platform.OS === 'web' && {
               headerLeft: ({ canGoBack, ...button }) => canGoBack && (
-                <HeaderBackButton {...button} onPress={router.back} backImage={({ tintColor }) => <ArrowLeft color={tintColor} size={24} style={styles.back} />} />
+                <HeaderBackButton {...button} style={styles.back} onPress={router.back} backImage={({ tintColor }) => <ArrowLeft color={tintColor} size={24} />} />
               ),
             }),
           }}
@@ -128,5 +128,5 @@ export default function Layout() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  back: { margin: 3 },
+  back: { width: TOUCH, height: TOUCH, marginVertical: 0, marginHorizontal: 2, alignItems: 'center', justifyContent: 'center' },
 });

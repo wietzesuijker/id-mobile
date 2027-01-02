@@ -122,6 +122,8 @@ test('the browser bars and the back arrow follow the colour of the screen', asyn
   await expect.poll(ground).toBe(brand);
   const back = page.getByRole('link', { name: 'Namely Wild, back' }).locator('svg').last();
   const before = await back.getAttribute('stroke');
+  const target = await page.getByRole('link', { name: 'Namely Wild, back' }).boundingBox();
+  expect(Math.min(target!.width, target!.height)).toBeGreaterThanOrEqual(48);
   await page.getByTestId('group-Aves').last().click();
   await expect.poll(ground).not.toBe(brand);
   expect(await tag()).not.toBe(plainTag);
