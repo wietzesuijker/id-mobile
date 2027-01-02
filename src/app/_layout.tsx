@@ -31,10 +31,15 @@ void SplashScreen.preventAutoHideAsync();
 /** Opening any address directly still gives a way back to Home. */
 export const unstable_settings = { initialRouteName: 'index', screenErrorBoundary: ScreenFailed };
 
+/** The phone's own code can fail to answer, and then nothing else would ever replace the opening screen. */
+const START_MS = 20_000;
+let waitingFor = 'the database';
+
 let opening: Promise<Store> | undefined;
 /** Once per run. Android can rebuild the screens at any time, and a send under way must not be recovered then. */
 const openStore = () => (opening ??= (async () => {
   const store = createStore(await openAppDb());
+  waitingFor = 'unfinished sends';
   // A name caught mid-send by a crash belongs to the person again until the next send.
   // With no space to save that, the app still opens. Sending recovers it too.
   await store.recover().catch(() => {});
@@ -64,6 +69,7 @@ export function ErrorBoundary({ error }: ErrorBoundaryProps) {
 export default function Layout() {
   const theme = useTheme();
   const [boot, setBoot] = useState<Boot>(null);
+  const [late, setLate] = useState<Error | null>(null);
   const [fontsLoaded, fontError] = useFonts({
     FamiljenGrotesk_400Regular, FamiljenGrotesk_400Regular_Italic, FamiljenGrotesk_600SemiBold,
     FamiljenGrotesk_600SemiBold_Italic, FamiljenGrotesk_700Bold, Truculenta_800ExtraBold,
@@ -72,16 +78,31 @@ export default function Layout() {
   useEffect(() => {
     (async () => {
       const store = await openStore();
+      waitingFor = 'the sign-in';
       setBoot({ store, login: await signedInAs() });
+      waitingFor = 'the fonts';
     })().catch((e: unknown) => setBoot({ error: e instanceof Error ? e : new Error(String(e)) }));
   }, []);
 
-  const ready = boot !== null && (fontsLoaded || fontError !== null);
+  const ready = boot !== null && (fontsLoaded || fontError !== null || late !== null);
   useEffect(() => {
-    if (!ready) return;
-    void SplashScreen.hideAsync();
+    if (ready) return;
+    const timer = setTimeout(() => {
+      const error = new Error(`The start is still waiting for ${waitingFor}`);
+      console.error(error.message);
+      setLate(error);
+    }, START_MS);
+    return () => clearTimeout(timer);
   }, [ready]);
-  if (!ready) return null;
+  useEffect(() => {
+    if (ready || late) void SplashScreen.hideAsync();
+  }, [ready, late]);
+  if (!ready)
+    return late && (
+      <Failed title="Namely Wild is slow to open" error={late} retry={() => void reloadAppAsync()}>
+        Nothing was deleted. If it does not open, close the app and start it again.
+      </Failed>
+    );
 
   if ('error' in boot)
     return (
