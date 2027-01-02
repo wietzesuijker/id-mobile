@@ -13,6 +13,8 @@ async function named(start: Observation = observation(1)) {
     /** What a read still shows when iNaturalist has not caught up. */
     behind: null as Observation | null,
     posted: [] as string[],
+    /** What iNaturalist saves in place of the name it is sent, as it does for an inactive one. */
+    swap: null as Taxon | null,
     duringSend: async (): Promise<unknown> => undefined,
     set(identifications: Identification[]) {
       const finest = identifications.filter((i) => i.current)
@@ -36,9 +38,10 @@ async function named(start: Observation = observation(1)) {
       onPost();
       if (decision.kind === 'pass') return null;
       site.posted.push(`${by} ${decision.taxon.name}`);
-      const uuid = site.name(decision.taxon, by);
+      const saved = site.swap ?? decision.taxon;
+      const uuid = site.name(saved, by);
       await site.duringSend();
-      return uuid;
+      return { uuid, asSent: saved.id === decision.taxon.id };
     },
   } as unknown as Api;
   const decision = async () => (await store.decisionFor(start.uuid))!;
@@ -241,4 +244,15 @@ test('a name restored on the website since the last download holds the next one'
   site.restore(germanica);
   expect(await send(vulgaris)).toBe('own-id-differs');
   expect(site.posted).toHaveLength(1);
+});
+
+test('a name that iNaturalist saved as another one is still known as sent from here', async () => {
+  const { send, site, decision, record } = await named();
+  site.swap = vulgaris;
+  expect(await send(germanica)).toBe('sent');
+  expect((await decision()).seen.sent).toMatchObject({ uuid: 'site-1' });
+  expect((await record()).identifications.map((i) => i.login)).toEqual(['observer']);
+  site.swap = null;
+  expect(await send(germanica)).toBe('sent');
+  expect(site.posted).toHaveLength(2);
 });

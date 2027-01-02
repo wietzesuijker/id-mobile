@@ -1,4 +1,5 @@
 // One file per icon: the package index pulls in every icon it has.
+export { default as ArrowLeft } from 'lucide-react-native/icons/arrow-left';
 export { default as ArrowRight } from 'lucide-react-native/icons/arrow-right';
 export { default as Check } from 'lucide-react-native/icons/check';
 export { default as ChevronDown } from 'lucide-react-native/icons/chevron-down';
@@ -18,3 +19,4 @@ export { default as Trash2 } from 'lucide-react-native/icons/trash-2';
 export { default as Undo2 } from 'lucide-react-native/icons/undo-2';
 export { default as X } from 'lucide-react-native/icons/x';
 export type { LucideIcon } from 'lucide-react-native';
+export { default as Search } from 'lucide-react-native/icons/search';

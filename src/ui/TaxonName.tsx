@@ -9,6 +9,13 @@ const italic = (t: Taxon) => t.rankLevel > 0 && t.rankLevel <= GENUS;
 
 export const plainName = (t: Taxon) => t.common ?? t.name;
 
+/** Ends a sentence with a group: "one of the Bumble Bees", or "in the genus Bombus" when it has no common name. */
+export function Among({ taxon }: { taxon: Taxon }) {
+  if (taxon.rankLevel <= SPECIES) return plainName(taxon);
+  if (taxon.common) return `one of the ${taxon.common}`;
+  return <>in the {taxon.rank} <Text style={italic(taxon) && { fontFamily: font.semiboldItalic }}>{taxon.name}</Text></>;
+}
+
 export function TaxonName({ taxon, large }: { taxon: Taxon; large?: boolean }) {
   const scientific = (
     <Text style={italic(taxon) ? { fontFamily: taxon.common ? font.italic : font.semiboldItalic } : undefined}>{taxon.name}</Text>

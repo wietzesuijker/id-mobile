@@ -1,6 +1,7 @@
 import { Link } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { plain } from '../core/plain';
 import type { Identification, Observation } from '../core/types';
 import { useApp } from './app-state';
 import { ChevronDown, ChevronUp, ExternalLink } from './icons';
@@ -17,11 +18,9 @@ export const placeAndDate = (o: Observation) =>
 const NEW_TAB = { hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' } };
 
 /** The photo, what the record says, and whatever the screen lets you do about it. */
-export function ObservationView({ observation: o, stored, hidden, above, children }: {
+export function ObservationView({ observation: o, stored, above, children }: {
   observation: Observation;
   stored: Map<number, string>;
-  /** Blind: existing names, notes and comments stay out of sight. */
-  hidden: boolean;
   above?: ReactNode;
   children: ReactNode;
 }) {
@@ -30,21 +29,16 @@ export function ObservationView({ observation: o, stored, hidden, above, childre
   return (
     <PhotoPanel
       observation={o} stored={stored} actions={children} tall={!!above}
-      subject={hidden || !o.taxon ? 'organism to name' : plainName(o.taxon)}
+      subject={!o.taxon ? 'organism to name' : plainName(o.taxon)}
     >
       {above}
-      {hidden ? (
-        <Slip testID="names-hidden">
-          <T as="heading" accessibilityRole="text">What is it?</T>
-          <T as="small" tone="quiet">Existing names, notes and comments stay hidden until you name it.</T>
-        </Slip>
-      ) : <Record key={o.uuid} observation={o} />}
+      <Record key={o.uuid} observation={o} />
       <Row>
         <T as="small" tone="quiet" style={styles.fill}>
           {placeAndDate(o)}
-          {o.obscured ? '. Position blurred' : ''}
+          {o.obscured ? '. Exact place hidden' : ''}
         </T>
-        {online && !hidden ? (
+        {online ? (
           <Link href={`https://www.inaturalist.org/observations/${o.id}`} asChild>
             {/* Link hands on neither its own target nor a style that is a function or a list. */}
             <Pressable accessibilityLabel="Open on iNaturalist" style={styles.link} {...NEW_TAB}>
@@ -53,17 +47,13 @@ export function ObservationView({ observation: o, stored, hidden, above, childre
           </Link>
         ) : null}
       </Row>
-      {hidden ? null : (
-        <>
-          {o.notes ? <T as="small">{o.notes}</T> : null}
-          {o.comments?.map((c) => (
-            <View key={c.uuid}>
-              <T as="small" tone="quiet">{c.login}, {day(c.createdAt)}</T>
-              <T as="small">{c.body}</T>
-            </View>
-          ))}
-        </>
-      )}
+      {o.notes ? <T as="small">{plain(o.notes)}</T> : null}
+      {o.comments?.map((c) => (
+        <View key={c.uuid}>
+          <T as="small" tone="quiet">{c.login}, {day(c.createdAt)}</T>
+          <T as="small">{plain(c.body)}</T>
+        </View>
+      ))}
     </PhotoPanel>
   );
 }
@@ -86,7 +76,7 @@ function Record({ observation: o }: { observation: Observation }) {
         disabled={!expandable} onPress={() => setOpen(!open)} testID="record"
         style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
       >
-        <Slip under={open ? 0 : given.length - 1}>
+        <Slip>
           {o.taxon ? <TaxonName taxon={o.taxon} large /> : <T as="heading" accessibilityRole="text">No name yet</T>}
           <Row style={styles.by}>
             <T as="small" style={styles.fill}>{by}</T>
@@ -107,7 +97,7 @@ export function Given({ identification: i, style }: {
     <Slip style={style}>
       <TaxonName taxon={i.taxon} />
       <T as="small">{i.login}, {day(i.createdAt)}{i.disagreement ? '. Disagrees with the name before' : ''}</T>
-      {i.body ? <T as="small" tone="quiet">{i.body}</T> : null}
+      {i.body ? <T as="small" tone="quiet">{plain(i.body)}</T> : null}
     </Slip>
   );
 }

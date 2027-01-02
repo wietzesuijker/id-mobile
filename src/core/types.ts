@@ -15,9 +15,11 @@ export type Photo = {
   attribution: string;
 };
 
+export type Position = { lat: number; lng: number };
+
 export type PhotoSize = 'small' | 'medium' | 'large' | 'original';
 
-/** One species recorded in a pack's area. `photo` shows what it looks like, when one may be kept. */
+/** One species recorded in a pack's area, or near one record. `photo` shows what it looks like, when one may be kept. */
 export type ChecklistEntry = { taxon: Taxon; count: number; photo: Photo | null };
 
 export type Identification = {
@@ -26,6 +28,8 @@ export type Identification = {
   taxon: Taxon;
   current: boolean;
   disagreement: boolean;
+  /** Chosen from the names that iNaturalist's image model offered. Missing from records stored by early builds. */
+  suggested?: boolean;
   createdAt: string;
   body: string | null;
 };
@@ -46,6 +50,10 @@ export type Observation = {
   taxon: Taxon | null;
   photos: Photo[];
   identifications: Identification[];
+  /** The public position, which is blurred when `obscured`. Missing from records stored by early builds. */
+  location?: Position | null;
+  /** The record's own licence, such as "cc-by-nc", or null when all rights are reserved. Missing from early builds. */
+  licence?: string | null;
   /** Missing from packs downloaded by early builds. */
   comments?: Comment[];
 };

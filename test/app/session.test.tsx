@@ -102,3 +102,10 @@ test('a token that arrives after its account signed out does not serve the next 
   await late;
   expect(await apiToken()).toBe('jwt-for-bo');
 });
+
+test('the token of another account than the one signed in is refused', async () => {
+  const { apiToken } = session();
+  fetched.mockImplementation(async () => answer(200, { api_token: 'jwt' }));
+  expect(await apiToken('ann')).toBe('jwt');
+  await expect(apiToken('bo')).rejects.toMatchObject({ kind: 'auth' });
+});

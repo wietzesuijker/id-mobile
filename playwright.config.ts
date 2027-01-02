@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const url = 'http://localhost:4174/id-mobile/';
+const url = 'http://localhost:4174/namely-wild/';
 
 export default defineConfig({
   testDir: 'test/web',

@@ -38,6 +38,13 @@ test('one observation that cannot be read does not hide the others', async () =>
   expect(found.has(3)).toBe(false);
 });
 
+test('the end of a feed is judged by what iNaturalist has, not by what could be read of it', async () => {
+  const page = (total_results: number) =>
+    answering(200, { total_results, results: [raw(1), raw(2, { uuid: '../users/me' })] }).api.pack(pack.filter, 2, false);
+  expect(await page(3)).toMatchObject({ found: [{ id: 1 }], ended: false });
+  expect(await page(2)).toMatchObject({ found: [{ id: 1 }], ended: true });
+});
+
 test('a pack of records without a name still gets the names of the place', async () => {
   const { api, fetch } = answering(200, { total_results: 0, results: [] });
   const filter = { ...pack.filter, group: 'unnamed' as const, place: { id: 7, label: 'Here' } };
@@ -97,6 +104,17 @@ test('an identification whose name was deleted is left out', async () => {
   expect((await api.observations([1])).get(1)).toMatchObject({ identifications: [] });
 });
 
+test('a record says whether its names came from a suggestion, and under which licence it is', async () => {
+  const by = (vision?: boolean) => ({
+    uuid: 'x', current: true, created_at: '', user: { login: 'bo' }, taxon: { id: 1, name: 'Aves', rank: 'class', rank_level: 50 }, vision,
+  });
+  const read = async (extra: object) => (await answering(200, { total_results: 1, results: [raw(1, extra)] }).api.observations([1])).get(1);
+  expect(await read({ license_code: 'cc-by-nc', identifications: [by(true), by(false), by()] })).toMatchObject({
+    licence: 'cc-by-nc', identifications: [{ suggested: true }, { suggested: false }, { suggested: false }],
+  });
+  expect(await read({ license_code: null })).toMatchObject({ licence: null });
+});
+
 test('comments come with a record, and one that cannot be read does not cost the record', async () => {
   const comment = { uuid: 'c', created_at: '2026-08-02T10:00:00Z', body: 'See photo 2', user: { login: 'bo' } };
   const read = async (comments: unknown) =>
@@ -107,6 +125,13 @@ test('comments come with a record, and one that cannot be read does not cost the
   for (const none of [null, undefined]) expect(await read(none)).toMatchObject({ comments: [] });
   const earlier = { ...comment, uuid: 'b', created_at: '2026-08-02T11:00:00+09:00' };
   expect(await read([comment, earlier])).toMatchObject({ comments: [{ uuid: 'b' }, { uuid: 'c' }] });
+});
+
+test('an identification that a moderator hid keeps its name and loses its text', async () => {
+  const one = { current: true, created_at: '', user: { login: 'bo' }, taxon: { id: 1, name: 'Aves', rank: 'class', rank_level: 50 }, body: 'Words' };
+  const identifications = [{ ...one, uuid: 'a', hidden: true }, { ...one, uuid: 'b', hidden: false }];
+  const { api } = answering(200, { total_results: 1, results: [raw(1, { identifications })] });
+  expect((await api.observations([1])).get(1)).toMatchObject({ identifications: [{ uuid: 'a', body: null }, { uuid: 'b', body: 'Words' }] });
 });
 
 test('a comment is asked for with whether a moderator hid it', async () => {
@@ -130,10 +155,10 @@ test('the disagreement answer is sent only when it was asked', async () => {
 
 const UUID = '0e1c2b3a-0000-4000-8000-000000000009';
 test.each([
-  [UUID, germanica, UUID], ['../users/me', germanica, null], [undefined, germanica, null],
-  [UUID, vulgaris, null], [UUID, undefined, null],
-])('a name is sent, and known by its uuid only when the answer has that name, %s %j', async (uuid, taxon, kept) => {
-  expect(await answering(200, { results: [{ id: 9, uuid, taxon }] }).api.send('obs-1', identify(germanica))).toBe(kept);
+  [UUID, germanica, { uuid: UUID, asSent: true }], ['../users/me', germanica, null], [undefined, germanica, null],
+  [UUID, vulgaris, { uuid: UUID, asSent: false }], [UUID, undefined, { uuid: UUID, asSent: false }],
+])('a name is sent and known by its uuid, and as the name sent only when the answer has that name, %s %j', async (uuid, taxon, kept) => {
+  expect(await answering(200, { results: [{ id: 9, uuid, taxon }] }).api.send('obs-1', identify(germanica))).toEqual(kept);
 });
 
 test.each([[null], [{}], [{ results: [] }]])('a name counts as sent only when the answer has it, unlike %j', async (body) => {
@@ -152,8 +177,15 @@ test('the names of a pack get a minute, and a search gives up after twenty secon
   const names = expect(api.checklist(pack.filter)).resolves.toEqual([]);
   await jest.advanceTimersByTimeAsync(50_000);
   await names;
-  const search = expect(api.searchTaxa('vespula')).rejects.toMatchObject({ kind: 'offline' });
+  const search = expect(api.searchTaxa('vespula')).rejects.toMatchObject({ kind: 'offline', status: 408 });
   await jest.advanceTimersByTimeAsync(20_000);
   await search;
   jest.useRealTimers();
+});
+
+test.each([identify(germanica), { kind: 'pass' } as const])('a name asks for the sign-in of the account it goes out under', async (decision) => {
+  const token = jest.fn(async () => 'jwt');
+  const fetch = jest.fn(async () => Response.json({ results: [{ id: 9, uuid: '00000000-0000-4000-8000-000000000009' }] }));
+  await createApi({ fetch, gapMs: 0, token }).send('obs-1', decision, undefined, 'ann');
+  expect(token).toHaveBeenCalledWith('ann');
 });

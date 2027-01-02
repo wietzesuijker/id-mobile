@@ -1,12 +1,12 @@
 {
-  "name": "ID Mobile",
-  "short_name": "ID Mobile",
-  "description": "Identify iNaturalist observations without a connection.",
-  "start_url": "/id-mobile/",
-  "scope": "/id-mobile/",
+  "name": "Namely Wild",
+  "short_name": "Namely Wild",
+  "description": "Learn to name wildlife, and name iNaturalist records that wait for a second person.",
+  "start_url": "/namely-wild/",
+  "scope": "/namely-wild/",
   "display": "standalone",
-  "background_color": "#2342B8",
-  "theme_color": "#2342B8",
+  "background_color": "#ff9bb8",
+  "theme_color": "#ff9bb8",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }

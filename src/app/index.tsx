@@ -1,175 +1,111 @@
-import { Stack, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import type { Pack, Store } from '../db/store';
-import { useApp, useLive } from '../ui/app-state';
-import { ArrowRight, Check, Download, EyeOff, Plus, Settings, Trash2 } from '../ui/icons';
-import { Page } from '../ui/Page';
-import { Actions, Button, Card, IconButton, Row, T } from '../ui/primitives';
-import { Slip, Thumb } from '../ui/Slip';
-import { brand, radius, space, TOUCH, useTheme } from '../ui/theme';
-import { plural } from '../ui/words';
+import { Redirect, useRouter } from 'expo-router';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CLIENT_ID } from '../api/session';
+import { useApp, useLive, useSentNames, useWaits } from '../ui/app-state';
+import { Feed } from '../ui/Feed';
+import { GROUP_KEYS, GroupTile } from '../ui/Groups';
+import { Hero } from '../ui/Hero';
+import { loadHome } from '../ui/home';
+import { ArrowRight, Search, Settings } from '../ui/icons';
+import { Button, IconButton, T } from '../ui/primitives';
+import { useGround, usePictures } from '../ui/questions';
+import { Stand } from '../ui/Stand';
+import { space } from '../ui/theme';
+import { Wall } from '../ui/Wall';
+import { goesAlone, plural } from '../ui/words';
 
-const packs = (store: Store) => store.packs();
-const tally = (store: Store) => store.decisionTally();
-
+/** Opens on the next photo that waits, with what happened to earlier names above it. */
 export default function Home() {
   const router = useRouter();
-  const all = useLive(packs);
-  const { held = 0, pending = 0, sending = 0, sent = 0 } = useLive(tally) ?? {};
-  const waiting = pending + sending;
-  const first = all?.length === 0;
+  const insets = useSafeAreaInsets();
+  const home = useLive(loadHome);
+  const names = useSentNames();
+  const waits = useWaits();
+  const { online, login } = useApp();
+  const picture = usePictures();
+  const hero = home?.hero;
+  const shown = hero && (hero.kind === 'name' ? hero.observation : hero.question.observation);
+  const photo = shown?.photos[0];
+  const source = photo && picture?.(photo, 'large');
+  const ground = useGround(photo, source ?? undefined, shown?.taxon);
+
+  if (!home || !names || !waits || !picture) return null;
+  if (home.fresh) return <Redirect href="/round" />;
+
+  const settled = names.filter((n) => n.finished).length;
+  const differ = names.filter((n) => n.unseen && n.result?.kind === 'disagreed').length;
+  const asking = home.ready.filter(waits).length;
+  const going = home.ready.length - asking;
+  const news = [
+    differ > 0 && `Someone disagrees on ${plural(differ, 'record')}. Look again`,
+    home.held > 0 && `${plural(home.held, 'name needs', 'names need')} another look`,
+    asking > 0 && `${plural(asking, 'name')} ready to send`,
+    // With a connection they are gone in a moment, and a line would take everything under it along. The button says it.
+    going > 0 && !online && goesAlone(going, online),
+    settled > 0 && `${plural(settled, 'record')} became research grade after your name`,
+  ].filter((line) => line !== false);
+  const next = home.held > 0 ? 'Look again'
+    : asking > 0 ? 'Check and send'
+      : going + home.sending > 0 && online ? `${plural(going + home.sending, 'name')} on the way`
+        : home.sent > 0 ? 'See what happened' : 'See your names';
+  const met = home.species.filter((s) => home.matched.has(s.taxon.id)).length;
+
   return (
-    <>
-      <Stack.Screen
-        options={{ headerRight: () => <IconButton icon={Settings} label="Settings" onPress={() => router.push('/settings')} /> }}
-      />
-      <Page
-        bar={all ? (
-          <Button
-            label={first ? 'Download your first pack' : 'New pack'} icon={Plus} testID="new-pack"
-            onPress={() => router.push('/new')}
-          />
-        ) : null}
+    <Stand colour={ground} screen style={[styles.fill, { paddingTop: insets.top }]}>
+      <ScrollView
+        contentContainerStyle={[styles.page, {
+          paddingBottom: insets.bottom + space.xxl, paddingLeft: insets.left, paddingRight: insets.right,
+        }]}
       >
-        {held + waiting + sent ? <Outbox held={held} waiting={waiting} /> : null}
-        {first ? <Welcome /> : null}
-        {all?.map((p) => <PackCard key={p.id} pack={p} />)}
-      </Page>
-    </>
-  );
-}
-
-const STEPS = [
-  ['Download a pack', 'On wifi. It holds photos, records and the names likely to fit.'],
-  ['Name what you see', 'No signal needed. Everything is saved as you go.'],
-  ['Send when you are back', 'If a record changed in the meantime, you are asked first.'],
-] as const;
-
-function Welcome() {
-  return (
-    <View style={styles.welcome}>
-      <T as="display" accessibilityRole="header" style={styles.onBrand}>Identify anywhere</T>
-      <T style={styles.onBrand}>Help name iNaturalist observations, with or without a connection.</T>
-      <View style={styles.steps}>
-        {STEPS.map(([title, text], i) => (
-          <Slip key={title} style={{ marginLeft: i * space.m, marginRight: (STEPS.length - 1 - i) * space.m }}>
-            <T as="strong">{title}</T>
-            <T as="small" tone="quiet">{text}</T>
-          </Slip>
-        ))}
-      </View>
-    </View>
-  );
-}
-
-function Outbox({ held, waiting }: { held: number; waiting: number }) {
-  const router = useRouter();
-  const theme = useTheme();
-  const title = held ? `${held} need${held === 1 ? 's' : ''} another look` : waiting ? `${waiting} ready to send` : 'All sent';
-  return (
-    <Pressable
-      accessibilityRole="button" testID="outbox" onPress={() => router.push('/outbox')}
-      style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
-    >
-      <Slip tone={held ? 'warnTint' : 'tint'} under={held + waiting - 1}>
-        <Row>
-          <View style={styles.fill}>
-            <T as="heading" accessibilityRole="text">{title}</T>
-            <T as="small">{held && waiting ? `${waiting} more ready to send` : 'Open the outbox'}</T>
+        <View>
+          <View style={styles.top}>
+            <Button label="I know a group" icon={Search} kind="plain" onPress={() => router.push('/new')} testID="new-pack" />
+            <View style={styles.account}>
+              {login ? <T as="small" numberOfLines={1} style={styles.login}>{login}</T>
+                : CLIENT_ID ? <Button label="Sign in" kind="plain" onPress={() => router.push('/settings')} testID="account" /> : null}
+              <IconButton icon={Settings} label="Settings" onPress={() => router.push('/settings')} />
+            </View>
           </View>
-          <ArrowRight size={24} color={theme.ink} />
-        </Row>
-      </Slip>
-    </Pressable>
-  );
-}
-
-function PackCard({ pack: p }: { pack: Pack }) {
-  const router = useRouter();
-  const theme = useTheme();
-  const { filling, fill, remove, online } = useApp();
-  const [asking, setAsking] = useState(false);
-  const look = useCallback((store: Store) => store.packPhotos(p.id), [p.id]);
-  const photos = useLive(look) ?? [];
-  const busy = filling.has(p.id);
-  const incomplete = p.photosMissing > 0 || !p.namesReady;
-  const toCome = p.photosMissing + p.referencesMissing;
-  const status = busy && toCome > 0
-    ? `Downloading, ${plural(toCome, 'photo')} to go`
-    : !incomplete
-      ? 'Ready offline'
-      : busy ? 'Downloading names' : p.photosMissing > 0 ? `${plural(p.photosMissing, 'photo')} not on this phone yet` : 'Names not on this phone yet';
-  const Status = incomplete || (busy && toCome > 0) ? Download : Check;
-  const tone = incomplete && !busy ? 'warn' : 'quiet';
-  return (
-    <Card style={styles.pack}>
-      <View>
-        <Pressable
-          accessibilityRole="button" testID={`pack-${p.label}`}
-          accessibilityLabel={`${p.label}. ${p.decided} of ${p.total} done. ${status}${p.blind ? '. Names hidden' : ''}`}
-          onPress={() => router.push({ pathname: '/pack/[id]', params: { id: p.id } })}
-          style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
-        >
-          <View style={styles.strip}>
-            {[0, 1, 2, 3].map((i) => <Thumb key={i} uri={photos[i]} />)}
-          </View>
-          <View style={[styles.track, { backgroundColor: theme.line }]}>
-            <View style={[styles.done, { backgroundColor: theme.accent, width: `${(100 * p.decided) / (p.total || 1)}%` }]} />
-          </View>
-          <View style={styles.facts}>
-            <Row>
-              <T as="heading" style={styles.shrink} accessibilityRole="text">{p.label}</T>
-              {p.blind ? <EyeOff size={20} color={theme.quiet} /> : null}
-            </Row>
-            <T as="small">{p.decided} of {p.total} done</T>
-            <Row>
-              <Status size={16} color={theme[tone]} />
-              <T as="small" tone={tone} style={styles.shrink}>{status}</T>
-            </Row>
-          </View>
-        </Pressable>
-        {asking ? null : (
-          <View style={styles.corner}>
-            <IconButton icon={Trash2} label={`Delete ${p.label}`} color={theme.quiet} onPress={() => setAsking(true)} disabled={busy} />
-          </View>
-        )}
-      </View>
-      {asking ? (
-        <View style={styles.ask}>
-          <T as="small">Delete this pack and its photos? Names you have not sent stay in the outbox.</T>
-          <Actions>
-            <Button kind="tonal" label="Keep" grow onPress={() => setAsking(false)} />
-            <Button kind="plain" label="Delete" grow disabled={busy} onPress={() => void remove(p.id)} />
-          </Actions>
+          {hero && source ? <Hero hero={hero} source={source} /> : null}
         </View>
-      ) : null}
-      {incomplete && !busy ? (
-        <View style={styles.ask}>
-          {online
-            ? <Button kind="tonal" label="Finish the download" onPress={() => void fill(p.id)} />
-            : <T as="small">Connect to finish the download.</T>}
+        {news.length > 0 || going > 0 || home.sent > 0 ? (
+          <View style={styles.section}>
+            <T as="heading">Your names</T>
+            {news.map((line) => <T key={line}>{line}</T>)}
+            <Button label={next} icon={ArrowRight} kind="tonal" onPress={() => router.push('/outbox')} testID="outbox" />
+          </View>
+        ) : null}
+        {home.feeds.map((feed) => <Feed key={feed.pack.id} {...feed} />)}
+        <View style={styles.groups}>
+          <View style={styles.section}>
+            <T as="heading">Real records wait for a second name</T>
+            <T>Most already have one. If you reach the same species on your own, the record will probably become research grade. Start with what you know.</T>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+            {GROUP_KEYS.map((g) => <GroupTile key={g} group={g} width={132} onPress={() => router.push({ pathname: '/new', params: { group: g } })} />)}
+          </ScrollView>
         </View>
-      ) : p.referencesMissing > 0 && !busy && online ? (
-        <View style={styles.ask}>
-          <Button kind="plain" label="Get the missing species photos" onPress={() => void fill(p.id)} />
+        <View style={styles.wall}>
+          <View style={styles.section}>
+            <T as="heading">{met === 0 ? 'Species to meet' : `You have matched ${met} of ${home.species.length}`}</T>
+            <T>{home.speciesNear ? 'The most recorded species around here.' : 'The species in your first round.'} Each gets its colour once you match it.</T>
+          </View>
+          <Wall species={home.species} matched={home.matched} />
         </View>
-      ) : null}
-    </Card>
+      </ScrollView>
+    </Stand>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  shrink: { flexShrink: 1 },
-  onBrand: { color: brand.ink },
-  welcome: { backgroundColor: brand.ground, borderRadius: radius.card, padding: space.xl, gap: space.s },
-  steps: { gap: space.s, paddingTop: space.l },
-  pack: { padding: 0, gap: 0, overflow: 'hidden' },
-  strip: { flexDirection: 'row', height: 112, gap: 2 },
-  track: { height: 4 },
-  done: { height: 4 },
-  facts: { padding: space.l, paddingRight: space.l + TOUCH, gap: space.xs },
-  ask: { gap: space.s, paddingHorizontal: space.l, paddingBottom: space.l },
-  corner: { position: 'absolute', right: space.xs, bottom: space.s },
+  page: { gap: space.xxl, width: '100%', maxWidth: 1080, alignSelf: 'center' },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', paddingHorizontal: space.xs, minHeight: 56 },
+  account: { flexDirection: 'row', alignItems: 'center', marginLeft: 'auto' },
+  login: { maxWidth: 120 },
+  section: { gap: space.m, paddingHorizontal: space.l, maxWidth: 640 },
+  wall: { gap: space.l },
+  groups: { gap: space.l },
+  strip: { gap: space.s, paddingHorizontal: space.l },
 });

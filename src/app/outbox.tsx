@@ -1,99 +1,177 @@
-import { useRouter } from 'expo-router';
-import { Send } from '../ui/icons';
-import { useCallback } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { openBrowserAsync } from 'expo-web-browser';
+import { useCallback, type ReactElement } from 'react';
+import { FlatList, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SENT_SHOWN, type DecisionRecord, type Store } from '../db/store';
-import { useApp, useLive } from '../ui/app-state';
-import { Button, Empty, Row, T } from '../ui/primitives';
-import { Slip, Thumb } from '../ui/Slip';
-import { space } from '../ui/theme';
 import { CLIENT_ID } from '../api/session';
-import { describe, HELD, lostAnswer, plural, STOPPED } from '../ui/words';
+import { plain } from '../core/plain';
+import { SENT_SHOWN, type DecisionRecord, type SentName, type Store } from '../db/store';
+import { useApp, useLive, useSentNames, useWaits } from '../ui/app-state';
+import { Send } from '../ui/icons';
+import { Entry, Tile, useWall } from '../ui/Journal';
+import { placeAndDate } from '../ui/ObservationView';
+import { Button, Empty, T } from '../ui/primitives';
+import { usePictures } from '../ui/questions';
+import { plainName } from '../ui/TaxonName';
+import { space } from '../ui/theme';
+import { day, describe, goesAlone, HELD, heard, lostAnswer, plural, STOPPED } from '../ui/words';
 
-const STATE = { pending: 'Ready to send', sending: 'Sending', sent: 'Sent' } as const;
+const tooSaid = ({ result }: SentName) => (result?.kind === 'agreed' ? `${result.other.login} says so too` : '');
 
-export default function Outbox() {
+const decisions = (store: Store) => store.decisions();
+
+/** What became of the names someone gave: to look at again, still to send, and what others said since. */
+export default function YourNames() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { login, online, sending, send, lastSend } = useApp();
-  const load = useCallback(async (store: Store) => {
-    const [all, stored, tally] = await Promise.all([store.decisions(), store.photoUris(), store.decisionTally()]);
-    return { all, stored, tally };
-  }, []);
-  const data = useLive(load);
-  if (!data) return null;
-  const { all, stored, tally } = data;
-  const waiting = all.filter((d) => d.state === 'pending' || d.state === 'sending').length;
+  const { store, login, online, sending, pressed, send, lastSend } = useApp();
+  const wall = useWall();
+  const all = useLive(decisions);
+  const names = useSentNames();
+  const waits = useWaits();
+  const picture = usePictures();
+  const news = names?.some((n) => n.unseen) ?? false;
+  useFocusEffect(useCallback(() => {
+    if (news) void store.resultsSeen().catch(() => {});
+  }, [news, store]));
+  if (!all || !names || !waits || !picture) return null;
 
-  const outcome = lastSend && !sending
+  const held = all.filter((d) => d.state === 'held');
+  const ready = all.filter((d) => d.state === 'pending' || d.state === 'sending');
+  const asking = ready.filter(waits);
+  const going = ready.filter((d) => !waits(d));
+  const passed = all.filter((d) => d.state === 'sent' && d.decision.kind === 'pass');
+  // A name that is being changed shows once, as the new one.
+  const changing = new Set([...held, ...ready].map((d) => d.observation.uuid));
+  const sent = names.filter((n) => !changing.has(n.uuid));
+  const rest = sent.filter((n) => n.result?.kind !== 'disagreed' && n.result?.kind !== 'finer');
+  const finished = rest.filter((n) => n.finished && n.result?.kind !== 'withdrawn');
+  const agreed = rest.filter((n) => !finished.includes(n) && n.result?.kind === 'agreed');
+  const quiet = rest.filter((n) => !finished.includes(n) && n.result?.kind !== 'agreed');
+
+  const review = (uuid: string) => () => router.push({ pathname: '/review/[uuid]', params: { uuid } });
+  /** A record whose group was removed is only on iNaturalist. */
+  const open = (n: SentName) => n.record ? review(n.uuid)
+    : online ? () => void openBrowserAsync(`https://www.inaturalist.org/observations/${n.id}`) : undefined;
+  const decided = (d: DecisionRecord, line: string, small = false) => (
+    <Tile
+      key={d.observation.uuid} testID={`decision-${d.state}`} photo={d.observation.photos[0]} picture={picture} quiet={small}
+      title={describe(d.decision)} line={line} onPress={review(d.observation.uuid)}
+    />
+  );
+  const tile = (n: SentName, line: string, small = false) => (
+    <Tile
+      key={n.uuid} testID={`sent-${n.result?.kind ?? 'waiting'}`} photo={n.photo ?? undefined} picture={picture} quiet={small}
+      title={plainName(n.taxon)} line={line} onPress={open(n)}
+    />
+  );
+
+  const unsent = (d: DecisionRecord) => decided(d, lostAnswer(d, sending)?.title
+    ?? (d.state === 'sending' ? 'Sending' : d.observation.place || d.observation.observer));
+
+  const rows: ReactElement[] = [
+    ...held.map((d) => (
+      <Entry
+        key={d.observation.uuid} testID="decision-held" photo={d.observation.photos[0]} picture={picture} taxon={d.observation.taxon} where={placeAndDate(d.observation)}
+        title={HELD[d.reason!].title} label="Photo to look at again" action="Look again" onPress={review(d.observation.uuid)}
+      >
+        <T>{d.decision.kind === 'pass' ? 'You gave it no name.' : `You said ${describe(d.decision)}.`} It is not sent yet.</T>
+      </Entry>
+    )),
+    ...(asking.length ? [<Title key="ready">Ready to send</Title>] : []),
+    ...wall('ready', asking.map(unsent)),
+    ...(going.length ? [<Title key="going">On the way</Title>] : []),
+    ...wall('going', going.map(unsent)),
+    ...sent.flatMap((n) => {
+      const since = n.result;
+      if (since?.kind !== 'disagreed' && since?.kind !== 'finer') return [];
+      const { other } = since;
+      return (
+        <Entry
+          key={n.uuid} testID={`sent-${since.kind}`} photo={n.photo ?? undefined} picture={picture} taxon={n.taxon}
+          where={n.record ? placeAndDate(n.record) : undefined} title={heard(n.taxon, since)} label={`Photo you named ${plainName(n.taxon)}`}
+          action={n.record ? 'See the record' : 'See it on iNaturalist'} onPress={open(n)}
+        >
+          {other.body ? <T>{other.login} wrote: {plain(other.body)}</T> : null}
+          <T>
+            {since.kind === 'disagreed' ? 'Look at the photo again with both names in mind. Which one fits?'
+              : `You said ${plainName(n.taxon)}. Their name is one step closer, so both can fit.`}
+          </T>
+          <T as="small" tone="quiet">{other.login} said so on {day(other.createdAt)}.</T>
+          {open(n) ? null : <T as="small">Connect to the internet to see it on iNaturalist.</T>}
+        </Entry>
+      );
+    }),
+    ...(finished.length ? [<Title key="finished">Became research grade after your name</Title>] : []),
+    ...wall('finished', finished.map((n) => tile(n, tooSaid(n))), 'large'),
+    ...(agreed.length ? [<Title key="agreed">Others agreed</Title>] : []),
+    ...wall('agreed', agreed.map((n) => tile(n, tooSaid(n)))),
+    ...(quiet.length + passed.length ? [<Title key="quiet">{sent.length > quiet.length ? 'Also sent' : 'Sent'}</Title>] : []),
+    ...wall('quiet', [
+      ...quiet.map((n) => tile(n, n.result ? (n.result.kind === 'waiting' ? 'No news yet' : 'No longer on the record')
+        : `Sent ${day(new Date(n.sentAt).toISOString())}`, true)),
+      ...passed.map((d) => decided(d, 'Sent', true)),
+    ], 'small'),
+    ...(names.length >= SENT_SHOWN
+      ? [<T key="older" as="small" tone="quiet" style={styles.title}>Only your latest {SENT_SHOWN} sent names are kept here.</T>] : []),
+  ];
+
+  const outcome = lastSend && !pressed
     ? [
         lastSend.sent > 0 ? `${lastSend.sent} sent.` : null,
         lastSend.held > 0 ? `${plural(lastSend.held, 'name')} held back for you to check.` : null,
         lastSend.unsure > 0
-          ? `${plural(lastSend.unsure, 'name')} not sent yet, because an earlier one may still arrive. Send again in a few minutes.` : null,
+          ? `${plural(lastSend.unsure, 'name')} not sent yet, because an earlier one may still arrive. ${asking.length ? 'Send again in a few minutes.' : 'The app tries again by itself.'}` : null,
         lastSend.stopped ? STOPPED[lastSend.stopped] : null,
       ].filter(Boolean).join(' ')
     : '';
+  const yours = asking.length === 1 ? 'Your name stays' : `Your ${asking.length} names stay`;
+  const bar = [
+    outcome ? <T key="outcome" accessibilityLiveRegion="polite" testID="outcome">{outcome}</T> : null,
+    going.length > 0 ? <T key="going" testID="going">{goesAlone(going.length, online)}.</T> : null,
+    asking.length > 0 ? (
+      !CLIENT_ID ? (
+        <T key="next" testID="waiting">{yours} on this phone. This version of the app cannot send yet. Update it when a new one comes out, then send.</T>
+      ) : !online ? (
+        <T key="next" testID="waiting">You are offline. {yours} on this phone. Come back here to send when you are connected.</T>
+      ) : login ? (
+        <Button key="next" icon={Send} testID="send" busy={pressed} onPress={() => void send()} label={`Send ${ready.length} as ${login}`} />
+      ) : (
+        <View key="next" style={styles.next}>
+          <T testID="waiting">{yours} on this phone until you send. That takes an iNaturalist account.</T>
+          <Button label={`Sign in to send ${asking.length}`} testID="sign-in-to-send" onPress={() => router.push('/settings')} />
+        </View>
+      )
+    ) : sent.length > 0 && CLIENT_ID && !login ? (
+      <Button key="next" kind="tonal" label="Sign in to see what others say" onPress={() => router.push('/settings')} />
+    ) : null,
+  ].filter(Boolean);
+  const bottom = Math.max(insets.bottom, space.l);
 
   return (
     <View style={styles.page}>
       <FlatList
-        data={all} keyExtractor={(d) => d.observation.uuid} contentContainerStyle={styles.list}
-        ListFooterComponent={(tally.sent ?? 0) > SENT_SHOWN
-          ? <T as="small" tone="quiet">Older sent names are not shown.</T> : undefined}
-        ListEmptyComponent={<Empty title="Nothing here yet">Names you give are kept here until you send them.</Empty>}
-        renderItem={({ item }) => <Line record={item} photo={stored.get(item.observation.photos[0]?.id ?? 0)} />}
+        data={rows} keyExtractor={(row) => row.key!} renderItem={({ item }) => item}
+        tabIndex={Platform.OS === 'web' ? 0 : undefined}
+        contentContainerStyle={bar.length ? null : { paddingBottom: bottom }}
+        ListEmptyComponent={
+          <View style={styles.title}>
+            <Empty title="Nothing here yet" action={<Button label="Find photos to name" onPress={() => router.dismissTo('/')} />}>
+              Names you give show up here, with what others say about them once they are sent.
+            </Empty>
+          </View>
+        }
       />
-      {all.length > 0 ? (
-        <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.l) }]}>
-          {outcome ? <T accessibilityLiveRegion="polite" testID="outcome">{outcome}</T> : null}
-          {waiting === 0 ? null : !CLIENT_ID ? (
-            <T testID="waiting">This version cannot sign in to iNaturalist yet. Your names stay on this phone.</T>
-          ) : !online ? (
-            <T testID="waiting">{waiting} waiting for a connection</T>
-          ) : login ? (
-            <Button icon={Send} testID="send" busy={sending} onPress={() => void send()} label={`Send ${waiting} as ${login}`} />
-          ) : (
-            <Button label={`Sign in to send ${waiting}`} testID="sign-in-to-send" onPress={() => router.push('/settings')} />
-          )}
-        </View>
-      ) : null}
+      {bar.length ? <View style={[styles.bar, { paddingBottom: bottom }]}>{bar}</View> : null}
     </View>
   );
 }
 
-function Line({ record: r, photo }: { record: DecisionRecord; photo: string | undefined }) {
-  const router = useRouter();
-  const { sending } = useApp();
-  const held = r.state === 'held' && r.reason;
-  const state = held ? HELD[held].title
-    : lostAnswer(r, sending)?.title ?? STATE[r.state as keyof typeof STATE];
-  return (
-    <Pressable
-      accessibilityRole="button" testID={`decision-${r.state}`}
-      onPress={() => router.push({ pathname: '/review/[uuid]', params: { uuid: r.observation.uuid } })}
-      style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
-    >
-      <Slip tone={held ? 'warnTint' : 'card'} style={styles.line}>
-        <Row style={styles.fields}>
-          <Thumb uri={photo} size={64} />
-          <View style={styles.words}>
-            <T as="strong">{describe(r.decision)}</T>
-            <T as="small" tone={held ? 'warn' : 'quiet'}>{state}</T>
-            <T as="small" tone="quiet" numberOfLines={2}>{r.observation.observer}{r.observation.place ? `, ${r.observation.place}` : ''}</T>
-          </View>
-        </Row>
-      </Slip>
-    </Pressable>
-  );
-}
+const Title = ({ children }: { children: string }) => <T as="title" style={styles.title}>{children}</T>;
 
 const styles = StyleSheet.create({
-  page: { flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center' },
-  list: { padding: space.l, gap: space.s },
-  line: { padding: space.s },
-  fields: { gap: space.m },
-  words: { flex: 1 },
-  bar: { paddingHorizontal: space.l, paddingTop: space.m, gap: space.m },
+  page: { flex: 1 },
+  title: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.m },
+  next: { gap: space.m },
+  bar: { width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: space.l, paddingTop: space.m, gap: space.m },
 });

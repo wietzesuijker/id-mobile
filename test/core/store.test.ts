@@ -69,8 +69,8 @@ test('a photo can be kept large to name and medium to compare, and each goes whe
   const o = observation(1);
   const entry = { taxon: germanica, count: 5, photo: o.photos[0]! };
   await store.addPack(pack, [o]);
-  await store.addPack({ ...pack, id: 'other' }, []);
-  for (const id of ['q', 'other']) await store.saveChecklist(id, [entry, { taxon: vulgaris, count: 9, photo: null }]);
+  await store.addPack({ ...pack, id: 'other' }, [observation(2, { photos: [] })]);
+  for (const uuid of [o.uuid, 'obs-2']) await store.saveNearby(uuid, [entry, { taxon: vulgaris, count: 9, photo: null }], 50);
   expect((await store.missingPhotos('q')).map((w) => w.size)).toEqual(['large', 'medium']);
   expect(await store.references([4, 5])).toEqual(new Map());
 

@@ -1,19 +1,22 @@
-Help name what people have seen on iNaturalist, with or without a connection.
+A real photo and a question. Is it this species, or the one that looks just like it?
 
-Download a pack of observations on wifi. Look at the photos and give your names on the train, in the field or anywhere without a signal. Send them when you are back online.
+Learn a group by telling look-alikes apart, two at a time, then four, then more. When you match them reliably, name real records that people made on iNaturalist and that still wait for a second name. If you know birds, moths or plants already, go straight to those.
 
-• Photos, names on record and the names likely in the area are all stored on your phone.
-• Compare the photo with one of a common species of the area while you search for a name.
-• Every name is saved the moment you give it.
-• Before sending, each name is compared with the live observation. If someone gave a name that does not fit with yours, or the photos changed, yours is held until you have looked again.
-• When your name is broader than the one on record, the app asks whether you think the finer name is wrong, while you can still see the photo.
-• You can hide the names other people gave until you have given yours.
+One careful name can be enough. When a second person reaches the same species on their own, a wild record with a photo, a date and a place usually becomes research grade. Many of those records go on to be used by scientists.
+
+• Name what you know: pick a group, a family or a species, near you, in a place you choose or anywhere.
+• Your choices are the species recorded near the photo, each with a picture. You can always search for any other name, or say only what you are sure of.
+• Names that other people gave stay hidden until you have given yours.
+• With a good connection your names go to iNaturalist as you move on, and you see what they changed. Undo is there until then. You can also keep them on your phone until you press Send.
+• Going somewhere without signal? Save 50, 100 or 200 records first. Naming works the same offline, and the names wait on your phone.
+• Before a name goes out, the app reads the record again. If someone gave a name that does not fit with yours, or the photos changed, yours waits until you have looked.
+• See later who agreed, who went further and who saw it differently.
 • Dark theme, large text and screen readers are supported.
 
-Every name comes from you. The app never suggests a name from a photo, and nothing is sent until you press Send.
+Every name comes from you. The app never suggests a name from a photo. There are no points, no rankings and no streaks.
 
-Downloading and naming need no account. Sending needs an iNaturalist account.
+Learning and naming need no account. Sending names needs an iNaturalist account.
 
 No ads and no analytics. The source code is open, under the MIT licence.
 
-ID Mobile is an independent app. It is not made or endorsed by iNaturalist.
+Namely Wild is an independent app. It is not made or endorsed by iNaturalist.

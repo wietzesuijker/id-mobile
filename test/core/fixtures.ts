@@ -27,8 +27,16 @@ export const observation = (id: number, over: Partial<Observation> = {}): Observ
 
 /** Takes a database back to how v0.1.0 made it. */
 export const FIRST_VERSION = `
+  DROP TABLE sent_name;
+  DROP TABLE rejected;
+  DROP TABLE nearby;
+  DROP TABLE practice;
+  ALTER TABLE pack DROP COLUMN kind;
+  ALTER TABLE pack DROP COLUMN exhausted;
+  ALTER TABLE pack DROP COLUMN read_at;
   DROP TABLE cut_off;
   ALTER TABLE decision DROP COLUMN sender;
+  ALTER TABLE decision DROP COLUMN release_to;
   ALTER TABLE decision ADD COLUMN cut_off_at INTEGER;
   ALTER TABLE checklist DROP COLUMN photo;
   DROP TABLE photo;

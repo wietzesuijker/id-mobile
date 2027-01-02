@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ChecklistEntry, Comment, Observation, Photo, Taxon } from '../core/types';
+import type { ChecklistEntry, Comment, Observation, Photo, Position, Taxon } from '../core/types';
 
 const rawTaxon = z.object({
   id: z.number(),
@@ -32,7 +32,7 @@ const photo = rawPhoto.transform(toPhoto);
 /** A photo without an open licence, or one that cannot be read, counts as no photo. */
 const licensedPhoto = rawPhoto.extend({ license_code: z.string() }).transform(toPhoto).nullish().catch(null);
 
-/** A comment that a moderator hid still arrives with its text. It is dropped, like one that cannot be read. */
+/** A comment that a moderator hid still arrives with its text. It is dropped, like one that cannot be read. A hidden identification still counts, so only its text goes. */
 const comment = z
   .object({
     uuid: z.string(), created_at: z.string(), body: z.string().min(1), user: z.object({ login: z.string() }),
@@ -40,6 +40,12 @@ const comment = z
   })
   .transform((c): Comment => ({ uuid: c.uuid, login: c.user.login, createdAt: c.created_at, body: c.body }))
   .nullable().catch(null);
+
+/** iNaturalist writes a position as "lat,lng". */
+const position = z.string().nullish().catch(null).transform((s): Position | null => {
+  const found = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(s ?? '');
+  return found ? { lat: Number(found[1]), lng: Number(found[2]) } : null;
+});
 
 export const observation = z
   .object({
@@ -49,20 +55,24 @@ export const observation = z
     place_guess: z.string().nullish(),
     obscured: z.boolean().nullish(),
     description: z.string().nullish(),
+    license_code: z.string().nullish(),
     quality_grade: z.enum(['casual', 'needs_id', 'research']),
     prefers_community_taxon: z.boolean().nullish(),
     user: z.object({ login: z.string(), prefers_community_taxa: z.boolean().nullish() }),
     taxon: taxon.nullish(),
     community_taxon: taxon.nullish(),
     photos: z.array(photo).nullish(),
+    location: position,
     identifications: z
       .array(
         z.object({
           uuid: z.string(),
           current: z.boolean(),
           disagreement: z.boolean().nullish(),
+          vision: z.boolean().nullish(),
           created_at: z.string(),
           body: z.string().nullish(),
+          hidden: z.boolean().nullish(),
           user: z.object({ login: z.string() }),
           taxon: taxon.nullish(),
         }),
@@ -82,18 +92,21 @@ export const observation = z
       place: o.place_guess ?? null,
       obscured: o.obscured ?? false,
       notes: o.description || null,
+      licence: o.license_code ?? null,
       observer: o.user.login,
       grade: o.quality_grade,
       taxon: (optedOut ? (o.community_taxon ?? o.taxon) : o.taxon) ?? null,
       photos: o.photos ?? [],
+      location: o.location,
       identifications: (o.identifications ?? []).flatMap((i) => i.taxon ? [{
         uuid: i.uuid,
         login: i.user.login,
         taxon: i.taxon,
         current: i.current,
         disagreement: i.disagreement ?? false,
+        suggested: i.vision ?? false,
         createdAt: i.created_at,
-        body: i.body || null,
+        body: (!i.hidden && i.body) || null,
       }] : []),
       comments: (o.comments ?? []).filter((c) => c !== null)
         .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)),
@@ -130,6 +143,7 @@ export const identified = z.object({ results: z.array(z.object({
   uuid: z.guid().optional().catch(undefined),
   taxon: z.object({ id: z.number() }).optional().catch(undefined),
 })).min(1) });
+export const countPage = z.object({ total_results: z.number() });
 export const mePage = results(z.object({ id: z.number(), login: z.string() }));
 
 const TAXON_FIELDS = 'id:!t,name:!t,rank:!t,rank_level:!t,preferred_common_name:!t,ancestor_ids:!t';
@@ -140,9 +154,9 @@ export const FIELDS = {
   place: '(place:(id:!t,display_name:!t))',
   me: '(id:!t,login:!t)',
   observation:
-    `(id:!t,uuid:!t,observed_on:!t,place_guess:!t,obscured:!t,description:!t,quality_grade:!t,` +
+    `(id:!t,uuid:!t,observed_on:!t,place_guess:!t,obscured:!t,location:!t,description:!t,license_code:!t,quality_grade:!t,` +
     `prefers_community_taxon:!t,user:(login:!t,prefers_community_taxa:!t),taxon:${TAXON},` +
     `community_taxon:${TAXON},photos:(id:!t,url:!t,attribution:!t),identifications:(uuid:!t,` +
-    `current:!t,disagreement:!t,created_at:!t,body:!t,user:(login:!t),taxon:${TAXON}),` +
+    `current:!t,disagreement:!t,vision:!t,created_at:!t,body:!t,hidden:!t,user:(login:!t),taxon:${TAXON}),` +
     `comments:(uuid:!t,hidden:!t,created_at:!t,body:!t,user:(login:!t)))`,
 };

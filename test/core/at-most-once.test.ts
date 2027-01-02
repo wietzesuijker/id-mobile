@@ -36,7 +36,7 @@ function server(start: Observation) {
         throw new ApiError('offline', 'timeout');
       }
       land(decision, by);
-      return decision.kind === 'pass' ? null : `posted-${posts.length}`;
+      return decision.kind === 'pass' ? null : { uuid: `posted-${posts.length}`, asSent: true };
     },
   } as unknown as Api;
   return {

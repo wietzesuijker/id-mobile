@@ -1,10 +1,12 @@
 import type { z } from 'zod';
 import {
-  checklistPage, FIELDS, identified, mePage, observation, observationsPage, packPage, placesPage, taxaPage,
+  checklistPage, countPage, FIELDS, identified, mePage, observation, observationsPage, packPage, placesPage, taxaPage,
 } from './parse';
-import { checklistParams, observationParams, type PackFilter } from '../core/filter';
+import {
+  checklistParams, observationParams, waitingParams, type Held, type PackFilter, type PackKind,
+} from '../core/filter';
 import { AGENT } from '../platform/agent';
-import type { Decision, Observation } from '../core/types';
+import type { Decision, Observation, Position } from '../core/types';
 
 const BASE = 'https://api.inaturalist.org/v2';
 const TIMEOUT_MS = 20_000;
@@ -45,7 +47,7 @@ export async function request(
   } catch (e) {
     if (e instanceof ApiError) throw e;
     if (e instanceof SyntaxError) throw new ApiError('unreadable', e.message);
-    throw new ApiError('offline', e instanceof Error ? e.message : String(e));
+    throw new ApiError('offline', e instanceof Error ? e.message : String(e), abort.signal.aborted ? 408 : 0);
   } finally {
     clearTimeout(timer);
   }
@@ -53,7 +55,8 @@ export async function request(
 
 type Options = {
   fetch?: typeof fetch;
-  token?: () => Promise<string | null>;
+  /** The sign-in of whoever is signed in now. With `as`, only the one of that account. */
+  token?: (as?: string) => Promise<string | null>;
   gapMs?: number;
 };
 
@@ -68,10 +71,10 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
   };
 
   async function call(
-    method: 'GET' | 'POST', path: string, body?: unknown, onRequest?: () => void, timeout?: number,
+    method: 'GET' | 'POST', path: string, body?: unknown, onRequest?: () => void, timeout?: number, as?: string,
   ): Promise<unknown> {
     await takeSlot();
-    const jwt = await token?.();
+    const jwt = await token?.(as);
     onRequest?.();
     return request(BASE + path, {
       method,
@@ -94,11 +97,13 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
   }
 
   return {
-    async pack(filter: PackFilter, size: number, signedIn: boolean) {
+    /** The next records of a feed, after the ones it holds, and whether they are the last. */
+    async pack(filter: PackFilter, size: number, signedIn: boolean, kind: PackKind = 'identify', held: Held | null = null) {
       const page = await get(packPage, '/observations', {
-        ...FRESH, ...observationParams(filter, signedIn), per_page: String(size), fields: FIELDS.observation,
+        ...FRESH, ...observationParams(filter, signedIn, kind, held), per_page: String(size), fields: FIELDS.observation,
       });
-      return page.results;
+      // Counted there, because a record that cannot be read is missing from the results.
+      return { found: page.results, ended: page.total_results <= size };
     },
     /** By id. One that is missing is no longer on iNaturalist. */
     async observations(ids: number[]): Promise<Map<number, Observation | 'unreadable'>> {
@@ -112,6 +117,18 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
         ...checklistParams(filter), per_page: '500', fields: FIELDS.checklist,
       }, COUNT_TIMEOUT_MS);
       return page.results;
+    },
+    /** The species recorded most often around a position, within a taxon if one is given. */
+    async nearby(at: Position, taxonId: number | null, radiusKm: number) {
+      const page = await get(checklistPage, '/observations/species_counts', {
+        lat: String(at.lat), lng: String(at.lng), radius: String(radiusKm),
+        ...(taxonId === null ? {} : { taxon_id: String(taxonId) }), per_page: '50', fields: FIELDS.checklist,
+      });
+      return page.results;
+    },
+    /** How many records need a name in a scope. Served from iNaturalist's caches, so it can be minutes old. */
+    async waiting(filter: PackFilter): Promise<number> {
+      return (await get(countPage, '/observations', { ...waitingParams(filter), per_page: '0' })).total_results;
     },
     async taxa(ids: number[]) {
       const page = await get(taxaPage, '/taxa', {
@@ -140,12 +157,15 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
       return user;
     },
     /**
-     * The uuid of the new identification, if the answer has it.
+     * The new identification, if the answer has its uuid. `asSent` is false when iNaturalist saved another name
+     * in place of the one sent, as it does for an inactive one.
      * `onPost` runs right before the request leaves, after any wait. If it throws, nothing is sent.
      */
-    async send(observationUuid: string, decision: Decision, onPost?: () => void): Promise<string | null> {
+    async send(
+      observationUuid: string, decision: Decision, onPost?: () => void, as?: string,
+    ): Promise<{ uuid: string; asSent: boolean } | null> {
       if (decision.kind === 'pass') {
-        await call('POST', `/observations/${observationUuid}/review`, undefined, onPost);
+        await call('POST', `/observations/${observationUuid}/review`, undefined, onPost, undefined, as);
         return null;
       }
       const answer = await call('POST', '/identifications', {
@@ -156,12 +176,11 @@ export function createApi({ fetch: doFetch = fetch, token, gapMs = MIN_GAP_MS }:
           ...(decision.disagreement === null ? {} : { disagreement: decision.disagreement }),
           ...(decision.body ? { body: decision.body } : {}),
         },
-      }, onPost);
+      }, onPost, undefined, as);
       // A network's own sign-in page can answer 200 as well.
       const posted = identified.safeParse(answer).data?.results[0];
       if (!posted) throw new ApiError('unreadable', 'No identification in the answer');
-      // iNaturalist saves the accepted name in place of an inactive one. Then it is not the name that was sent.
-      return posted.taxon?.id === decision.taxon.id ? (posted.uuid ?? null) : null;
+      return posted.uuid ? { uuid: posted.uuid, asSent: posted.taxon?.id === decision.taxon.id } : null;
     },
   };
 }

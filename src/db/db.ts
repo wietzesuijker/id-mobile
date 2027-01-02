@@ -103,6 +103,65 @@ export const MIGRATIONS = [
   ALTER TABLE decision ADD COLUMN sender TEXT;
   UPDATE decision SET sender = '' WHERE state = 'sending';
   `,
+  // A pack is now a feed that goes on. The ones from before keep the size they were downloaded at.
+  // Practice answers have no foreign keys, because they outlive the feed and the record they were given on.
+  `
+  ALTER TABLE pack ADD COLUMN kind TEXT NOT NULL DEFAULT 'identify';
+  ALTER TABLE pack ADD COLUMN exhausted INTEGER NOT NULL DEFAULT 0;
+  UPDATE pack SET exhausted = 1;
+  CREATE TABLE nearby (
+    observation_uuid TEXT PRIMARY KEY,
+    json TEXT NOT NULL,
+    radius INTEGER NOT NULL,
+    fetched_at INTEGER NOT NULL
+  ) WITHOUT ROWID;
+  CREATE TABLE practice (
+    observation_uuid TEXT PRIMARY KEY,
+    pick TEXT,
+    matched INTEGER NOT NULL,
+    at INTEGER NOT NULL,
+    species_id INTEGER NOT NULL,
+    species TEXT NOT NULL,
+    family_id INTEGER,
+    choices INTEGER NOT NULL
+  ) WITHOUT ROWID;
+  CREATE INDEX practice_family ON practice(family_id);
+  `,
+  // Records a practice feed turned down, so that it does not draw them again.
+  `
+  CREATE TABLE rejected (
+    pack_id TEXT NOT NULL REFERENCES pack(id) ON DELETE CASCADE,
+    observation_uuid TEXT NOT NULL,
+    PRIMARY KEY (pack_id, observation_uuid)
+  ) WITHOUT ROWID;
+  `,
+  // What became of the names sent. On its own, because it outlives the feed, and with it the decision and the record.
+  `
+  CREATE TABLE sent_name (
+    observation_uuid TEXT PRIMARY KEY,
+    observation_id INTEGER NOT NULL,
+    taxon TEXT NOT NULL,
+    login TEXT,
+    photo TEXT,
+    sent_at INTEGER NOT NULL,
+    read_at INTEGER,
+    result TEXT,
+    unseen INTEGER NOT NULL DEFAULT 0
+  ) WITHOUT ROWID;
+  INSERT INTO sent_name (observation_uuid, observation_id, taxon, login, photo, sent_at)
+    SELECT o.uuid, o.id, d.json -> '$.taxon', nullif(d.sender, ''), o.json -> '$.photos[0]', coalesce(d.sent_at, d.decided_at)
+    FROM decision d JOIN observation o ON o.uuid = d.observation_uuid
+    WHERE d.state = 'sent' AND d.json ->> 'kind' = 'identify' ORDER BY d.sent_at DESC LIMIT 100;
+  `,
+  // Whether a name finished its record. Names sent before this leave the grade unknown, and then nothing is claimed for them.
+  `
+  ALTER TABLE sent_name ADD COLUMN grade_before TEXT;
+  ALTER TABLE sent_name ADD COLUMN research INTEGER;
+  `,
+  // The login a name may go out under without a press of Send. Names given before this wait for the press.
+  'ALTER TABLE decision ADD COLUMN release_to TEXT',
+  // When the records that wait for an answer were last read again. Null until then.
+  'ALTER TABLE pack ADD COLUMN read_at INTEGER',
 ];
 
 /** One connection, one operation at a time, so no read ever lands inside another caller's transaction. */

@@ -11,31 +11,44 @@ const READ_LASTS_MS = 60_000;
  * A request the phone gave up on can still reach iNaturalist, so a name is not posted again until this has passed.
  * shortcut: goes by the phone's clock, so setting it ahead ends the wait early. Count time since start-up if that happens.
  */
-const CAN_STILL_LAND_MS = 120_000;
+export const CAN_STILL_LAND_MS = 120_000;
 
 /** `unsure` counts the names that wait, because an earlier one for the same record may still arrive or show. */
 export type SyncResult = { sent: number; held: number; unsure: number; stopped: ApiErrorKind | 'unsaved' | null };
 
 class OldRead extends Error {}
 
-let running: Promise<SyncResult> | null = null;
+/** A send that nobody pressed for. `may` is asked again right before each name, because the person can go on meanwhile. */
+export type Unasked = { may: (uuid: string) => boolean | Promise<boolean> };
+
+let pressed: Promise<SyncResult> | null = null;
+let unasked: Promise<SyncResult> | null = null;
 
 /** The send under way, which outlives the screens that started it. */
-export const sendUnderWay = () => running;
+export const sendUnderWay = () => pressed ?? unasked;
 
 /**
  * Sends pending decisions. Anything that changed under the identifier is held for them.
  * Every step is saved before the next, so it can be killed anywhere and run again.
  * A second call joins the one under way, because Android can rebuild the screens in the middle of a send.
+ * Except a press during a send that nobody pressed for: that one leaves names behind, so the press sends them after it.
  */
-export const sync = (store: Store, api: Api, me: string): Promise<SyncResult> =>
-  (running ??= run(store, api, me).finally(() => { running = null; }));
+export function sync(store: Store, api: Api, me: string, without?: Unasked): Promise<SyncResult> {
+  if (without) return pressed ?? (unasked ??= run(store, api, me, without).finally(() => { unasked = null; }));
+  return (pressed ??= (unasked ?? Promise.resolve()).then(() => run(store, api, me)).finally(() => { pressed = null; }));
+}
 
-async function run(store: Store, api: Api, me: string): Promise<SyncResult> {
+async function run(store: Store, api: Api, me: string, without?: Unasked): Promise<SyncResult> {
   const result: SyncResult = { sent: 0, held: 0, unsure: 0, stopped: null };
   try {
     await store.recover();
-    const pending = await store.pending();
+    let pending = await store.pending();
+    if (without) {
+      const released: typeof pending = [];
+      for (const p of pending) if (p.releaseTo === me && (await without.may(p.observation.uuid))) released.push(p);
+      pending = released.filter((p) => !p.cutOff || Math.abs(Date.now() - p.cutOff.at) >= CAN_STILL_LAND_MS);
+      result.unsure = released.length - pending.length;
+    }
     let live = new Map<number, Observation | 'unreadable'>();
     let readAt = 0;
     let readTo = 0;
@@ -62,6 +75,7 @@ async function run(store: Store, api: Api, me: string): Promise<SyncResult> {
       // An earlier name can still arrive on top of this one, even when this one is already there.
       const wait = decision.kind === 'identify' && (lags || (canStillLand && outcome.action !== 'hold'
         && (outcome.action !== 'done' || cutOff.at < record.decidedAt)));
+      if (without && !(await without.may(uuid))) continue;
       if (!(await store.claim(record, outcome.action === 'send' && !wait ? me : null))) continue;
       if (outcome.action === 'hold' && !wait) {
         await store.hold(uuid, outcome.reason, now, now !== null && !canStillLand);
@@ -75,6 +89,7 @@ async function run(store: Store, api: Api, me: string): Promise<SyncResult> {
       }
       let mine = decision.kind === 'identify' ? now?.identifications.find((i) =>
         i.current && i.login === me && i.taxon.id === decision.taxon.id) : undefined;
+      let created = mine?.uuid ?? null;
       if (outcome.action === 'send') {
         let posted = false;
         try {
@@ -82,9 +97,10 @@ async function run(store: Store, api: Api, me: string): Promise<SyncResult> {
             // Android stops timers in the background, so the wait before this can last for hours.
             if (readIsOld()) throw new OldRead();
             posted = true;
-          });
-          mine = name && decision.kind === 'identify' ? {
-            uuid: name, login: me, taxon: decision.taxon, current: true, disagreement: decision.disagreement ?? false,
+          }, me);
+          created = name?.uuid ?? null;
+          mine = name?.asSent && decision.kind === 'identify' ? {
+            uuid: name.uuid, login: me, taxon: decision.taxon, current: true, disagreement: decision.disagreement ?? false,
             createdAt: new Date().toISOString(), body: decision.body,
           } : undefined;
         } catch (e) {
@@ -106,7 +122,7 @@ async function run(store: Store, api: Api, me: string): Promise<SyncResult> {
       }
       // Only this name is added. Any other since the download is still unseen, if they change their mind.
       // Passing a record says nothing about an earlier name for it.
-      await store.markSent(uuid, mine ?? null, decision.kind === 'identify');
+      await store.markSent(uuid, mine ?? null, decision.kind === 'identify', created);
       result.sent++;
     }
   } catch (e) {

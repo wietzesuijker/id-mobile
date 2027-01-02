@@ -1,21 +1,33 @@
-appId: io.github.wietzesuijker.idmobile
-name: Download a pack
+appId: io.github.wietzesuijker.namelywild
+name: Answer the first question, then save a trip
 ---
 - launchApp: { clearState: true }
-- extendedWaitUntil: { visible: Identify anywhere, timeout: 60000 }
+- extendedWaitUntil: { visible: { id: show-me }, timeout: 60000 }
 - takeScreenshot: 1-first
-- tapOn: { id: new-pack }
-# The tool takes a choice under the download bar for a visible one.
-- scrollUntilVisible: { element: "20", centerElement: true }
-- tapOn: "20"
-- takeScreenshot: 2-new
-- tapOn: Download 20.*
+- tapOn: { id: show-me }
+- extendedWaitUntil: { visible: { id: next }, timeout: 15000 }
+- waitForAnimationToEnd
+- takeScreenshot: 2-answer
+- tapOn: { id: know-a-group }
+- extendedWaitUntil: { visible: What do you know.*, timeout: 15000 }
+- takeScreenshot: 3-groups
+- scrollUntilVisible: { element: { id: group-any }, centerElement: true, timeout: 180000 }
+- tapOn: { id: group-any }
+# The tool takes a choice under the bottom bar for a visible one.
+- scrollUntilVisible: { element: 50 for a trip, centerElement: true, timeout: 180000 }
+- tapOn: 50 for a trip
+- takeScreenshot: 4-new
+- tapOn: { id: download }
+- extendedWaitUntil: { visible: 1 of .*, timeout: 120000 }
+- tapOn: { id: close-pack }
+- extendedWaitUntil: { visible: { id: new-pack }, timeout: 15000 }
+- scrollUntilVisible: { element: { id: pack-Anything }, centerElement: true, timeout: 180000 }
 # iNaturalist can take too long to list the species for the app, which then offers to finish later.
 - repeat:
     times: 3
-    while: { notVisible: .*Ready offline }
+    while: { notVisible: .*works without signal }
     commands:
-      - extendedWaitUntil: { visible: .*Ready offline|Finish the download, timeout: 240000 }
+      - extendedWaitUntil: { visible: .*works without signal|Finish the download, timeout: 300000 }
       - tapOn: { text: Finish the download, optional: true }
-- extendedWaitUntil: { visible: .*Ready offline, timeout: 60000 }
-- takeScreenshot: 3-ready
+- extendedWaitUntil: { visible: .*works without signal, timeout: 60000 }
+- takeScreenshot: 5-saved

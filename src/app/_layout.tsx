@@ -1,11 +1,13 @@
-import { AtkinsonHyperlegibleNext_400Regular } from '@expo-google-fonts/atkinson-hyperlegible-next/400Regular';
-import { AtkinsonHyperlegibleNext_400Regular_Italic } from '@expo-google-fonts/atkinson-hyperlegible-next/400Regular_Italic';
-import { AtkinsonHyperlegibleNext_600SemiBold } from '@expo-google-fonts/atkinson-hyperlegible-next/600SemiBold';
-import { AtkinsonHyperlegibleNext_600SemiBold_Italic } from '@expo-google-fonts/atkinson-hyperlegible-next/600SemiBold_Italic';
-import { AtkinsonHyperlegibleNext_700Bold } from '@expo-google-fonts/atkinson-hyperlegible-next/700Bold';
-import { useFonts } from '@expo-google-fonts/atkinson-hyperlegible-next/useFonts';
+import { FamiljenGrotesk_400Regular } from '@expo-google-fonts/familjen-grotesk/400Regular';
+import { FamiljenGrotesk_400Regular_Italic } from '@expo-google-fonts/familjen-grotesk/400Regular_Italic';
+import { FamiljenGrotesk_600SemiBold } from '@expo-google-fonts/familjen-grotesk/600SemiBold';
+import { FamiljenGrotesk_600SemiBold_Italic } from '@expo-google-fonts/familjen-grotesk/600SemiBold_Italic';
+import { FamiljenGrotesk_700Bold } from '@expo-google-fonts/familjen-grotesk/700Bold';
+import { useFonts } from '@expo-google-fonts/familjen-grotesk/useFonts';
+import { Truculenta_800ExtraBold } from '@expo-google-fonts/truculenta/800ExtraBold';
 import { reloadAppAsync } from 'expo';
 import { type ErrorBoundaryProps, router, Stack } from 'expo-router';
+import { HeaderBackButton } from 'expo-router/react-navigation';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { maybeCompleteAuthSession } from 'expo-web-browser';
@@ -18,22 +20,22 @@ import { createStore, type Store } from '../db/store';
 import { start } from '../platform/start';
 import { AppProvider } from '../ui/app-state';
 import { Failed, ScreenFailed } from '../ui/Failed';
-import { X } from '../ui/icons';
+import { ArrowLeft, X } from '../ui/icons';
 import { IconButton } from '../ui/primitives';
-import { font, useTheme } from '../ui/theme';
+import { font, TOUCH, useTheme } from '../ui/theme';
 
 maybeCompleteAuthSession();
 start();
 void SplashScreen.preventAutoHideAsync();
 
-/** Opening any address directly still gives a way back to the packs. */
+/** Opening any address directly still gives a way back to Home. */
 export const unstable_settings = { initialRouteName: 'index', screenErrorBoundary: ScreenFailed };
 
 let opening: Promise<Store> | undefined;
 /** Once per run. Android can rebuild the screens at any time, and a send under way must not be recovered then. */
 const openStore = () => (opening ??= (async () => {
   const store = createStore(await openAppDb());
-  // A name caught mid-send by a crash belongs to the person again until they press Send.
+  // A name caught mid-send by a crash belongs to the person again until the next send.
   // With no space to save that, the app still opens. Sending recovers it too.
   await store.recover().catch(() => {});
   return store;
@@ -63,9 +65,8 @@ export default function Layout() {
   const theme = useTheme();
   const [boot, setBoot] = useState<Boot>(null);
   const [fontsLoaded, fontError] = useFonts({
-    AtkinsonHyperlegibleNext_400Regular, AtkinsonHyperlegibleNext_400Regular_Italic,
-    AtkinsonHyperlegibleNext_600SemiBold, AtkinsonHyperlegibleNext_600SemiBold_Italic,
-    AtkinsonHyperlegibleNext_700Bold,
+    FamiljenGrotesk_400Regular, FamiljenGrotesk_400Regular_Italic, FamiljenGrotesk_600SemiBold,
+    FamiljenGrotesk_600SemiBold_Italic, FamiljenGrotesk_700Bold, Truculenta_800ExtraBold,
   });
 
   useEffect(() => {
@@ -77,7 +78,8 @@ export default function Layout() {
 
   const ready = boot !== null && (fontsLoaded || fontError !== null);
   useEffect(() => {
-    if (ready) void SplashScreen.hideAsync();
+    if (!ready) return;
+    void SplashScreen.hideAsync();
   }, [ready]);
   if (!ready) return null;
 
@@ -96,19 +98,27 @@ export default function Layout() {
           screenOptions={{
             headerStyle: { backgroundColor: theme.page },
             headerTintColor: theme.ink,
-            headerTitleStyle: { fontFamily: font.semibold, fontSize: 18 },
+            headerTitleStyle: { fontFamily: font.display, fontSize: 24 },
             headerShadowVisible: false,
+            statusBarStyle: theme.dark ? 'light' : 'dark',
             contentStyle: { backgroundColor: theme.page },
+            // Safari keeps the browser version's own arrow in its first colour when the page changes.
+            ...(Platform.OS === 'web' && {
+              headerLeft: ({ canGoBack, ...button }) => canGoBack && (
+                <HeaderBackButton {...button} style={styles.back} onPress={router.back} backImage={({ tintColor }) => <ArrowLeft color={tintColor} size={24} />} />
+              ),
+            }),
           }}
         >
-          <Stack.Screen name="index" options={{ title: 'ID Mobile' }} />
-          <Stack.Screen name="new" options={{ title: 'New pack' }} />
+          <Stack.Screen name="index" options={{ title: 'Namely Wild', headerShown: false }} />
+          <Stack.Screen name="round" options={{ title: 'Look-alikes', headerShown: false }} />
+          <Stack.Screen name="new" options={{ title: '' }} />
           <Stack.Screen name="pack/[id]" options={{ title: '' }} />
           <Stack.Screen name="name/[uuid]" options={sheet('Name it')} />
           <Stack.Screen name="photos/[uuid]" options={sheet('Photos')} />
           <Stack.Screen name="compare/[uuid]" options={sheet('Compare')} />
-          <Stack.Screen name="review/[uuid]" options={{ title: 'Review' }} />
-          <Stack.Screen name="outbox" options={{ title: 'Outbox' }} />
+          <Stack.Screen name="review/[uuid]" options={{ title: 'Your name' }} />
+          <Stack.Screen name="outbox" options={{ title: 'Your names' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         </Stack>
       </AppProvider>
@@ -118,4 +128,5 @@ export default function Layout() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  back: { width: TOUCH, height: TOUCH, marginVertical: 0, marginHorizontal: 2, alignItems: 'center', justifyContent: 'center' },
 });

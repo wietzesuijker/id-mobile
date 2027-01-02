@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
-import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
 import {
   GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture,
 } from 'react-native-gesture-handler';
@@ -8,26 +8,29 @@ import Animated, {
   ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { photoUrl } from '../core/photo';
+import { credit, photoUrl } from '../core/photo';
 import type { Photo } from '../core/types';
 import { openPhoto } from '../platform/photos';
+import { starterPhotos } from '../starter';
 import { useApp } from './app-state';
-import { font, mount, radius, space } from './theme';
+import { ChevronLeft, ChevronRight } from './icons';
+import { IconButton } from './primitives';
+import { font, space, useLayout, useTheme } from './theme';
 
 const MAX_ZOOM = 6;
 const MOVE = { duration: 200, reduceMotion: ReduceMotion.System };
 
-function ZoomablePhoto({ photo, stored, size, label, onZoomed, zoomed }: {
-  photo: Photo; stored: string | undefined; size: { width: number; height: number };
+function ZoomablePhoto({ photo, stored, size, label, ink, onZoomed, zoomed }: {
+  photo: Photo; stored: string | undefined; size: { width: number; height: number }; ink: { color: string };
   label: string; zoomed: boolean; onZoomed: (zoomed: boolean) => void;
 }) {
   const { online } = useApp();
   const still = useReducedMotion();
-  const local = useMemo(() => (stored ? openPhoto(stored) : null), [stored]);
+  const local = useMemo(() => starterPhotos[photo.id] ?? (stored ? openPhoto(stored) : null), [photo.id, stored]);
   const uri = local ?? photoUrl(photo, 'large');
   const attempt = `${uri} ${online}`;
   const [failed, setFailed] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<string | number | null>(null);
   const scale = useSharedValue(1);
   const x = useSharedValue(0);
   const y = useSharedValue(0);
@@ -98,11 +101,11 @@ function ZoomablePhoto({ photo, stored, size, label, onZoomed, zoomed }: {
     <GestureDetector gesture={gesture}>
       <View style={[size, styles.clip]}>
         {!local && loaded !== uri && failed !== attempt ? (
-          <View style={[StyleSheet.absoluteFill, styles.missing]}><Text style={styles.missingText}>Loading photo</Text></View>
+          <View style={[StyleSheet.absoluteFill, styles.missing]}><Text style={[styles.missingText, ink]}>Loading photo</Text></View>
         ) : null}
         {failed === attempt ? (
           <View style={styles.missing}>
-            <Text style={styles.missingText}>This photo is not on your phone. It will load when you are online.</Text>
+            <Text style={[styles.missingText, ink]}>This photo is not on your phone. It will load when you are online.</Text>
           </View>
         ) : (
           <Animated.View style={[StyleSheet.absoluteFill, moved]}>
@@ -118,63 +121,78 @@ function ZoomablePhoto({ photo, stored, size, label, onZoomed, zoomed }: {
   );
 }
 
-/** Give it a `key` per observation so it starts again at the first photo. */
-export function PhotoPager({ photos, stored, subject }: {
-  photos: Photo[]; stored: Map<number, string>; subject: string;
+/**
+ * Give it a `key` per observation so it starts again at the first photo. It takes the ground it stands on, and has
+ * any `words` above the credit.
+ */
+export function PhotoPager({ photos, stored, subject, words }: {
+  photos: Photo[]; stored: Map<number, string>; subject: string; words?: ReactNode;
 }) {
+  const theme = useTheme();
+  const { stack } = useLayout();
+  const still = useReducedMotion();
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [page, setPage] = useState(0);
   const [zoomed, setZoomed] = useState(false);
+  const strip = useRef<ScrollViewInstance>(null);
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setSize({ width, height });
   };
+  const turn = (to: number) => strip.current?.scrollTo({ x: to * size.width, animated: !still });
+  const ink = { color: theme.ink };
+  const shown = photos[page];
   if (photos.length === 0)
     return (
-      <View style={[styles.mount, styles.missing]}>
-        <Text style={styles.missingText}>The photos of this record are no longer on iNaturalist.</Text>
+      <View style={styles.missing}>
+        <Text style={[styles.missingText, ink]}>The photos of this record are no longer on iNaturalist.</Text>
       </View>
     );
   return (
-    <View style={styles.mount} onLayout={onLayout}>
+    <View style={styles.fill}>
       <ScrollView
-        horizontal pagingEnabled scrollEnabled={!zoomed && photos.length > 1}
+        ref={strip} style={styles.fill} testID="photos" onLayout={onLayout} horizontal pagingEnabled scrollEnabled={!zoomed && photos.length > 1}
         showsHorizontalScrollIndicator={false} scrollEventThrottle={32}
         onScroll={(e) => size.width && setPage(Math.round(e.nativeEvent.contentOffset.x / size.width))}
       >
         {size.width > 0
           ? photos.map((photo, i) => (
               <ZoomablePhoto
-                key={photo.id} photo={photo} stored={stored.get(photo.id)} size={size}
+                key={photo.id} photo={photo} stored={stored.get(photo.id)} size={size} ink={ink}
                 label={`Photo ${i + 1} of ${photos.length}, ${subject}`}
                 zoomed={zoomed} onZoomed={setZoomed}
               />
             ))
           : null}
       </ScrollView>
-      <View style={styles.caption} pointerEvents="none">
-        <Text style={styles.credit}>{photos[page]?.attribution}</Text>
-        {photos.length > 1 ? <Text style={styles.count}>{page + 1} / {photos.length}</Text> : null}
+      <View style={[styles.caption, stack && styles.stacked]}>
+        <View style={styles.words}>
+          {words}
+          <Text style={[styles.credit, ink]}>{shown && credit(shown)}</Text>
+        </View>
+        {photos.length > 1 ? (
+          <View style={styles.turn}>
+            <IconButton icon={ChevronLeft} label="Previous photo" disabled={zoomed || page === 0} onPress={() => turn(page - 1)} />
+            <Text style={[styles.count, ink]}>{`${page + 1} of ${photos.length}`}</Text>
+            <IconButton icon={ChevronRight} label="Next photo" disabled={zoomed || page === photos.length - 1} onPress={() => turn(page + 1)} />
+          </View>
+        ) : null}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  mount: { flex: 1, backgroundColor: mount.ground },
+  fill: { flex: 1 },
   clip: { overflow: 'hidden' },
   missing: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xxl },
-  missingText: { color: mount.ink, fontFamily: font.regular, fontSize: 16, lineHeight: 23, textAlign: 'center' },
+  missingText: { fontFamily: font.regular, fontSize: 16, lineHeight: 23, textAlign: 'center' },
   caption: {
-    position: 'absolute', left: space.s, right: space.s, bottom: space.s,
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: space.s,
+    flexDirection: 'row', justifyContent: 'space-between', gap: space.l, paddingHorizontal: space.l, paddingVertical: space.m,
   },
-  credit: {
-    color: mount.ink, backgroundColor: mount.scrim, fontFamily: font.regular, fontSize: 12, lineHeight: 16,
-    paddingHorizontal: space.s, paddingVertical: space.xs, borderRadius: radius.chip, flexShrink: 1, overflow: 'hidden',
-  },
-  count: {
-    color: mount.ink, backgroundColor: mount.scrim, fontFamily: font.semibold, fontSize: 14, lineHeight: 16,
-    paddingHorizontal: space.s, paddingVertical: space.xs, borderRadius: radius.chip, overflow: 'hidden',
-  },
+  stacked: { flexDirection: 'column', gap: 0 },
+  credit: { fontFamily: font.regular, fontSize: 14, lineHeight: 19 },
+  words: { flexShrink: 1, gap: 2 },
+  turn: { flexDirection: 'row', alignItems: 'center' },
+  count: { fontFamily: font.semibold, fontSize: 14, lineHeight: 19 },
 });

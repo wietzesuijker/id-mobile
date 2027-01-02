@@ -1,27 +1,29 @@
 {
   "expo": {
-    "name": "ID Mobile",
-    "slug": "id-mobile",
-    "scheme": "io.github.wietzesuijker.idmobile",
+    "name": "Namely Wild",
+    "slug": "namely-wild",
+    "scheme": "io.github.wietzesuijker.namelywild",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
     "android": {
-      "package": "io.github.wietzesuijker.idmobile",
-      "adaptiveIcon": { "foregroundImage": "./assets/icon-foreground.png", "backgroundColor": "#2342B8", "monochromeImage": "./assets/icon-monochrome.png" },
+      "package": "io.github.wietzesuijker.namelywild",
+      "adaptiveIcon": { "foregroundImage": "./assets/icon-foreground.png", "backgroundColor": "#ff9bb8", "monochromeImage": "./assets/icon-monochrome.png" },
       "allowBackup": false,
-      "blockedPermissions": ["android.permission.RECORD_AUDIO", "android.permission.SYSTEM_ALERT_WINDOW"]
+      "blockedPermissions": ["android.permission.RECORD_AUDIO", "android.permission.SYSTEM_ALERT_WINDOW", "android.permission.ACCESS_FINE_LOCATION"]
     },
     "ios": {
-      "bundleIdentifier": "io.github.wietzesuijker.idmobile",
+      "bundleIdentifier": "io.github.wietzesuijker.namelywild",
       "supportsTablet": true,
-      "config": { "usesNonExemptEncryption": false }
+      "config": { "usesNonExemptEncryption": false },
+      "infoPlist": { "UIViewControllerBasedStatusBarAppearance": true }
     },
     "web": { "output": "single", "bundler": "metro", "favicon": "./assets/favicon.png" },
-    "experiments": { "baseUrl": "/id-mobile", "typedRoutes": true, "reactCompiler": true },
+    "experiments": { "baseUrl": "/namely-wild", "typedRoutes": true, "reactCompiler": true },
     "plugins": [
       ["expo-router", { "asyncRoutes": false }], "expo-sqlite", "expo-image", "expo-secure-store", "expo-web-browser", "expo-font", "expo-status-bar", "./plugins/post-once",
-      ["expo-splash-screen", { "image": "./assets/icon-foreground.png", "imageWidth": 220, "backgroundColor": "#2342B8" }]
+      ["expo-location", { "locationWhenInUsePermission": "To find records that need a name near you. Only a position rounded to about 10 km leaves this phone.", "locationAlwaysPermission": false, "locationAlwaysAndWhenInUsePermission": false }],
+      ["expo-splash-screen", { "image": "./assets/icon-foreground.png", "imageWidth": 220, "backgroundColor": "#ff9bb8" }]
     ]
   }
 }

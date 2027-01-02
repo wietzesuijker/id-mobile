@@ -4,27 +4,30 @@ import {
   ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View,
   type TextInputProps, type TextProps, type ViewProps,
 } from 'react-native';
-import { font, radius, space, TOUCH, useLayout, useTheme, type Theme } from './theme';
+import { font, radius, space, TOUCH, useLayout, useTheme } from './theme';
 
 const TYPE = {
-  display: { fontFamily: font.bold, fontSize: 32, lineHeight: 38 },
-  title: { fontFamily: font.bold, fontSize: 24, lineHeight: 30 },
-  heading: { fontFamily: font.semibold, fontSize: 18, lineHeight: 24 },
-  body: { fontFamily: font.regular, fontSize: 16, lineHeight: 23 },
-  strong: { fontFamily: font.semibold, fontSize: 16, lineHeight: 23 },
-  small: { fontFamily: font.regular, fontSize: 14, lineHeight: 20 },
+  display: { fontFamily: font.display, fontSize: 46, lineHeight: 44 },
+  title: { fontFamily: font.display, fontSize: 32, lineHeight: 33 },
+  heading: { fontFamily: font.display, fontSize: 23, lineHeight: 26 },
+  body: { fontFamily: font.regular, fontSize: 17, lineHeight: 24 },
+  strong: { fontFamily: font.semibold, fontSize: 17, lineHeight: 22 },
+  small: { fontFamily: font.regular, fontSize: 14, lineHeight: 19 },
 } as const;
 
-export function T({ as = 'body', tone = 'ink', style, ...rest }: TextProps & {
-  as?: keyof typeof TYPE; tone?: keyof Theme;
+export function T({ as = 'body', tone = 'ink', style, children, ...rest }: TextProps & {
+  as?: keyof typeof TYPE; tone?: 'ink' | 'quiet' | 'warn' | 'onAccent';
 }) {
   const theme = useTheme();
   return (
     <Text
-      accessibilityRole={as === 'title' || as === 'heading' ? 'header' : undefined}
+      accessibilityRole={as === 'display' || as === 'title' || as === 'heading' ? 'header' : undefined}
       style={[TYPE[as], { color: theme[tone] }, style]}
       {...rest}
-    />
+    >
+      {/* On an iPhone, Safari reads each part of "{1} of {50}" as a text of its own. */}
+      {Array.isArray(children) && children.every((c) => typeof c === 'string' || typeof c === 'number') ? children.join('') : children}
+    </Text>
   );
 }
 
@@ -57,9 +60,9 @@ export function Button({
       disabled={off}
       onPress={onPress}
       testID={testID}
-      android_ripple={{ color: theme.line }}
       style={({ pressed }) => [
-        styles.button, { backgroundColor: back, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 },
+        styles.button, { backgroundColor: back, opacity: disabled ? 0.45 : 1 },
+        pressed && (kind === 'filled' ? styles.pressed : { backgroundColor: theme.press }),
         grow && styles.grow,
       ]}
     >
@@ -93,9 +96,7 @@ export function Chip({ label, selected, onPress, role = 'radio' }: {
       accessibilityRole={role} aria-checked={role === 'radio' ? selected : undefined}
       onPress={onPress}
       style={({ pressed }) => [styles.chip, {
-        backgroundColor: selected ? theme.accent : theme.card,
-        borderColor: selected ? theme.accent : theme.quiet,
-        opacity: pressed ? 0.8 : 1,
+        backgroundColor: selected ? theme.accent : pressed ? theme.press : theme.tint,
       }]}
     >
       <Text style={[selected ? TYPE.strong : TYPE.body, { color: selected ? theme.onAccent : theme.ink }]}>
@@ -149,21 +150,22 @@ export function Empty({ title, children, action, alert }: {
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: TOUCH, borderRadius: radius.control, paddingHorizontal: space.m, paddingVertical: space.m,
+    minHeight: 52, borderRadius: radius, paddingHorizontal: space.l, paddingVertical: space.m,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, overflow: 'hidden',
   },
+  pressed: { opacity: 0.85 },
   label: { flexShrink: 1, textAlign: 'center' },
   grow: { flexGrow: 1, flexShrink: 1 },
   iconButton: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
   chip: {
-    minHeight: TOUCH, borderRadius: radius.chip, borderWidth: 1, paddingHorizontal: space.l, justifyContent: 'center',
+    minHeight: TOUCH, borderRadius: radius, paddingHorizontal: space.l, justifyContent: 'center',
   },
   input: {
-    minHeight: TOUCH, borderRadius: radius.control, borderWidth: 1, paddingHorizontal: space.m,
-    fontFamily: font.regular, fontSize: 16,
+    minHeight: TOUCH, borderRadius: radius, borderWidth: 1, paddingHorizontal: space.m,
+    fontFamily: font.regular, fontSize: 17,
   },
   main: { minHeight: 52, fontSize: 18 },
-  card: { borderRadius: radius.card, padding: space.l, gap: space.s },
+  card: { borderRadius: radius, padding: space.l, gap: space.s },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   stack: { gap: space.s },
   empty: { gap: space.m, paddingVertical: space.xxl, alignItems: 'flex-start' },

@@ -1,9 +1,11 @@
-appId: io.github.wietzesuijker.idmobile
+appId: io.github.wietzesuijker.namelywild
 name: Both decisions survive the app being killed
 ---
 - launchApp: { stopApp: true }
-- extendedWaitUntil: { visible: .*2 of .* done.*Ready offline.*, timeout: 30000 }
-- takeScreenshot: 8-restart
+- extendedWaitUntil: { visible: { id: new-pack }, timeout: 30000 }
+- waitForAnimationToEnd
+- takeScreenshot: a-restart
+- scrollUntilVisible: { element: { id: outbox }, centerElement: true, timeout: 180000 }
 - tapOn: { id: outbox }
 - assertVisible: { id: decision-pending, index: 1 }
-- takeScreenshot: 9-outbox
+- takeScreenshot: b-names

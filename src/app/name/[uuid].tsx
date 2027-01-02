@@ -1,30 +1,23 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Globe, MessageSquare } from '../../ui/icons';
-import { useCallback, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ApiError } from '../../api/client';
-import type { Agreement } from '../../core/compare';
+import { credit } from '../../core/photo';
 import { needsDisagreementAnswer } from '../../core/reconcile';
 import type { Observation, Taxon } from '../../core/types';
 import type { Store } from '../../db/store';
+import { openPhoto } from '../../platform/photos';
 import { useApp, useLive } from '../../ui/app-state';
-import { PhotoPanel } from '../../ui/PhotoPanel';
-import { PhotoStrip } from '../../ui/PhotoStrip';
-import { Button, Input, T } from '../../ui/primitives';
-import { Slip, Thumb } from '../../ui/Slip';
-import { plainName, TaxonName } from '../../ui/TaxonName';
-import { space, TOUCH, useTheme } from '../../ui/theme';
-import { couldNot, namedBy, REFUSED } from '../../ui/words';
+import { NameSearch } from '../../ui/NameSearch';
+import { Actions, Button, T } from '../../ui/primitives';
+import { RecordStand } from '../../ui/RecordStand';
+import { ENOUGH, takenFor } from '../../ui/taken';
+import { Among, plainName, TaxonName } from '../../ui/TaxonName';
+import { space, useLayout, useTheme } from '../../ui/theme';
+import { namedBy, suggestedTo } from '../../ui/words';
 
-type Step = { at: 'search' } | { at: 'reveal'; taxon: Taxon; agreement: Agreement } | { at: 'coarser'; taxon: Taxon };
-
-const REVEAL: Record<Agreement, string> = {
-  same: 'The same name is already there.',
-  finer: 'Yours is more exact than the name on record.',
-  coarser: 'The name on record is more exact than yours.',
-  different: 'The name on record is something else.',
-};
+type Step = { at: 'search' } | { at: 'reveal' | 'coarser'; taxon: Taxon };
 
 /** Comments typed but not saved, by observation. shortcut: lost when the app is killed, store them if that bites. */
 const drafts = new Map<string, string>();
@@ -34,18 +27,22 @@ export default function NameScreen() {
   const { uuid, pack, pick } = useLocalSearchParams<{ uuid: string; pack?: string; pick?: string }>();
   const router = useRouter();
   const { store, decide } = useApp();
+  // Picked on the screen underneath, which leaves only the question about it.
+  const [picked] = useState(() => (pick === 'feed' ? takenFor(uuid) : null));
   const load = useCallback(async (s: Store) => {
-    const [observation, blindPick, [from], record, stored] = await Promise.all([
-      s.observation(uuid), s.blindPick(uuid), s.packs(pack ?? ''), s.decisionFor(uuid), s.photoUris(),
+    const [observation, blindPick, near, record] = await Promise.all([
+      s.observation(uuid), s.blindPick(uuid), s.nearby(uuid), s.decisionFor(uuid),
     ]);
     const before = record?.decision.kind === 'identify' ? record.decision : null;
     return {
-      observation, stored,
-      blind: !blindPick && !record && from?.blind === true,
-      preset: pick ? before : null,
+      observation,
+      blind: !blindPick && !record,
+      /** Too few species near a record would give the hidden name away. */
+      few: (near?.species.length ?? 0) < ENOUGH,
+      preset: pick === 'mine' ? before : null,
       comment: before?.body ?? '',
     };
-  }, [uuid, pack, pick]);
+  }, [uuid, pick]);
   const data = useLive(load);
   const [step, setStep] = useState<Step | null>(null);
   const [typed, setTyped] = useState(() => drafts.get(uuid));
@@ -57,14 +54,15 @@ export default function NameScreen() {
   if (!observation && data?.observation) setObservation(data.observation);
 
   if (!data || !observation) return null;
-  const { stored, blind, preset } = data;
+  const { blind, few, preset } = data;
   // Coming from a held decision, only the comment shown with it is sent, never a draft from somewhere else.
   const body = step === null && preset ? (preset.body ?? '') : (typed ?? data.comment);
   const setBody = (text: string) => {
     drafts.set(uuid, text);
     setTyped(text);
   };
-  const now: Step = step ?? (preset ? { at: 'coarser', taxon: preset.taxon } : { at: 'search' });
+  const ask = (taxon: Taxon): Step => ({ at: needsDisagreementAnswer(taxon, observation.taxon) ? 'coarser' : 'reveal', taxon });
+  const now: Step = step ?? (preset ? { at: 'coarser', taxon: preset.taxon } : picked ? ask(picked) : { at: 'search' });
 
   const save = async (taxon: Taxon, disagreement: boolean | null) => {
     if (chosen.current) return;
@@ -75,17 +73,15 @@ export default function NameScreen() {
     if (taken) drafts.delete(uuid);
     router.back();
   };
-  const settle = (taxon: Taxon) =>
-    needsDisagreementAnswer(taxon, observation.taxon) ? setStep({ at: 'coarser', taxon }) : save(taxon, null);
   const choose = async (taxon: Taxon) => {
     if (choosing.current) return;
     choosing.current = true;
     setUnsaved(false);
     try {
       await store.saveTaxa([taxon]);
-      const agreement = blind ? (await store.pickBlind(observation, taxon)).agreement : null;
-      if (agreement === null) await settle(taxon);
-      else setStep({ at: 'reveal', taxon, agreement });
+      const differs = blind && (await store.pickBlind(observation, taxon)).agreement === 'different';
+      if (differs || needsDisagreementAnswer(taxon, observation.taxon)) setStep(ask(taxon));
+      else await save(taxon, null);
     } catch {
       setUnsaved(true);
     } finally {
@@ -94,166 +90,122 @@ export default function NameScreen() {
   };
 
   if (now.at === 'search')
-    return <Search observation={observation} stored={stored} packId={pack ?? null} unsaved={unsaved} body={body} onBody={setBody} onChoose={(t) => void choose(t)} />;
-
-  const existing = observation.taxon!;
-  const pair = (
-    <View style={styles.pair}>
-      <Slip tone="tint"><TaxonName taxon={now.taxon} large /><T as="small">Your name</T></Slip>
-      <Slip><TaxonName taxon={existing} large /><T as="small">{namedBy(observation.identifications.filter((i) => i.current).reverse())}</T></Slip>
-    </View>
-  );
-  const another = <Button kind="plain" label="Choose another name" onPress={() => setStep({ at: 'search' })} />;
-
-  if (now.at === 'reveal' && now.agreement !== 'coarser')
     return (
-      <PhotoPanel
-        observation={observation} stored={stored} subject="organism to name" tall
-        actions={<><Button label={`Keep ${plainName(now.taxon)}`} testID="keep" onPress={() => void save(now.taxon, null)} />{another}</>}
-      >
-        <Stack.Screen options={{ title: 'Your name and theirs' }} />
-        <T as="title">{REVEAL[now.agreement]}</T>
-        {pair}
-        {now.agreement === 'different' ? (
-          <T tone="quiet">Either of you may be right. Keep yours if the photo supports it.</T>
-        ) : null}
-      </PhotoPanel>
+      <NameSearch
+        observation={observation} packId={pack ?? null} blind={blind && few} unsaved={unsaved}
+        body={body} onBody={setBody} onChoose={(t) => void choose(t)}
+      />
     );
 
-  const mineName = plainName(now.taxon);
+  const existing = observation.taxon!;
+  const by = namedBy(observation.identifications.filter((i) => i.current).reverse());
+  const another = (kind: 'plain' | 'tonal') => (
+    <Button kind={kind} grow={kind === 'tonal'} label="Choose another name" testID="another" onPress={() => setStep({ at: 'search' })} />
+  );
+
+  if (now.at === 'reveal')
+    return (
+      <Asked
+        observation={observation} title="Two names" question="You see it differently"
+        actions={
+          <Actions>
+            <Button kind="tonal" grow label={`Keep ${plainName(now.taxon)}`} testID="keep" onPress={() => void save(now.taxon, null)} />
+            {another('tonal')}
+          </Actions>
+        }
+      >
+        <T style={styles.words}>Look again. Keep yours only if the photo shows it.</T>
+        <Two>
+          <Half taxon={now.taxon} by="Your name" />
+          <Half taxon={existing} by={by} from={suggestedTo(observation, existing)} />
+        </Two>
+      </Asked>
+    );
+
   const theirs = plainName(existing);
   return (
-    <PhotoPanel
-      observation={observation} stored={stored} subject="organism to name" tall
-      actions={
-        <>
-          <Button kind="tonal" label={`I can only tell it is ${mineName}`} testID="unsure" onPress={() => void save(now.taxon, false)} />
-          <Button kind="tonal" label={`It is not ${theirs}`} testID="disagree" onPress={() => void save(now.taxon, true)} />
-          {another}
-        </>
-      }
-    >
-      <Stack.Screen options={{ title: 'One question' }} />
-      <T as="title">Could it still be {theirs}?</T>
-      {pair}
-      <T tone="quiet">
-        Your name is broader than the one on record. iNaturalist treats “not sure” and “wrong” differently: only “wrong” counts against the finer name.
-      </T>
-    </PhotoPanel>
+    <Asked observation={observation} title="One question" question={`Could it still be ${theirs}?`} actions={another('plain')}>
+      <View style={styles.words}>
+        <TaxonName taxon={existing} />
+        <T as="small" tone="quiet">{by}</T>
+      </View>
+      <Two>
+        <Answer testID="unsure" onPress={() => void save(now.taxon, false)}>
+          <T as="strong">Maybe. I am only sure it is <Among taxon={now.taxon} /></T>
+          <T as="small">Does not count against {theirs}</T>
+        </Answer>
+        <Answer testID="disagree" onPress={() => void save(now.taxon, true)}>
+          <T as="strong">No. It is <Among taxon={now.taxon} />, but not {theirs}</T>
+          <T as="small">Counts against {theirs}</T>
+        </Answer>
+      </Two>
+    </Asked>
   );
 }
 
-function Search({ observation, stored, packId, unsaved, body, onBody, onChoose }: {
-  observation: Observation; stored: Map<number, string>;
-  packId: string | null; unsaved: boolean; body: string; onBody: (b: string) => void; onChoose: (t: Taxon) => void;
+/** The record's photo, one thing to say or ask about its name, and what can be done. */
+function Asked({ observation, title, question, actions, children }: {
+  observation: Observation; title: string; question: string; actions: ReactNode; children: ReactNode;
 }) {
-  const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const router = useRouter();
-  const { api, online } = useApp();
-  const [query, setQuery] = useState('');
-  const [remote, setRemote] = useState<{ query: string; taxa: Taxon[] } | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [searching, setSearching] = useState(false);
-  const [commenting, setCommenting] = useState(body !== '');
-  const typed = query.trim();
-  const look = useCallback(
-    async (s: Store) => {
-      const taxa = await (typed ? s.searchTaxa(typed, packId) : s.recentTaxa());
-      return { taxa, references: await s.references(taxa.map((t) => t.id)) };
-    }, [typed, packId],
-  );
-  const found = useLive(look);
-  const local = found?.taxa ?? [];
-
-  const known = new Set(local.map((t) => t.id));
-  const extra = remote?.query === typed ? remote.taxa.filter((t) => !known.has(t.id)) : null;
-  const everywhere = async () => {
-    setSearching(true);
-    try {
-      setRemote({ query: typed, taxa: await api.searchTaxa(typed) });
-    } catch (e) {
-      if (!(e instanceof ApiError)) throw e;
-      setProblem(e.kind === 'offline' ? 'You are offline, so only names on this phone can be searched.' : couldNot[e.kind]);
-    } finally {
-      setSearching(false);
-    }
-  };
-
   return (
-    <View style={styles.search}>
-      <PhotoStrip observation={observation} stored={stored} />
-      <View style={styles.field}>
-        <T as="small" tone="quiet">Common or scientific name</T>
-        <Input
-          main testID="name-search" autoFocus value={query} onChangeText={(q) => { setQuery(q); setProblem(null); }}
-          autoCorrect={false} autoCapitalize="none" accessibilityLabel="Common or scientific name"
+    <RecordStand observation={observation} title={title}>
+      <ScrollView contentContainerStyle={styles.asked} tabIndex={Platform.OS === 'web' ? 0 : undefined}>
+        <T as="title" style={styles.words}>{question}</T>
+        {children}
+      </ScrollView>
+      <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.m) }]}>{actions}</View>
+    </RecordStand>
+  );
+}
+
+/** Two cells of the same size. */
+function Two({ children }: { children: ReactNode }) {
+  return <View style={[styles.two, useLayout().stack && styles.stacked]}>{children}</View>;
+}
+
+/** One of the two names, with a photo of the species when this phone has one. */
+function Half({ taxon, by, from }: { taxon: Taxon; by: string; from?: string | null }) {
+  const theme = useTheme();
+  const load = useCallback((s: Store) => s.references([taxon.id]), [taxon.id]);
+  const reference = useLive(load)?.get(taxon.id);
+  return (
+    <View style={[styles.half, { backgroundColor: theme.tint }]}>
+      {reference ? (
+        <Image
+          source={openPhoto(reference.uri)} style={styles.photo} contentFit="cover" cachePolicy="memory"
+          accessibilityLabel={`Another photo of ${plainName(taxon)}`}
         />
+      ) : null}
+      <View style={styles.cell}>
+        <TaxonName taxon={taxon} large />
+        <T as="small">{by}</T>
+        {from ? <T as="small">{from}</T> : null}
+        {reference ? <T as="small" tone="quiet">{credit(reference.photo)}</T> : null}
       </View>
-      {commenting ? (
-        <View style={styles.field}>
-          <T as="small" tone="quiet">Comment to send with the name</T>
-          <Input
-            value={body} onChangeText={onBody} multiline accessibilityLabel="Comment to send with the name" testID="comment"
-            // iNaturalist refuses a longer one, and only once it is sent.
-            maxLength={5000}
-            autoFocus={body === ''} style={styles.comment}
-          />
-        </View>
-      ) : (
-        <Button kind="plain" icon={MessageSquare} label="Add a comment" testID="add-comment" onPress={() => setCommenting(true)} />
-      )}
-      {unsaved ? <T tone="warn" accessibilityLiveRegion="polite" testID="unsaved">{REFUSED.unsaved}</T> : null}
-      <FlatList
-        keyboardDismissMode="on-drag"
-        data={[...local, ...(extra ?? [])]} keyExtractor={(t) => String(t.id)} keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, space.l) }}
-        ListHeaderComponent={!typed && local.length > 0 ? <T as="small" tone="quiet" style={styles.note}>Names you used lately</T> : undefined}
-        renderItem={({ item, index }) => {
-          const reference = found?.references.get(item.id);
-          return (
-            <View style={[styles.result, { borderColor: theme.line }]}>
-              <Pressable
-                accessibilityRole="button" testID={`result-${index}`} onPress={() => onChoose(item)}
-                style={({ pressed }) => [styles.name, { backgroundColor: pressed ? theme.tint : 'transparent' }]}
-              >
-                <TaxonName taxon={item} />
-              </Pressable>
-              {reference ? (
-                <Pressable
-                  accessibilityRole="button" accessibilityLabel={`Compare with ${plainName(item)}`} testID={`compare-${index}`}
-                  onPress={() => router.push({ pathname: '/compare/[uuid]', params: { uuid: observation.uuid, taxon: item.id } })}
-                  style={({ pressed }) => [styles.compare, { opacity: pressed ? 0.8 : 1 }]}
-                >
-                  <Thumb uri={reference.uri} size={56} />
-                </Pressable>
-              ) : null}
-            </View>
-          );
-        }}
-        ListFooterComponent={
-          <View style={styles.footer}>
-            {typed && local.length === 0 && !extra ? <T tone="quiet">No name on this phone matches.</T> : null}
-            {extra?.length === 0 && local.length === 0 ? <T tone="quiet">iNaturalist has no name like that either.</T> : null}
-            {problem ? <T tone="warn" accessibilityLiveRegion="polite">{problem}</T> : null}
-            {typed && !extra && online ? (
-              <Button kind="tonal" icon={Globe} label="Search all of iNaturalist" busy={searching} testID="search-all" onPress={() => void everywhere()} />
-            ) : null}
-          </View>
-        }
-      />
     </View>
+  );
+}
+
+function Answer({ testID, onPress, children }: { testID: string; onPress: () => void; children: ReactNode }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button" testID={testID} onPress={onPress}
+      style={({ pressed }) => [styles.half, styles.cell, { backgroundColor: pressed ? theme.press : theme.tint }]}
+    >
+      {children}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  search: { flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center', padding: space.l, paddingBottom: 0, gap: space.s },
-  field: { gap: space.xs },
-  comment: { minHeight: 72, paddingVertical: space.m, textAlignVertical: 'top' },
-  result: { flexDirection: 'row', borderBottomWidth: 1 },
-  name: { flex: 1, minHeight: TOUCH, paddingVertical: space.m, justifyContent: 'center' },
-  compare: { paddingVertical: space.s, paddingLeft: space.m, justifyContent: 'center' },
-  note: { paddingVertical: space.s },
-  footer: { gap: space.m, paddingVertical: space.l },
-  pair: { gap: space.m },
+  asked: { gap: space.m, paddingVertical: space.s },
+  words: { paddingHorizontal: space.l },
+  two: { flexDirection: 'row', gap: 2 },
+  stacked: { flexDirection: 'column' },
+  half: { flex: 1 },
+  photo: { width: '100%', aspectRatio: 4 / 3 },
+  cell: { gap: space.xs, paddingHorizontal: space.l, paddingVertical: space.m },
+  bar: { paddingHorizontal: space.l, paddingTop: space.s, gap: space.xs },
 });
