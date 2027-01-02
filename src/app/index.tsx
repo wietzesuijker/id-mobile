@@ -47,7 +47,7 @@ export default function Home() {
   ].filter((line) => line !== false);
   const next = home.held > 0 ? 'Look again'
     : asking > 0 ? 'Check and send'
-      : going > 0 && online ? `${plural(going, 'name')} on the way`
+      : going + home.sending > 0 && online ? `${plural(going + home.sending, 'name')} on the way`
         : home.sent > 0 ? 'See what happened' : 'See your names';
   const met = home.species.filter((s) => home.matched.has(s.taxon.id)).length;
 

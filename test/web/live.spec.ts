@@ -51,6 +51,9 @@ test('nothing on Home moves under a finger when a name goes', async ({ page, ina
   let letGo = () => {};
   const held = new Promise<void>((resolve) => { letGo = resolve; });
   await page.route('**/users/api_token', async (route) => { await held; await route.fallback(); });
+  let answer = () => {};
+  const unanswered = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route('**/v2/identifications', async (route) => { await unanswered; await route.fallback(); });
   await openPack(page);
   await decide(page, 'agree');
   await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
@@ -59,7 +62,13 @@ test('nothing on Home moves under a finger when a name goes', async ({ page, ina
   await page.waitForTimeout(1_000);
   const group = page.getByTestId('pack-Anything');
   const before = await group.boundingBox();
+  const posted = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/v2/identifications'));
   letGo();
+  await posted;
+  await page.waitForTimeout(1_000);
+  await expect(page.getByTestId('outbox')).toHaveText('1 name on the way');
+  expect(await group.boundingBox()).toEqual(before);
+  answer();
   await expect.poll(() => sent(inat)).toEqual([1]);
   await expect(page.getByTestId('outbox')).toHaveText('See what happened');
   expect(await group.boundingBox()).toEqual(before);

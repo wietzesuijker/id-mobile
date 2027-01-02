@@ -27,6 +27,8 @@ export type HomeState = {
   ready: DecisionRecord[];
   /** How many of them wait for another look instead. */
   held: number;
+  /** Being sent right now. `sent` counts them too. */
+  sending: number;
   sent: number;
   /** Nothing was ever done here, so the app opens on the first round instead. */
   fresh: boolean;
@@ -78,9 +80,10 @@ export async function loadHome(store: Store): Promise<HomeState> {
     }))),
   ]);
   const held = tally.held ?? 0;
-  const sent = (tally.sent ?? 0) + (tally.sending ?? 0);
+  const sending = tally.sending ?? 0;
+  const sent = (tally.sent ?? 0) + sending;
   return {
-    hero, ready, held, sent,
+    hero, ready, held, sending, sent,
     species: near ?? starterSpecies, speciesNear: near !== null,
     feeds,
     matched: new Set(practised.map((p) => p.taxon.id)),
