@@ -24,10 +24,11 @@ export type PackFilter = {
 
 /**
  * Records that stop at a species and still wait, which one more person with the same name nearly always settles
- * (497 of 500 random ones in January 2027), or only those of threatened or of introduced species. `stuck` is the
- * rest: nobody got them to a species yet.
+ * (497 of 500 random ones in January 2027), or only those of threatened or of introduced species, or of species that
+ * iNaturalist's range model does not expect at the place (`unexpected`). `stuck` is the rest: nobody got them to a
+ * species yet.
  */
-export type Focus = 'finish' | 'stuck' | 'threatened' | 'introduced';
+export type Focus = 'finish' | 'stuck' | 'threatened' | 'introduced' | 'unexpected';
 
 export const NEAR_KM = 50;
 /** The lowest and highest record id a feed holds, which is where its next batch goes on. */
@@ -51,6 +52,7 @@ const needsName = (f: PackFilter): Record<string, string> => ({
   photos: 'true',
   ...(f.focus === 'stuck' ? { lrank: 'genus' } : f.focus ? { hrank: 'species' } : {}),
   ...(f.focus === 'threatened' || f.focus === 'introduced' ? { [f.focus]: 'true' } : {}),
+  ...(f.focus === 'unexpected' ? { expected_nearby: 'false' } : {}),
   // iNaturalist's own "unknown" group is mostly records that people have already called "Life".
   ...(!f.taxon && f.group === 'unnamed' ? { identified: 'false' } : {}),
 });

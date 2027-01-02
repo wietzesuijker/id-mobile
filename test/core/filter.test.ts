@@ -8,6 +8,7 @@ const RANKS: [Focus | null, Record<string, string>][] = [
   ['stuck', { lrank: 'genus' }],
   ['threatened', { hrank: 'species', threatened: 'true' }],
   ['introduced', { hrank: 'species', introduced: 'true' }],
+  ['unexpected', { hrank: 'species', expected_nearby: 'false' }],
   [null, {}],
 ];
 
