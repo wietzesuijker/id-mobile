@@ -142,18 +142,23 @@ test('a comment is asked for with whether a moderator hid it', async () => {
   expect(new URL(url).searchParams.get('fields')).toContain('hidden:!t,created_at:!t,body:!t,user:');
 });
 
-test('a comment and a name come with the number a report needs, if iNaturalist gives it', async () => {
+test('what people wrote, and they themselves, come with the numbers a report needs, if iNaturalist gives it', async () => {
   const comment = { uuid: 'c', created_at: '2026-08-02T10:00:00Z', body: 'Hi', user: { login: 'bo' } };
   const name = { uuid: 'i', current: true, created_at: '', user: { login: 'bo' }, taxon: { id: 1, name: 'Aves', rank: 'class', rank_level: 50 } };
   const { api, fetch } = answering(200, { total_results: 1, results: [
-    raw(1, { comments: [{ ...comment, id: 7 }, comment], identifications: [{ ...name, id: 8 }, { ...name, id: 'x' }] }),
+    raw(1, {
+      user: { id: 21, login: 'ann' }, comments: [{ ...comment, id: 7, user: { id: 22, login: 'bo' } }, comment],
+      identifications: [{ ...name, id: 8, user: { id: 22, login: 'bo' } }, { ...name, id: 'x' }],
+    }),
   ] });
   const read = (await api.observations([1])).get(1) as Observation;
-  expect(read.comments!.map((c) => c.id)).toEqual([7, undefined]);
-  expect(read.identifications.map((i) => i.id)).toEqual([8, undefined]);
+  expect(read.observerId).toBe(21);
+  expect(read.comments!.map((c) => [c.id, c.userId])).toEqual([[7, 22], [undefined, undefined]]);
+  expect(read.identifications.map((i) => [i.id, i.userId])).toEqual([[8, 22], [undefined, undefined]]);
   const fields = new URL(String((fetch.mock.calls as unknown[][])[0]![0])).searchParams.get('fields');
   expect(fields).toContain('identifications:(id:!t,');
   expect(fields).toContain('comments:(id:!t,');
+  expect(fields!.match(/user:\(id:!t,/g)).toHaveLength(3);
 });
 
 test('a report says what, which one and why, and goes out under the account it was written for', async () => {

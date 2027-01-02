@@ -27,8 +27,9 @@ export type PhotoSize = 'small' | 'medium' | 'large' | 'original';
 export type ChecklistEntry = { taxon: Taxon; count: number; photo: Photo | null };
 
 export type Identification = {
-  /** Missing from records stored by early builds. */
+  /** `id` and `userId` are missing from records stored by early builds. */
   id?: number;
+  userId?: number;
   uuid: string;
   login: string;
   taxon: Taxon;
@@ -40,8 +41,8 @@ export type Identification = {
   body: string | null;
 };
 
-/** `id` is missing from records stored by early builds. */
-export type Comment = { id?: number; uuid: string; login: string; createdAt: string; body: string };
+/** `id` and `userId` are missing from records stored by early builds. */
+export type Comment = { id?: number; userId?: number; uuid: string; login: string; createdAt: string; body: string };
 
 export type Observation = {
   id: number;
@@ -52,6 +53,8 @@ export type Observation = {
   obscured: boolean;
   notes: string | null;
   observer: string;
+  /** Missing from records stored by early builds. */
+  observerId?: number;
   grade: 'casual' | 'needs_id' | 'research';
   /** The taxon new IDs are compared with. See `comparisonTaxon` in api/parse.ts. */
   taxon: Taxon | null;

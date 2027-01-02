@@ -20,7 +20,7 @@ const MIN_GAP_MS = 1_000;
 /** Observations are otherwise served from caches for five minutes, which hides names given since. */
 const FRESH = { ttl: '-1' };
 
-export type Reportable = 'Observation' | 'Photo' | 'Comment' | 'Identification';
+export type Reportable = 'Observation' | 'Photo' | 'Comment' | 'Identification' | 'User';
 
 export type ApiErrorKind = 'offline' | 'auth' | 'busy' | 'rejected' | 'unreadable';
 

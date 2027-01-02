@@ -35,6 +35,9 @@ function itemsOn(o: Observation, me: string): Item[] {
   const by = o.observer === SOMEONE ? '' : ` by ${o.observer}`;
   const nth = (i: number, all: unknown[]) => (all.length > 1 ? ` ${i + 1}` : '');
   const item = (type: Reportable, id: number, label: string, text?: string): Item => ({ value: `${type} ${id}`, type, id, label, text });
+  const accounts = new Map([
+    [o.observer, o.observerId], ...given(o).map((i) => [i.login, i.userId] as const), ...(o.comments ?? []).map((c) => [c.login, c.userId] as const),
+  ]);
   return [
     ...(o.observer === me ? [] : [
       ...o.photos.map((p, i) => item('Photo', p.id, `Photo${nth(i, o.photos)}${by}`)),
@@ -46,6 +49,7 @@ function itemsOn(o: Observation, me: string): Item[] {
     }),
     ...given(o).flatMap((i) => (i.id && i.login !== me && i.login !== SOMEONE
       ? [item('Identification', i.id, `${i.login}'s name`, [plainName(i.taxon), i.body && plain(i.body)].filter(Boolean).join(': '))] : [])),
+    ...[...accounts].flatMap(([login, id]) => (id && login !== me && login !== SOMEONE ? [item('User', id, `${login}'s account`)] : [])),
   ];
 }
 

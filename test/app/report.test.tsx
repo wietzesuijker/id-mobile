@@ -4,12 +4,12 @@ import ReportSheet from '../../src/app/report/[uuid]';
 import { germanica, identification, observation } from '../core/fixtures';
 
 const photo = (id: number) => ({ id, template: `https://photos.test/${id}/{size}.jpg`, attribution: '' });
-const comment = (login: string, id?: number, uuid = login) => ({ uuid, login, createdAt: '2027-01-01T00:00:00Z', body: `From ${login}`, ...(id && { id }) });
+const comment = (login: string, id?: number, uuid = login) => ({ uuid, login, createdAt: '2027-01-01T00:00:00Z', body: `From ${login}`, ...(id && { id, userId: login === 'bo' ? 12 : 13 }) });
 
 const mockRecord = observation(1, {
-  observer: 'anna', taxon: germanica, photos: [photo(1), photo(2)],
+  observer: 'anna', observerId: 11, taxon: germanica, photos: [photo(1), photo(2)],
   comments: [comment('bo', 5), comment('bo', 6, 'bo2'), comment('me', 7), comment('early')],
-  identifications: [{ ...identification('first', germanica), login: 'anna', id: 8 }, { ...identification('gone', germanica), login: 'cy', id: 9, current: false }],
+  identifications: [{ ...identification('first', germanica), login: 'anna', id: 8, userId: 11 }, { ...identification('gone', germanica), login: 'cy', id: 9, current: false }],
 });
 const mockApp = { online: true, login: 'me' as string | null, api: { report: jest.fn() }, store: { hide: jest.fn() } };
 jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({ uuid: 'u' }) }));
@@ -26,9 +26,9 @@ const labels = (name: RegExp) => screen.queryAllByRole('button', { name }).map((
 
 test('only what others put there, and what iNaturalist can find again, can be reported', async () => {
   await open();
-  for (const name of ['Photo 1 by anna', 'Photo 2 by anna', 'The record by anna', "bo's comment 1", "bo's comment 2", "anna's name"])
+  for (const name of ['Photo 1 by anna', 'Photo 2 by anna', 'The record by anna', "bo's comment 1", "bo's comment 2", "anna's name", "anna's account", "bo's account"])
     expect(screen.getByRole('radio', { name })).toBeTruthy();
-  expect(screen.getAllByRole('radio')).toHaveLength(6);
+  expect(screen.getAllByRole('radio')).toHaveLength(8);
 });
 
 test('the reasons fit what is reported', async () => {
